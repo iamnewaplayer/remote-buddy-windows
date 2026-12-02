@@ -14,8 +14,8 @@
              xmlns:theme="clr-namespace:RemoteBuddy.App.Resources">
     <Window.Resources>
         <Style x:Key="WarningBannerStyle" TargetType="Border">
-            <Setter Property="Background" Value="{theme:ThemeColor #3D2E18}"/>
-            <Setter Property="BorderBrush" Value="{theme:ThemeColor #8A5A1A}"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeBrush_3D2E18}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_8A5A1A}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="14,10"/>

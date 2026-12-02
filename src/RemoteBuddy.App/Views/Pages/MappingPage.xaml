@@ -152,12 +152,12 @@
                                 <Button Command="{Binding SelectHoldRepeatCommand}" HorizontalContentAlignment="Left" Padding="12,9">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                            <Setter Property="Background" Value="{theme:ThemeColor #25272C}"/>
-                                            <Setter Property="BorderBrush" Value="{theme:ThemeColor #3E4249}"/>
+                                            <Setter Property="Background" Value="{DynamicResource ThemeBrush_25272C}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3E4249}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsHoldRepeatSelected}" Value="True">
-                                                    <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -194,13 +194,13 @@
                                                     <Button.Style>
                                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                             <Setter Property="Background" Value="Transparent"/>
-                                                            <Setter Property="BorderBrush" Value="{theme:ThemeColor #3E4249}"/>
-                                                            <Setter Property="Foreground" Value="{theme:ThemeColor #BBBBBB}"/>
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3E4249}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_BBBBBB}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                    <Setter Property="Background" Value="{theme:ThemeColor #007ACC}"/>
-                                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
-                                                                    <Setter Property="Foreground" Value="{theme:ThemeColor #FFFFFF}"/>
+                                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_007ACC}"/>
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FFFFFF}"/>
                                                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
@@ -226,12 +226,12 @@
                                                     Click="OnActionOptionClick" Tag="{Binding Action}">
                                                 <Button.Style>
                                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                        <Setter Property="Background" Value="{theme:ThemeColor #25272C}"/>
-                                                        <Setter Property="BorderBrush" Value="{theme:ThemeColor #3C4048}"/>
+                                                        <Setter Property="Background" Value="{DynamicResource ThemeBrush_25272C}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3C4048}"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                                <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                                <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -294,14 +294,14 @@
                                                     <ToggleButton.Style>
                                                         <Style TargetType="ToggleButton">
                                                             <Setter Property="Content" Value="直接录入"/>
-                                                            <Setter Property="Background" Value="{theme:ThemeColor #3E3E42}"/>
-                                                            <Setter Property="Foreground" Value="{theme:ThemeColor #FFFFFF}"/>
-                                                            <Setter Property="BorderBrush" Value="{theme:ThemeColor #555555}"/>
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeBrush_3E3E42}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FFFFFF}"/>
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_555555}"/>
                                                             <Setter Property="BorderThickness" Value="1"/>
                                                             <Style.Triggers>
                                                                 <Trigger Property="IsChecked" Value="True">
                                                                     <Setter Property="Content" Value="请按下快捷键…"/>
-                                                                    <Setter Property="Background" Value="{theme:ThemeColor #007ACC}"/>
+                                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_007ACC}"/>
                                                                 </Trigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -374,11 +374,11 @@
                                                                     ToolTip="{Binding ExecutablePath}">
                                                                 <Button.Style>
                                                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                                        <Setter Property="Background" Value="{theme:ThemeColor #2A2D33}"/>
+                                                                        <Setter Property="Background" Value="{DynamicResource ThemeBrush_2A2D33}"/>
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                                <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                                                <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                                                <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                                                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                                             </DataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
@@ -449,7 +449,7 @@
                                         <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsTriggerTimingWarning}" Value="True">
-                                                <Setter Property="Foreground" Value="{theme:ThemeColor #FFB347}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FFB347}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

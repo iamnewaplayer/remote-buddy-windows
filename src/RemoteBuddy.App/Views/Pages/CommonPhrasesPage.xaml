@@ -47,8 +47,8 @@
                                             <Setter Property="BorderBrush" Value="Transparent"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding PadUp.IsSelected}" Value="True">
-                                                    <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -68,8 +68,8 @@
                                             <Setter Property="BorderBrush" Value="Transparent"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding PadDown.IsSelected}" Value="True">
-                                                    <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -89,8 +89,8 @@
                                             <Setter Property="BorderBrush" Value="Transparent"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding PadLeft.IsSelected}" Value="True">
-                                                    <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -110,8 +110,8 @@
                                             <Setter Property="BorderBrush" Value="Transparent"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding PadRight.IsSelected}" Value="True">
-                                                    <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -132,8 +132,8 @@
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <DataTrigger Binding="{Binding PadOk.IsSelected}" Value="True">
-                                                    <Setter TargetName="OkCircle" Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                    <Setter TargetName="OkCircle" Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                    <Setter TargetName="OkCircle" Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                    <Setter TargetName="OkCircle" Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                 </DataTrigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -164,12 +164,12 @@
                                                 Visibility="{Binding HasLeft, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                    <Setter Property="Background" Value="{theme:ThemeColor #23252A}"/>
-                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3B3F47}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_23252A}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B3F47}"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding Left.IsSelected}" Value="True">
-                                                            <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                            <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -184,12 +184,12 @@
                                                 Visibility="{Binding HasRight, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                    <Setter Property="Background" Value="{theme:ThemeColor #23252A}"/>
-                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3B3F47}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_23252A}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3B3F47}"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding Right.IsSelected}" Value="True">
-                                                            <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                            <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -235,12 +235,12 @@
                                             Click="OnPhraseRowClick" Tag="{Binding Id}" ToolTip="{Binding Text}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                <Setter Property="Background" Value="{theme:ThemeColor #24262B}"/>
-                                                <Setter Property="BorderBrush" Value="{theme:ThemeColor #383B42}"/>
+                                                <Setter Property="Background" Value="{DynamicResource ThemeBrush_24262B}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_383B42}"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
-                                                        <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                        <Setter Property="Background" Value="{DynamicResource ThemeBrush_1B3C5E}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_3399FF}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -292,7 +292,7 @@
                                         <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsOverCharacterLimit}" Value="True">
-                                                <Setter Property="Foreground" Value="{theme:ThemeColor #FF6666}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FF6666}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -317,10 +317,10 @@
                                    Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVisibilityConverter}}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{theme:ThemeColor #83D8C4}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_83D8C4}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsStatusError}" Value="True">
-                                            <Setter Property="Foreground" Value="{theme:ThemeColor #FF6666}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FF6666}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

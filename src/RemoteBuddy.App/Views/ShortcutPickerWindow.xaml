@@ -27,14 +27,14 @@
                         <ToggleButton.Style>
                             <Style TargetType="ToggleButton">
                                 <Setter Property="Content" Value="录制快捷键"/>
-                                <Setter Property="Background" Value="{theme:ThemeColor #3E3E42}"/>
-                                <Setter Property="Foreground" Value="{theme:ThemeColor #FFFFFF}"/>
-                                <Setter Property="BorderBrush" Value="{theme:ThemeColor #555555}"/>
+                                <Setter Property="Background" Value="{DynamicResource ThemeBrush_3E3E42}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FFFFFF}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_555555}"/>
                                 <Setter Property="BorderThickness" Value="1"/>
                                 <Style.Triggers>
                                     <Trigger Property="IsChecked" Value="True">
                                         <Setter Property="Content" Value="请按下快捷键… (Esc 取消)"/>
-                                        <Setter Property="Background" Value="{theme:ThemeColor #007ACC}"/>
+                                        <Setter Property="Background" Value="{DynamicResource ThemeBrush_007ACC}"/>
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>

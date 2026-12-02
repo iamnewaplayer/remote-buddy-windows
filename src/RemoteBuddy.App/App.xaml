@@ -31,11 +31,11 @@
 
         <!-- Modern Button Style -->
         <Style TargetType="Button">
-            <Setter Property="Background" Value="{theme:ThemeColor #3E3E42}"/>
-            <Setter Property="Foreground" Value="{theme:ThemeColor #FFFFFF}"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeBrush_3E3E42}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FFFFFF}"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="{theme:ThemeColor #555555}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_555555}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -51,8 +51,8 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{theme:ThemeColor #007ACC}"/>
-                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #0098FF}"/>
+                    <Setter Property="Background" Value="{DynamicResource ThemeBrush_007ACC}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush_0098FF}"/>
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.4"/>
@@ -66,7 +66,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="4,2"/>
-            <Setter Property="Foreground" Value="{theme:ThemeColor #4DA6FF}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_4DA6FF}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -79,7 +79,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="{theme:ThemeColor #82C4FF}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_82C4FF}"/>
                                 <Setter TargetName="LinkText" Property="TextDecorations" Value="Underline"/>
                             </Trigger>
                         </ControlTemplate.Triggers>

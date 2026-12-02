@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
         ShowActivated="False" ShowInTaskbar="False" Focusable="False"
-        Topmost="True" SizeToContent="WidthAndHeight" MaxWidth="420">
+        Topmost="True" SizeToContent="WidthAndHeight" MaxWidth="420"
+             xmlns:theme="clr-namespace:RemoteBuddy.App.Resources">
     <Border x:Name="FeedbackCard" Background="{StaticResource CardBackgroundBrush}"
             BorderThickness="1" CornerRadius="10" Padding="16,12">
         <StackPanel>
@@ -29,7 +30,7 @@
             <StackPanel x:Name="RecoveryActionPanel" Margin="0,10,0,0" Orientation="Horizontal"
                         Visibility="Collapsed">
                 <Button x:Name="RecoveryActionButton" Padding="10,4" FontSize="12"
-                        Background="#8A5A1A" BorderBrush="#B87A28" Foreground="#FFFFFF"
+                        Background="{theme:ThemeColor #8A5A1A}" BorderBrush="{theme:ThemeColor #B87A28}" Foreground="{theme:ThemeColor #FFFFFF}"
                         Click="OnRecoveryActionClicked"/>
             </StackPanel>
         </StackPanel>

@@ -8,7 +8,8 @@
         Title="{Binding WindowTitle}" Height="600" Width="800"
         Icon="/Resources/app.ico"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
-        Background="{StaticResource PrimaryBackgroundBrush}">
+        Background="{StaticResource PrimaryBackgroundBrush}"
+             xmlns:theme="clr-namespace:RemoteBuddy.App.Resources">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -42,9 +43,9 @@
                 
                 <Border Background="{StaticResource CardBackgroundBrush}" Padding="16" CornerRadius="6" Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock Text="{Binding DriverStatusMessage}" FontSize="14" Foreground="#FFF" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                        <TextBlock Text="{Binding DriverStatusMessage}" FontSize="14" Foreground="{theme:ThemeColor #FFF}" TextWrapping="Wrap" Margin="0,0,0,14"/>
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="🔄 重新检测" Margin="0,0,10,0" Padding="14,6" Background="#007ACC" Command="{Binding RefreshDriverStatusCommand}"/>
+                            <Button Content="🔄 重新检测" Margin="0,0,10,0" Padding="14,6" Background="{theme:ThemeColor #007ACC}" Command="{Binding RefreshDriverStatusCommand}"/>
                             <Button Content="安装 VB-CABLE" Margin="0,0,10,0" Padding="14,6" Command="{Binding InstallCableCommand}"
                                     Visibility="{Binding CanInstallCable, Converter={StaticResource BoolToVisibilityConverter}}"/>
                             <Button Content="测试 VB-CABLE 环回" Padding="14,6"
@@ -64,7 +65,7 @@
             <StackPanel x:Name="Step3Panel" Visibility="Collapsed">
                 <DockPanel Margin="0,0,0,10">
                     <TextBlock Text="选择并连接您的遥控器" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" VerticalAlignment="Center"/>
-                    <Button Content="{Binding IsScanning, Converter={StaticResource BoolToScanTextConverter}, FallbackValue='🔍 扫描设备'}" HorizontalAlignment="Right" Padding="10,4" Background="#007ACC" Command="{Binding ToggleScanCommand}"/>
+                    <Button Content="{Binding IsScanning, Converter={StaticResource BoolToScanTextConverter}, FallbackValue='🔍 扫描设备'}" HorizontalAlignment="Right" Padding="10,4" Background="{theme:ThemeColor #007ACC}" Command="{Binding ToggleScanCommand}"/>
                 </DockPanel>
                 <TextBlock Text="点击“扫描设备”查找已配对及正在广播的遥控器，再点击“连接”建立语音服务。已在 Windows 蓝牙设置中连接的遥控器无需重新配对。" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
@@ -74,7 +75,7 @@
                             <DataTemplate>
                                 <Border Background="{StaticResource CardBackgroundBrush}" Margin="0,0,0,6" Padding="10" CornerRadius="4">
                                     <DockPanel LastChildFill="False">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#FFF" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{theme:ThemeColor #FFF}" VerticalAlignment="Center"/>
                                         <Button Content="连接" DockPanel.Dock="Right" Width="70"
                                                 Command="{Binding DataContext.ConnectDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding}"/>
@@ -86,12 +87,12 @@
                 </ScrollViewer>
 
                 <TextBlock Text="连接状态：" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,10,0,4"/>
-                <TextBlock Text="{Binding DeviceConnectionStatus}" TextWrapping="Wrap" Foreground="#00CC66"/>
+                <TextBlock Text="{Binding DeviceConnectionStatus}" TextWrapping="Wrap" Foreground="{theme:ThemeColor #00CC66}"/>
 
                 <!-- Pairing Tips Callout -->
-                <Border Background="#1A1D20" BorderBrush="#333740" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,10,0,0">
+                <Border Background="{theme:ThemeColor #1A1D20}" BorderBrush="{theme:ThemeColor #333740}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,10,0,0">
                     <StackPanel>
-                        <TextBlock Text="💡 首次配对提示（长按组合键进入蓝牙配对模式）：" FontSize="11" FontWeight="SemiBold" Foreground="#88CCFF" Margin="0,0,0,4"/>
+                        <TextBlock Text="💡 首次配对提示（长按组合键进入蓝牙配对模式）：" FontSize="11" FontWeight="SemiBold" Foreground="{theme:ThemeColor #88CCFF}" Margin="0,0,0,4"/>
                         <TextBlock Text="• 小米遥控器：靠近电脑，同时长按【主页】+【菜单】键约 3 秒直至指示灯闪烁" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,2"/>
                         <TextBlock Text="• Google G9N9N：靠近电脑，同时长按【返回】+【主页】键约 3 秒直至底部白灯闪烁" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,2"/>
                         <TextBlock Text="• T1 飞鼠遥控器：靠近电脑，同时长按【主页】+【返回】键直至指示灯慢闪配对" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}"/>
@@ -104,9 +105,9 @@
                 <TextBlock Text="遥控器按键响应测试" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,10"/>
                 <TextBlock Text="请按方向键或 OK，查看普通按键是否响应。仅识别到语音键时，也可以继续测试麦克风。" TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,16"/>
                 <Border Background="{StaticResource CardBackgroundBrush}" Padding="20" CornerRadius="6" HorizontalAlignment="Left" MinWidth="300">
-                    <TextBlock Text="{Binding LastPressedButtonName}" FontSize="18" FontWeight="Bold" Foreground="#00CC66" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding LastPressedButtonName}" FontSize="18" FontWeight="Bold" Foreground="{theme:ThemeColor #00CC66}" HorizontalAlignment="Center"/>
                 </Border>
-                <Border Visibility="{Binding TruncationWarningVisibility}" Background="#2B1D00" BorderBrush="#FF9900" BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,12,0,0">
+                <Border Visibility="{Binding TruncationWarningVisibility}" Background="{theme:ThemeColor #2B1D00}" BorderBrush="{theme:ThemeColor #FF9900}" BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,12,0,0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -117,15 +118,15 @@
                                 <Button Content="⚡ 重启蓝牙适配器"
                                         Command="{Binding RestartBluetoothAdapterCommand}"
                                         IsEnabled="{Binding CanRestartBluetooth}"
-                                        Padding="14,6" Margin="0,0,8,0" Background="#E67E22" Foreground="White" FontWeight="Bold" Cursor="Hand"/>
+                                        Padding="14,6" Margin="0,0,8,0" Background="{theme:ThemeColor #E67E22}" Foreground="White" FontWeight="Bold" Cursor="Hand"/>
                                 <Button Content="打开设备管理器"
                                         Command="{Binding OpenDeviceManagerCommand}"
-                                        Padding="10,6" Background="#3E3E42" Foreground="#CCC" Cursor="Hand"
+                                        Padding="10,6" Background="{theme:ThemeColor #3E3E42}" Foreground="{theme:ThemeColor #CCC}" Cursor="Hand"
                                         ToolTip="打开 Windows 设备管理器，可手动对 Bluetooth 适配器右键禁用再启用"/>
                             </StackPanel>
-                            <TextBlock Text="{Binding TruncationWarningMessage}" Foreground="#FFCC66" TextWrapping="Wrap" FontSize="13" LineHeight="18" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding TruncationWarningMessage}" Foreground="{theme:ThemeColor #FFCC66}" TextWrapping="Wrap" FontSize="13" LineHeight="18" VerticalAlignment="Center"/>
                         </DockPanel>
-                        <TextBlock Grid.Row="1" Text="{Binding RestartBluetoothStatusText}" Foreground="#00E676" FontSize="12" Margin="0,8,0,0"
+                        <TextBlock Grid.Row="1" Text="{Binding RestartBluetoothStatusText}" Foreground="{theme:ThemeColor #00E676}" FontSize="12" Margin="0,8,0,0"
                                    Visibility="{Binding RestartBluetoothStatusVisibility}" TextWrapping="Wrap"/>
                     </Grid>
                 </Border>
@@ -135,7 +136,7 @@
             <StackPanel x:Name="Step5Panel" Visibility="Collapsed">
                 <TextBlock Text="麦克风拾音与动态波形测试" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,10"/>
                 <TextBlock Text="按住遥控器语音键说话，观察下方电平指示条是否跟随声音跳动：" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,20"/>
-                <ProgressBar Value="{Binding LiveAudioLevel}" Minimum="0" Maximum="1" Height="14" Background="#111" Foreground="#00CC66" BorderThickness="0" Margin="0,0,0,16"/>
+                <ProgressBar Value="{Binding LiveAudioLevel}" Minimum="0" Maximum="1" Height="14" Background="{theme:ThemeColor #111}" Foreground="{theme:ThemeColor #00CC66}" BorderThickness="0" Margin="0,0,0,16"/>
                 <TextBlock Text="（若音量条有跳动，说明音频流与 ADPCM 解码工作正常）" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}"/>
             </StackPanel>
 
@@ -181,7 +182,7 @@
                                         Visibility="{Binding ShowShortcutEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBox Text="{Binding ShortcutText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             Width="210" Background="#1E1E1E" Foreground="#FFF" Padding="8,5"
+                                             Width="210" Background="{theme:ThemeColor #1E1E1E}" Foreground="{theme:ThemeColor #FFF}" Padding="8,5"
                                              VerticalContentAlignment="Center"
                                              AutomationProperties.Name="自定义语音快捷键"/>
                                     <ToggleButton x:Name="VoiceShortcutRecordButton" Margin="10,0,0,0" Padding="14,5"
@@ -194,16 +195,16 @@
                                         <ToggleButton.Style>
                                             <Style TargetType="ToggleButton">
                                                 <Setter Property="Content" Value="🎙️ 录制快捷键"/>
-                                                <Setter Property="Background" Value="#3E3E42"/>
-                                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                                                <Setter Property="BorderBrush" Value="#555555"/>
+                                                <Setter Property="Background" Value="{theme:ThemeColor #3E3E42}"/>
+                                                <Setter Property="Foreground" Value="{theme:ThemeColor #FFFFFF}"/>
+                                                <Setter Property="BorderBrush" Value="{theme:ThemeColor #555555}"/>
                                                 <Setter Property="BorderThickness" Value="1"/>
                                                 <Setter Property="Cursor" Value="Hand"/>
                                                 <Style.Triggers>
                                                     <Trigger Property="IsChecked" Value="True">
                                                         <Setter Property="Content" Value="请按下快捷键..."/>
-                                                        <Setter Property="Background" Value="#007ACC"/>
-                                                        <Setter Property="BorderBrush" Value="#0098FF"/>
+                                                        <Setter Property="Background" Value="{theme:ThemeColor #007ACC}"/>
+                                                        <Setter Property="BorderBrush" Value="{theme:ThemeColor #0098FF}"/>
                                                     </Trigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -224,11 +225,11 @@
             <StackPanel x:Name="Step7Panel" Visibility="Collapsed">
                 <TextBlock Text="真实输入法转写验收" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,10"/>
                 <TextBlock Text="{Binding TranscriptionInstructions}" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                <TextBox Text="{Binding TranscriptionTestText, UpdateSourceTrigger=PropertyChanged}" IsKeyboardFocusWithinChanged="OnTranscriptionFocusChanged" Height="70" Background="#111" Foreground="#FFF" FontSize="14" Padding="10" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                <TextBox Text="{Binding TranscriptionTestText, UpdateSourceTrigger=PropertyChanged}" IsKeyboardFocusWithinChanged="OnTranscriptionFocusChanged" Height="70" Background="{theme:ThemeColor #111}" Foreground="{theme:ThemeColor #FFF}" FontSize="14" Padding="10" TextWrapping="Wrap" Margin="0,0,0,14"/>
                 <CheckBox Content="第三方工具在自己的窗口显示结果" IsChecked="{Binding ConfirmExternalTranscription}"
                           Visibility="{Binding CanConfirmExternalTranscription, Converter={StaticResource BoolToVisibilityConverter}}"
-                          Foreground="#FFF" Margin="0,0,0,8"/>
-                <CheckBox Content="我已核对本次语音测试的转写结果" IsChecked="{Binding IsTranscriptionVerified}" Foreground="#FFF"/>
+                          Foreground="{theme:ThemeColor #FFF}" Margin="0,0,0,8"/>
+                <CheckBox Content="我已核对本次语音测试的转写结果" IsChecked="{Binding IsTranscriptionVerified}" Foreground="{theme:ThemeColor #FFF}"/>
                 <TextBlock Text="{Binding VoiceVerificationReadiness}" Margin="0,12,0,0" TextWrapping="Wrap"
                            Foreground="{StaticResource SecondaryTextBrush}"/>
                 <WrapPanel Margin="0,10,0,0">
@@ -242,7 +243,7 @@
 
             <!-- Step 8: Completion -->
             <StackPanel x:Name="Step8Panel" Visibility="Collapsed">
-                <TextBlock Text="{Binding CompleteSummaryTitle}" FontSize="20" FontWeight="Bold" Foreground="#00CC66" Margin="0,0,0,10"/>
+                <TextBlock Text="{Binding CompleteSummaryTitle}" FontSize="20" FontWeight="Bold" Foreground="{theme:ThemeColor #00CC66}" Margin="0,0,0,10"/>
                 <TextBlock Text="{Binding CompleteSummaryDescription}" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,20"/>
             </StackPanel>
         </Grid>
@@ -250,12 +251,12 @@
         <!-- Bottom Navigation & Validation Bar -->
         <StackPanel Grid.Row="2" Margin="0,16,0,0">
             <!-- Validation Error Alert -->
-            <TextBlock Text="{Binding ValidationError}" Foreground="#FF4444" FontWeight="SemiBold" Margin="0,0,0,10"
+            <TextBlock Text="{Binding ValidationError}" Foreground="{theme:ThemeColor #FF4444}" FontWeight="SemiBold" Margin="0,0,0,10"
                        Visibility="{Binding ValidationError, Converter={StaticResource StringToVisibilityConverter}}"/>
             <Border Padding="0,10,0,0" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="0,1,0,0">
                 <DockPanel LastChildFill="False">
                     <Button Content="上一步" DockPanel.Dock="Left" Width="100" Command="{Binding PreviousStepCommand}" IsEnabled="{Binding CanGoPrevious}"/>
-                    <Button Content="{Binding NextButtonText}" DockPanel.Dock="Right" Width="120" Background="#007ACC" Command="{Binding NextStepCommand}"/>
+                    <Button Content="{Binding NextButtonText}" DockPanel.Dock="Right" Width="120" Background="{theme:ThemeColor #007ACC}" Command="{Binding NextStepCommand}"/>
                     <Button Content="跳过设置" DockPanel.Dock="Right" Margin="0,0,8,0" Padding="12,4"
                             Command="{Binding SkipSetupCommand}"
                             Visibility="{Binding CanSkipSetup, Converter={StaticResource BoolToVisibilityConverter}}"/>

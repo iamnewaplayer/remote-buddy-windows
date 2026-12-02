@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RemoteBuddy.App.Resources;
 using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Config;
@@ -1078,6 +1079,19 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
 
     public event Action? PreferencesChanged;
 
+    public string ColorMode
+    {
+        get => ThemePalette.Normalize(_config.Current.ColorMode);
+        set
+        {
+            string mode = ThemePalette.Normalize(value);
+            if (mode == ColorMode) return;
+            _config.Update(cfg => cfg.ColorMode = mode);
+            OnPropertyChanged();
+            ThemeManager.Apply(System.Windows.Application.Current, mode);
+        }
+    }
+
     public IReadOnlyList<int> VoiceAutoStopOptions => AppConfig.VoiceAutoStopOptions;
 
     public int VoiceAutoStopMinutes
@@ -1094,6 +1108,7 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
     public void RefreshState()
     {
         SyncFromConfig();
+        OnPropertyChanged(nameof(ColorMode));
         OnPropertyChanged(nameof(VoiceAutoStopMinutes));
 
         DriverStatus = VirtualAudioAuditor.GetCachedStatus();

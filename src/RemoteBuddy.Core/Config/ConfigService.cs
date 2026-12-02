@@ -453,6 +453,7 @@ public class ConfigService
         {
             Version = source.Version,
             Language = source.Language,
+            ColorMode = source.ColorMode,
             LaunchAtStartup = source.LaunchAtStartup,
             MinimizeToTrayOnClose = source.MinimizeToTrayOnClose,
             ReceiveUpdateNotifications = source.ReceiveUpdateNotifications,

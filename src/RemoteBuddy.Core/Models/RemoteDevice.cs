@@ -369,6 +369,7 @@ public class AppConfig
 
     public int Version { get; set; } = 1;
     public string Language { get; set; } = "system"; // "system", "zh-CN", "en-US"
+    public string ColorMode { get; set; } = "dark"; // "dark", "light", "system"
     public bool LaunchAtStartup { get; set; } = false;
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool ReceiveUpdateNotifications { get; set; } = true;

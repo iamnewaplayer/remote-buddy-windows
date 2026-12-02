@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Windows;
+using RemoteBuddy.App.Resources;
 using RemoteBuddy.App.ViewModels;
 using RemoteBuddy.App.Views;
 using RemoteBuddy.Core.Config;
@@ -95,6 +96,8 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         _configService = new ConfigService();
+        ThemeManager.Apply(this, _configService.Current.ColorMode);
+        ThemeManager.WatchSystemTheme(this, () => _configService?.Current.ColorMode);
         _bluetoothManager = new MultiRemoteBluetoothManager(() => _configService.Current.VoiceAutoStopMinutes);
         _mainViewModel = new MainViewModel(_configService, _bluetoothManager);
 

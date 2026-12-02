@@ -7,7 +7,8 @@
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
-        Background="{StaticResource PrimaryBackgroundBrush}">
+        Background="{StaticResource PrimaryBackgroundBrush}"
+             xmlns:theme="clr-namespace:RemoteBuddy.App.Resources">
     <DockPanel Margin="16">
         <!-- Header & Preview -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
@@ -26,14 +27,14 @@
                         <ToggleButton.Style>
                             <Style TargetType="ToggleButton">
                                 <Setter Property="Content" Value="录制快捷键"/>
-                                <Setter Property="Background" Value="#3E3E42"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                                <Setter Property="BorderBrush" Value="#555555"/>
+                                <Setter Property="Background" Value="{theme:ThemeColor #3E3E42}"/>
+                                <Setter Property="Foreground" Value="{theme:ThemeColor #FFFFFF}"/>
+                                <Setter Property="BorderBrush" Value="{theme:ThemeColor #555555}"/>
                                 <Setter Property="BorderThickness" Value="1"/>
                                 <Style.Triggers>
                                     <Trigger Property="IsChecked" Value="True">
                                         <Setter Property="Content" Value="请按下快捷键… (Esc 取消)"/>
-                                        <Setter Property="Background" Value="#007ACC"/>
+                                        <Setter Property="Background" Value="{theme:ThemeColor #007ACC}"/>
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>
@@ -47,19 +48,19 @@
 
         <!-- Footer Buttons -->
         <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-            <TextBlock x:Name="ValidationHintText" Foreground="#FFB347" FontSize="12" Margin="0,0,0,8" Visibility="Collapsed"/>
+            <TextBlock x:Name="ValidationHintText" Foreground="{theme:ThemeColor #FFB347}" FontSize="12" Margin="0,0,0,8" Visibility="Collapsed"/>
             <DockPanel LastChildFill="False">
                 <Button DockPanel.Dock="Left" Content="清空" Padding="12,6" Click="OnClearClick"/>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="取消" Padding="14,7" Margin="0,0,8,0" IsCancel="True" Click="OnCancelClick"/>
-                    <Button x:Name="ConfirmButton" Content="使用此快捷键" Padding="16,7" Background="#007ACC" BorderBrush="#0098FF"
+                    <Button x:Name="ConfirmButton" Content="使用此快捷键" Padding="16,7" Background="{theme:ThemeColor #007ACC}" BorderBrush="{theme:ThemeColor #0098FF}"
                             IsDefault="True" Click="OnConfirmClick"/>
                 </StackPanel>
             </DockPanel>
         </StackPanel>
 
         <!-- Virtual Keyboard Grid -->
-        <Border Background="#23252A" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="10" Padding="8">
+        <Border Background="{theme:ThemeColor #23252A}" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="10" Padding="8">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="KeyboardRowsPanel" VerticalAlignment="Center"/>
             </ScrollViewer>

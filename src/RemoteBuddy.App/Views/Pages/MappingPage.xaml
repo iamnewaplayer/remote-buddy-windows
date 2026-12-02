@@ -2,7 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:RemoteBuddy.App.Views.Controls"
-             xmlns:models="clr-namespace:RemoteBuddy.Core.Models;assembly=RemoteBuddy.Core">
+             xmlns:models="clr-namespace:RemoteBuddy.Core.Models;assembly=RemoteBuddy.Core"
+             xmlns:theme="clr-namespace:RemoteBuddy.App.Resources">
     <DockPanel>
         <!-- Top Header Bar -->
         <Border DockPanel.Dock="Top" Padding="0,0,0,14" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="0,0,0,1">
@@ -53,7 +54,7 @@
                     <TextBlock Text="尚未配置遥控器" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                     <TextBlock Text="请先添加并配对蓝牙遥控器，完成后即可在此为每个实体按键独立设置单击、双击和长按动作。"
                                FontSize="13" Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,20"/>
-                    <Button Content="➕ 添加遥控器" Padding="18,9" Background="#007ACC" BorderBrush="#0098FF" HorizontalAlignment="Center"
+                    <Button Content="➕ 添加遥控器" Padding="18,9" Background="{theme:ThemeColor #007ACC}" BorderBrush="{theme:ThemeColor #0098FF}" HorizontalAlignment="Center"
                             Command="{Binding AddDeviceCommand}"/>
                 </StackPanel>
             </Border>
@@ -95,12 +96,12 @@
                     </WrapPanel>
 
                     <!-- Visual Remote Mapping Canvas -->
-                    <Border Background="#23252A" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,14">
+                    <Border Background="{theme:ThemeColor #23252A}" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,14">
                         <controls:RemoteMappingCanvasControl x:Name="MappingCanvasControl"/>
                     </Border>
 
                     <!-- Inline Action Editor Panel (Opens when clicking a trigger chip) -->
-                    <Border x:Name="ActionEditorCard" Background="{StaticResource CardBackgroundBrush}" BorderBrush="#3399FF" BorderThickness="1.5"
+                    <Border x:Name="ActionEditorCard" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{theme:ThemeColor #3399FF}" BorderThickness="1.5"
                             CornerRadius="12" Padding="18" Margin="0,0,0,14"
                             Visibility="{Binding IsEditorOpen, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
@@ -114,14 +115,14 @@
                                             Visibility="{Binding CanClearEditingAction, Converter={StaticResource BoolToVisibilityConverter}}"
                                             Command="{Binding ClearEditingActionCommand}"
                                             ToolTip="将当前手势设为不执行任何动作"/>
-                                    <Button Content="完成" Padding="12,5" Background="#007ACC" BorderBrush="#0098FF"
+                                    <Button Content="完成" Padding="12,5" Background="{theme:ThemeColor #007ACC}" BorderBrush="{theme:ThemeColor #0098FF}"
                                             Command="{Binding CloseEditorCommand}"/>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding EditingButtonDisplayName}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" VerticalAlignment="Center"/>
-                                    <Border Background="#1D3E5E" BorderBrush="#337AB7" BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding EditingTriggerDisplayName}" FontSize="12.5" FontWeight="SemiBold" Foreground="#7BC3FF"/>
+                                    <Border Background="{theme:ThemeColor #1D3E5E}" BorderBrush="{theme:ThemeColor #337AB7}" BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding EditingTriggerDisplayName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{theme:ThemeColor #7BC3FF}"/>
                                     </Border>
                                 </StackPanel>
                             </DockPanel>
@@ -132,17 +133,17 @@
                                        Visibility="{Binding IsEditingDisabled, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                             <!-- Native Keyboard Lock Notice -->
-                            <Border Background="#1B2B3F" BorderBrush="#2F5987" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8"
+                            <Border Background="{theme:ThemeColor #1B2B3F}" BorderBrush="{theme:ThemeColor #2F5987}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8"
                                     Visibility="{Binding IsNativeKeyboardLocked, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <TextBlock Text="ℹ️ 在 Windows 上，此遥控器的方向键与确定键会直接发送系统原生键盘输入。为避免与系统原生按键叠加触发，暂保留这 5 颗按键的原生行为；其余功能键支持完整自定义映射。"
-                                           FontSize="12.5" Foreground="#A9D7FF" TextWrapping="Wrap"/>
+                                           FontSize="12.5" Foreground="{theme:ThemeColor #A9D7FF}" TextWrapping="Wrap"/>
                             </Border>
 
                             <!-- Direct Passthrough Lock Notice -->
-                            <Border Background="#1B2B3F" BorderBrush="#2F5987" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8"
+                            <Border Background="{theme:ThemeColor #1B2B3F}" BorderBrush="{theme:ThemeColor #2F5987}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8"
                                     Visibility="{Binding IsDirectPassthroughLockActive, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <TextBlock Text="ℹ️ 当前按键的「单击」已设置为「按键直通」，按下时立即发送原生按键、松开时立即结束，不支持双击与长按手势。"
-                                           FontSize="12.5" Foreground="#A9D7FF" TextWrapping="Wrap"/>
+                                           FontSize="12.5" Foreground="{theme:ThemeColor #A9D7FF}" TextWrapping="Wrap"/>
                             </Border>
 
                             <!-- Long Press Hold-Repeat Option -->
@@ -151,35 +152,35 @@
                                 <Button Command="{Binding SelectHoldRepeatCommand}" HorizontalContentAlignment="Left" Padding="12,9">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                            <Setter Property="Background" Value="#25272C"/>
-                                            <Setter Property="BorderBrush" Value="#3E4249"/>
+                                            <Setter Property="Background" Value="{theme:ThemeColor #25272C}"/>
+                                            <Setter Property="BorderBrush" Value="{theme:ThemeColor #3E4249}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsHoldRepeatSelected}" Value="True">
-                                                    <Setter Property="Background" Value="#1B3C5E"/>
-                                                    <Setter Property="BorderBrush" Value="#3399FF"/>
+                                                    <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
+                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="🔄 持续连发" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="✓ 已选中" FontSize="12" FontWeight="SemiBold" Foreground="#4DA6FF" VerticalAlignment="Center"
+                                        <TextBlock Text="✓ 已选中" FontSize="12" FontWeight="SemiBold" Foreground="{theme:ThemeColor #4DA6FF}" VerticalAlignment="Center"
                                                    Visibility="{Binding IsHoldRepeatSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </Button>
                                 <TextBlock Text="长按选择“持续连发”时，按住约 0.35 秒后重复执行单击动作，松开即停；也可以选择下方其他动作，长按时只执行一次。"
                                            FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="2,6,0,0" TextWrapping="Wrap"/>
-                                <Border Background="#3D2E18" BorderBrush="#8A5A1A" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,8,0,0"
+                                <Border Background="{theme:ThemeColor #3D2E18}" BorderBrush="{theme:ThemeColor #8A5A1A}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,8,0,0"
                                         Visibility="{Binding ShowRepeatNeedsClickWarning, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <TextBlock Text="⚠️ 当前未配置可连发的「单击」动作，持续连发不会触发任何操作。"
-                                               FontSize="12" Foreground="#FFB347" TextWrapping="Wrap"/>
+                                               FontSize="12" Foreground="{theme:ThemeColor #FFB347}" TextWrapping="Wrap"/>
                                 </Border>
                             </StackPanel>
 
                             <!-- Category Filter & Action Grid -->
                             <StackPanel Visibility="{Binding ShowCategoryGrid, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <!-- Category Pills -->
-                                <Border Background="#202226" BorderBrush="#34373D" BorderThickness="1" CornerRadius="10" Padding="6" Margin="0,0,0,12">
+                                <Border Background="{theme:ThemeColor #202226}" BorderBrush="{theme:ThemeColor #34373D}" BorderThickness="1" CornerRadius="10" Padding="6" Margin="0,0,0,12">
                                     <ItemsControl ItemsSource="{Binding VisibleCategories}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -193,13 +194,13 @@
                                                     <Button.Style>
                                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                             <Setter Property="Background" Value="Transparent"/>
-                                                            <Setter Property="BorderBrush" Value="#3E4249"/>
-                                                            <Setter Property="Foreground" Value="#BBBBBB"/>
+                                                            <Setter Property="BorderBrush" Value="{theme:ThemeColor #3E4249}"/>
+                                                            <Setter Property="Foreground" Value="{theme:ThemeColor #BBBBBB}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                    <Setter Property="Background" Value="#007ACC"/>
-                                                                    <Setter Property="BorderBrush" Value="#3399FF"/>
-                                                                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                                    <Setter Property="Background" Value="{theme:ThemeColor #007ACC}"/>
+                                                                    <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
+                                                                    <Setter Property="Foreground" Value="{theme:ThemeColor #FFFFFF}"/>
                                                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
@@ -225,25 +226,25 @@
                                                     Click="OnActionOptionClick" Tag="{Binding Action}">
                                                 <Button.Style>
                                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                        <Setter Property="Background" Value="#25272C"/>
-                                                        <Setter Property="BorderBrush" Value="#3C4048"/>
+                                                        <Setter Property="Background" Value="{theme:ThemeColor #25272C}"/>
+                                                        <Setter Property="BorderBrush" Value="{theme:ThemeColor #3C4048}"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                <Setter Property="Background" Value="#1B3C5E"/>
-                                                                <Setter Property="BorderBrush" Value="#3399FF"/>
+                                                                <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
+                                                                <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Button.Style>
                                                 <DockPanel LastChildFill="True">
-                                                    <Border DockPanel.Dock="Right" Background="#1D1F23" CornerRadius="4" Padding="6,2" Margin="6,0,0,0"
+                                                    <Border DockPanel.Dock="Right" Background="{theme:ThemeColor #1D1F23}" CornerRadius="4" Padding="6,2" Margin="6,0,0,0"
                                                             Visibility="{Binding HasShortcutBadge, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                        <TextBlock Text="{Binding ShortcutBadge}" FontSize="11" Foreground="#A6ADB9"/>
+                                                        <TextBlock Text="{Binding ShortcutBadge}" FontSize="11" Foreground="{theme:ThemeColor #A6ADB9}"/>
                                                     </Border>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock Text="✓" FontSize="12" FontWeight="Bold" Foreground="#4DA6FF" Margin="0,0,6,0"
+                                                        <TextBlock Text="✓" FontSize="12" FontWeight="Bold" Foreground="{theme:ThemeColor #4DA6FF}" Margin="0,0,6,0"
                                                                    Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                        <TextBlock Text="○" FontSize="11" Foreground="#7A818D" Margin="0,0,6,0"
+                                                        <TextBlock Text="○" FontSize="11" Foreground="{theme:ThemeColor #7A818D}" Margin="0,0,6,0"
                                                                    Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
                                                         <TextBlock Text="{Binding DisplayName}" FontSize="12.5" Foreground="{StaticResource PrimaryTextBrush}"
                                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -255,10 +256,10 @@
                                 </ItemsControl>
 
                                 <!-- Direct Passthrough Help Callout -->
-                                <Border Background="#1B2B3F" BorderBrush="#2F5987" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
+                                <Border Background="{theme:ThemeColor #1B2B3F}" BorderBrush="{theme:ThemeColor #2F5987}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
                                         Visibility="{Binding ShowDirectPassthroughHelp, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <TextBlock Text="ℹ️ 按下时立即发送按键，松开时立即结束。适合观看视频时按住开启倍速播放，不支持双击与长按手势。"
-                                               FontSize="12.5" Foreground="#A9D7FF" TextWrapping="Wrap"/>
+                                               FontSize="12.5" Foreground="{theme:ThemeColor #A9D7FF}" TextWrapping="Wrap"/>
                                 </Border>
 
                                 <!-- Common Phrases Quick Entry Tile -->
@@ -269,7 +270,7 @@
                                 </Border>
 
                                 <!-- Inline Editor: Text Snippet -->
-                                <Border Background="#23252A" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
+                                <Border Background="{theme:ThemeColor #23252A}" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
                                         Visibility="{Binding ShowTextSnippetEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel>
                                         <TextBlock Text="直接输入的短语内容" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,6"/>
@@ -279,7 +280,7 @@
                                 </Border>
 
                                 <!-- Inline Editor: Custom Shortcut -->
-                                <Border Background="#23252A" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
+                                <Border Background="{theme:ThemeColor #23252A}" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
                                         Visibility="{Binding ShowCustomShortcutEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel>
                                         <DockPanel LastChildFill="True" Margin="0,0,0,8">
@@ -293,14 +294,14 @@
                                                     <ToggleButton.Style>
                                                         <Style TargetType="ToggleButton">
                                                             <Setter Property="Content" Value="直接录入"/>
-                                                            <Setter Property="Background" Value="#3E3E42"/>
-                                                            <Setter Property="Foreground" Value="#FFFFFF"/>
-                                                            <Setter Property="BorderBrush" Value="#555555"/>
+                                                            <Setter Property="Background" Value="{theme:ThemeColor #3E3E42}"/>
+                                                            <Setter Property="Foreground" Value="{theme:ThemeColor #FFFFFF}"/>
+                                                            <Setter Property="BorderBrush" Value="{theme:ThemeColor #555555}"/>
                                                             <Setter Property="BorderThickness" Value="1"/>
                                                             <Style.Triggers>
                                                                 <Trigger Property="IsChecked" Value="True">
                                                                     <Setter Property="Content" Value="请按下快捷键…"/>
-                                                                    <Setter Property="Background" Value="#007ACC"/>
+                                                                    <Setter Property="Background" Value="{theme:ThemeColor #007ACC}"/>
                                                                 </Trigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -320,14 +321,14 @@
                                                    Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
                                         <TextBlock Text="此快捷键与默认语音快捷键相同。请选择不同的快捷键。"
                                                    Visibility="{Binding TemporaryVoiceShortcutMatchesDefault, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                   Foreground="#FFD480" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding ShortcutValidationError}" Foreground="#FF6666" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                                                   Foreground="{theme:ThemeColor #FFD480}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding ShortcutValidationError}" Foreground="{theme:ThemeColor #FF6666}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
                                                    Visibility="{Binding HasShortcutError, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- Inline Editor: Open URL / URL Scheme -->
-                                <Border Background="#23252A" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
+                                <Border Background="{theme:ThemeColor #23252A}" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
                                         Visibility="{Binding ShowOpenUrlEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel>
                                         <TextBlock Text="目标网址或 URL Scheme" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,6"/>
@@ -335,9 +336,9 @@
                                                  Padding="8,6" Margin="0,0,0,6"
                                                  ToolTip="例如 https://example.com 或 ms-settings:bluetooth"/>
                                         <TextBlock Text="请输入有效的网址或 URL Scheme（支持 https://、http:// 或自定义协议如 ms-settings:、obsidian://）。"
-                                                   FontSize="12" Foreground="#FF6666" Margin="0,0,0,8" TextWrapping="Wrap"
+                                                   FontSize="12" Foreground="{theme:ThemeColor #FF6666}" Margin="0,0,0,8" TextWrapping="Wrap"
                                                    Visibility="{Binding ShowInvalidUrlHint, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                        <TextBlock Text="{Binding UrlTestFeedback}" FontSize="12" Foreground="#FFB347" Margin="0,0,0,8" TextWrapping="Wrap"
+                                        <TextBlock Text="{Binding UrlTestFeedback}" FontSize="12" Foreground="{theme:ThemeColor #FFB347}" Margin="0,0,0,8" TextWrapping="Wrap"
                                                    Visibility="{Binding HasUrlTestFeedback, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                         <DockPanel LastChildFill="False">
                                             <Button DockPanel.Dock="Left" Content="填入系统设置示例" Padding="10,5"
@@ -346,7 +347,7 @@
                                                 <Button Content="清除" Padding="10,5" Margin="0,0,8,0"
                                                         IsEnabled="{Binding HasUrlInput}"
                                                         Command="{Binding ClearUrlCommand}"/>
-                                                <Button Content="测试打开" Padding="12,5" Background="#007ACC" BorderBrush="#0098FF"
+                                                <Button Content="测试打开" Padding="12,5" Background="{theme:ThemeColor #007ACC}" BorderBrush="{theme:ThemeColor #0098FF}"
                                                         IsEnabled="{Binding IsUrlValid}"
                                                         Command="{Binding TestOpenUrlCommand}"/>
                                             </StackPanel>
@@ -355,7 +356,7 @@
                                 </Border>
 
                                 <!-- Inline Editor: Custom Application -->
-                                <Border Background="#23252A" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
+                                <Border Background="{theme:ThemeColor #23252A}" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
                                         Visibility="{Binding ShowCustomApplicationEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel>
                                         <TextBlock Text="目标应用程序" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,8"/>
@@ -373,11 +374,11 @@
                                                                     ToolTip="{Binding ExecutablePath}">
                                                                 <Button.Style>
                                                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                                        <Setter Property="Background" Value="#2A2D33"/>
+                                                                        <Setter Property="Background" Value="{theme:ThemeColor #2A2D33}"/>
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                                <Setter Property="Background" Value="#1B3C5E"/>
-                                                                                <Setter Property="BorderBrush" Value="#3399FF"/>
+                                                                                <Setter Property="Background" Value="{theme:ThemeColor #1B3C5E}"/>
+                                                                                <Setter Property="BorderBrush" Value="{theme:ThemeColor #3399FF}"/>
                                                                             </DataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
@@ -425,16 +426,16 @@
                                                 <TextBox Text="{Binding CustomAppFocusShortcutInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          Padding="8,5" ToolTip="例如 Ctrl+L、Ctrl+K"/>
                                             </DockPanel>
-                                            <TextBlock Text="{Binding CustomAppShortcutError}" Foreground="#FF6666" FontSize="12" Margin="0,0,0,6"
+                                            <TextBlock Text="{Binding CustomAppShortcutError}" Foreground="{theme:ThemeColor #FF6666}" FontSize="12" Margin="0,0,0,6"
                                                        Visibility="{Binding HasCustomAppShortcutError, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                                             <DockPanel LastChildFill="False">
-                                                <Button DockPanel.Dock="Right" Content="测试打开" Padding="12,5" Background="#007ACC" BorderBrush="#0098FF"
+                                                <Button DockPanel.Dock="Right" Content="测试打开" Padding="12,5" Background="{theme:ThemeColor #007ACC}" BorderBrush="{theme:ThemeColor #0098FF}"
                                                         Command="{Binding TestCustomApplicationCommand}"/>
                                             </DockPanel>
                                         </StackPanel>
 
-                                        <TextBlock Text="请从下拉框选择已安装应用，或点“浏览…”手动选择 .exe。" FontSize="12" Foreground="#FFB347"
+                                        <TextBlock Text="请从下拉框选择已安装应用，或点“浏览…”手动选择 .exe。" FontSize="12" Foreground="{theme:ThemeColor #FFB347}"
                                                    Visibility="{Binding HasSelectedCustomApplication, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
                                     </StackPanel>
                                 </Border>
@@ -448,7 +449,7 @@
                                         <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsTriggerTimingWarning}" Value="True">
-                                                <Setter Property="Foreground" Value="#FFB347"/>
+                                                <Setter Property="Foreground" Value="{theme:ThemeColor #FFB347}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -471,7 +472,7 @@
                             Visibility="{Binding IsApplicationMapping, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}">
                         <DockPanel LastChildFill="True">
                             <Button DockPanel.Dock="Right" Content="↺ 恢复所有按键的默认设置" Padding="12,6" VerticalAlignment="Center"
-                                    Background="#382326" BorderBrush="#D07578" Foreground="#FFD0D0"
+                                    Background="{theme:ThemeColor #382326}" BorderBrush="{theme:ThemeColor #D07578}" Foreground="{theme:ThemeColor #FFD0D0}"
                                     Click="ConfirmResetAllMappings"/>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="恢复所有按键默认设置" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}"/>

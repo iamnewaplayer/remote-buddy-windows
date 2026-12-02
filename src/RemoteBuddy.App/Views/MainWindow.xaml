@@ -10,11 +10,12 @@
         Icon="/Resources/app.ico"
         MinHeight="640" MinWidth="920"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource PrimaryBackgroundBrush}">
+        Background="{StaticResource PrimaryBackgroundBrush}"
+             xmlns:theme="clr-namespace:RemoteBuddy.App.Resources">
     <Window.Resources>
         <Style x:Key="WarningBannerStyle" TargetType="Border">
-            <Setter Property="Background" Value="#3D2E18"/>
-            <Setter Property="BorderBrush" Value="#8A5A1A"/>
+            <Setter Property="Background" Value="{theme:ThemeColor #3D2E18}"/>
+            <Setter Property="BorderBrush" Value="{theme:ThemeColor #8A5A1A}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="14,10"/>
@@ -45,7 +46,7 @@
                             <TextBlock Text="{Binding ConnectedDeviceName}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
                         </StackPanel>
                         <TextBlock Text="麦克风收音电平" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,4"/>
-                        <ProgressBar Value="{Binding CurrentAudioLevel, Mode=OneWay}" Minimum="0" Maximum="1" Height="6" Background="#222" Foreground="#00CC66" BorderThickness="0"/>
+                        <ProgressBar Value="{Binding CurrentAudioLevel, Mode=OneWay}" Minimum="0" Maximum="1" Height="6" Background="{theme:ThemeColor #222}" Foreground="{theme:ThemeColor #00CC66}" BorderThickness="0"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
                             <Ellipse Width="7" Height="7" Margin="0,0,7,0" Fill="{Binding EtwIndicatorColor}"/>
                             <TextBlock Text="{Binding EtwIndicatorText}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="155"/>
@@ -91,7 +92,7 @@
                                 Command="{Binding NavigateCommand}" CommandParameter="About">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="ℹ️  关于" VerticalAlignment="Center"/>
-                                <Ellipse Width="8" Height="8" Fill="#FFD480" Margin="8,0,0,0" VerticalAlignment="Center"
+                                <Ellipse Width="8" Height="8" Fill="{theme:ThemeColor #FFD480}" Margin="8,0,0,0" VerticalAlignment="Center"
                                          Visibility="{Binding AboutVm.HasUpdateBadge, Converter={StaticResource BoolToVisibilityConverter}}"/>
                             </StackPanel>
                         </Button>
@@ -106,9 +107,9 @@
                     Visibility="{Binding HasSettingsSaveFailure, Converter={StaticResource BoolToVisibilityConverter}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="重试保存" Padding="10,4" VerticalAlignment="Center"
-                            Background="#8A5A1A" BorderBrush="#B87A28" Foreground="#FFFFFF"
+                            Background="{theme:ThemeColor #8A5A1A}" BorderBrush="{theme:ThemeColor #B87A28}" Foreground="{theme:ThemeColor #FFFFFF}"
                             Command="{Binding RetrySettingsSaveCommand}"/>
-                    <TextBlock Text="设置保存失败。更改目前只在本次运行中生效。" Foreground="#FFD480" FontSize="13"
+                    <TextBlock Text="设置保存失败。更改目前只在本次运行中生效。" Foreground="{theme:ThemeColor #FFD480}" FontSize="13"
                                VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
                 </DockPanel>
             </Border>
@@ -120,12 +121,12 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{Binding WarningBannerMessage}" Foreground="#FFD480" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    <TextBlock Grid.Column="0" Text="{Binding WarningBannerMessage}" Foreground="{theme:ThemeColor #FFD480}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
                     <Button Grid.Column="1" Content="{Binding WarningBannerActionText}" Padding="10,4" Margin="0,0,8,0"
-                            Background="#8A5A1A" BorderBrush="#B87A28" Foreground="#FFFFFF" VerticalAlignment="Center"
+                            Background="{theme:ThemeColor #8A5A1A}" BorderBrush="{theme:ThemeColor #B87A28}" Foreground="{theme:ThemeColor #FFFFFF}" VerticalAlignment="Center"
                             Command="{Binding ExecuteWarningBannerActionCommand}"
                             Visibility="{Binding WarningBannerActionText, Converter={StaticResource StringToVisibilityConverter}}"/>
-                    <Button Grid.Column="2" Content="✕" Padding="8,4" Background="Transparent" BorderBrush="#8A5A1A" Foreground="#FFD480" VerticalAlignment="Center"
+                    <Button Grid.Column="2" Content="✕" Padding="8,4" Background="Transparent" BorderBrush="{theme:ThemeColor #8A5A1A}" Foreground="{theme:ThemeColor #FFD480}" VerticalAlignment="Center"
                             Command="{Binding DismissWarningBannerCommand}"/>
                 </Grid>
             </Border>

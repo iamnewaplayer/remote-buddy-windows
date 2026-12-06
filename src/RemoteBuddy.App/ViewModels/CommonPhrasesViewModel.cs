@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
+using RemoteBuddy.Core.Remotes;
 
 namespace RemoteBuddy.App.ViewModels;
 
@@ -385,26 +386,8 @@ public partial class CommonPhrasesViewModel : ObservableObject
     [RelayCommand]
     public void Return() => _returnToMapping();
 
-    public static string GetShortButtonGlyph(RemoteButton button) => button switch
-    {
-        RemoteButton.Ok => "OK",
-        RemoteButton.Up => "▲",
-        RemoteButton.Down => "▼",
-        RemoteButton.Left => "◀",
-        RemoteButton.Right => "▶",
-        RemoteButton.Home => "⌂",
-        RemoteButton.Mute => "🔇",
-        RemoteButton.VolumeUp => "🔊+",
-        RemoteButton.VolumeDown => "🔉−",
-        RemoteButton.Menu => "≡",
-        RemoteButton.LiveTv => "TV",
-        RemoteButton.YouTube => "YT",
-        RemoteButton.Netflix => "NF",
-        RemoteButton.Power => "⏻",
-        RemoteButton.Input => "⏏",
-        RemoteButton.Custom => "★",
-        _ => button.ToString()
-    };
+    public static string GetShortButtonGlyph(RemoteButton button) =>
+        RemoteButtonMetadata.GetShortGlyph(button);
 
     private CommonPhrasePositionItem BuildPositionItem(RemoteButton button)
     {

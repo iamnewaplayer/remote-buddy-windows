@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
+using RemoteBuddy.Core.Remotes;
 
 namespace RemoteBuddy.Platform.Windows.Input;
 
@@ -941,7 +942,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                             }
                             else
                             {
-                                parsed = TryParseG9N9NPayload(report, out button, out isDown, out format, ToGoogleModelType(source.Source.Protocol));
+                                parsed = TryParseG9N9NPayload(report, out button, out isDown, out format, ToRemoteModelType(source.Source.Protocol));
                                 if (!parsed && source.BoundHandle == connection)
                                 {
                                     diagnosticLog ??= TryRecordG9N9NDiagnosticLocked(
@@ -1148,11 +1149,25 @@ public sealed class ChromecastEtwReceiver : IDisposable
         }
     }
 
+    public static EtwProtocolKind FromStrategy(RemoteEtwStrategy strategy) => strategy switch
+    {
+        RemoteEtwStrategy.GoogleG9N9N => EtwProtocolKind.GoogleG9N9N,
+        RemoteEtwStrategy.GoogleGY3LE => EtwProtocolKind.GoogleGY3LE,
+        RemoteEtwStrategy.T1Remote => EtwProtocolKind.T1Remote,
+        _ => EtwProtocolKind.Xiaomi
+    };
+
     private static bool IsGoogleProtocol(EtwProtocolKind protocol) =>
         protocol is EtwProtocolKind.GoogleG9N9N or EtwProtocolKind.GoogleGY3LE;
 
-    private static RemoteModelType ToGoogleModelType(EtwProtocolKind protocol) =>
-        protocol == EtwProtocolKind.GoogleGY3LE ? RemoteModelType.GoogleGY3LE : RemoteModelType.GoogleG9N9N;
+    private static RemoteModelType ToRemoteModelType(EtwProtocolKind protocol) => protocol switch
+    {
+        EtwProtocolKind.GoogleG9N9N => RemoteModelType.GoogleG9N9N,
+        EtwProtocolKind.GoogleGY3LE => RemoteModelType.GoogleGY3LE,
+        EtwProtocolKind.T1Remote => RemoteModelType.T1Remote,
+        EtwProtocolKind.Xiaomi => RemoteModelType.XiaomiRC003,
+        _ => RemoteModelType.Unknown
+    };
 
     private static bool TryParseForSource(
         SourceState source,
@@ -1169,7 +1184,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
         if (IsGoogleProtocol(source.Source.Protocol))
         {
             return EvaluateG9N9NAttribute(source, attribute) == G9N9NAttributeDecision.Allowed &&
-                   TryParseG9N9NPayload(report, out button, out isDown, out format, ToGoogleModelType(source.Source.Protocol));
+                   TryParseG9N9NPayload(report, out button, out isDown, out format, ToRemoteModelType(source.Source.Protocol));
         }
         return TryParseButtonReport(att, incomplete: false, source.Source.Protocol, out button, out isDown, out _);
     }
@@ -1311,7 +1326,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                 return false;
             }
 
-            return TryParseG9N9NPayload(report, out button, out isDown, out _, ToGoogleModelType(protocol));
+            return TryParseG9N9NPayload(report, out button, out isDown, out _, ToRemoteModelType(protocol));
         }
         else if (protocol == EtwProtocolKind.Xiaomi)
         {
@@ -1361,7 +1376,8 @@ public sealed class ChromecastEtwReceiver : IDisposable
             // Reports without Report ID: 2-byte consumer reports (Back 0x0224, VolumeUp 0x00E9, VolumeDown 0x00EA)
             bool isReportWithoutId = report.Length == 2;
 
-            if ((isReportWithId || isReportWithoutId) && XiaomiProtocol.TryParseReport(report, out var xiaomiButtons))
+            if ((isReportWithId || isReportWithoutId) &&
+                RemoteCatalog.DecodeHidReport(ToRemoteModelType(protocol), report) is { Recognized: true, Buttons: var xiaomiButtons })
             {
                 if (xiaomiButtons.Count > 0)
                 {
@@ -1381,7 +1397,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
             if (customAttributes != null && !customAttributes.Contains(attribute)) return false;
 
             if (report.Length is >= 3 and <= 9 && (report[0] is 0x01 or 0x02 or 0x5A) &&
-                T1RemoteProtocol.TryParseReport(report, out var t1Buttons, out _))
+                RemoteCatalog.DecodeHidReport(ToRemoteModelType(protocol), report) is { Recognized: true, Buttons: var t1Buttons })
             {
                 if (t1Buttons.Count > 0)
                 {

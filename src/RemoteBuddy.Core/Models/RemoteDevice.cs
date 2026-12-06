@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Protocols;
+using RemoteBuddy.Core.Remotes;
 
 namespace RemoteBuddy.Core.Models;
 
@@ -164,7 +165,7 @@ public partial class RemoteDevice : ObservableObject
         get
         {
             if (OrdinaryButtonCapture == OrdinaryButtonCaptureStatus.EtwStreamSilent)
-                return AppLocalization.Get(IsG9N9N ? "Device_Capture_SilentG9N9N" : "Device_Capture_SilentOther");
+                return AppLocalization.Get(Definition.EtwSilentCaptureKey);
             if (OrdinaryButtonCapture == OrdinaryButtonCaptureStatus.MissingKeyCode)
                 return AppLocalization.Get("Device_Capture_MissingKeyCode");
             if (OrdinaryButtonCapture != OrdinaryButtonCaptureStatus.Decoded)
@@ -187,6 +188,18 @@ public partial class RemoteDevice : ObservableObject
     public string HidSpecSummary => HidUsagePage != 0
         ? AppLocalization.Format("Device_HidSpec_Format", HidUsagePage, HidUsage, HidReportLength)
         : AppLocalization.Get("Device_HidSpec_Default");
+
+    [JsonIgnore]
+    public IRemoteDefinition Definition => RemoteCatalog.Get(ModelType);
+
+    [JsonIgnore]
+    public bool SupportsVoiceButtonMode => Definition.Capabilities.SupportsSmartToggleVoiceMode;
+
+    [JsonIgnore]
+    public string UsageGuideTitle => Definition.GetUsageGuide().Title;
+
+    [JsonIgnore]
+    public IReadOnlyList<string> UsageGuideSteps => Definition.GetUsageGuide().Steps;
 
     [JsonIgnore]
     public bool IsG9N9N => ModelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE;
@@ -221,23 +234,10 @@ public partial class RemoteDevice : ObservableObject
     }
 
     [JsonIgnore]
-    public string ModelDisplayName => ModelType switch
-    {
-        RemoteModelType.GoogleG9N9N => "Chromecast Voice Remote (G9N9N)",
-        RemoteModelType.GoogleGY3LE => "Google TV Streamer Remote (GY3LE)",
-        RemoteModelType.T1Remote => AppLocalization.Get("Device_Model_T1"),
-        RemoteModelType.XiaomiRC001 => AppLocalization.Get("Device_Model_XiaomiRC001"),
-        RemoteModelType.XiaomiRC003 => AppLocalization.Get("Device_Model_XiaomiRC003"),
-        RemoteModelType.XiaomiARN9 => AppLocalization.Get("Device_Model_XiaomiARN9"),
-        _ => AppLocalization.Get("Device_Model_Unknown")
-    };
+    public string ModelDisplayName => Definition.GetDisplayName();
 
     [JsonIgnore]
-    public string IllustrationSource => IsGY3LELayout
-        ? "/Resources/GoogleStreamerGY3LEIllustration.png"
-        : (IsG9N9N
-            ? "/Resources/ChromecastG9N9NPhoto.png"
-            : (IsT1 ? "/Resources/T1RemoteIllustration.png" : "/Resources/BuddyRemoteIllustration.png"));
+    public string IllustrationSource => Definition.IllustrationResourcePath;
 
     [JsonIgnore]
     public string VoiceModeHelp => VoiceButtonMode == G9N9NVoiceButtonMode.SmartToggle
@@ -251,6 +251,8 @@ public partial class RemoteDevice : ObservableObject
         OnPropertyChanged(nameof(HidSpecSummary));
         OnPropertyChanged(nameof(FormattedAddress));
         OnPropertyChanged(nameof(ModelDisplayName));
+        OnPropertyChanged(nameof(UsageGuideTitle));
+        OnPropertyChanged(nameof(UsageGuideSteps));
         OnPropertyChanged(nameof(VoiceModeHelp));
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(BatteryLevel));
@@ -297,6 +299,10 @@ public partial class RemoteDevice : ObservableObject
 
     partial void OnModelTypeChanged(RemoteModelType value)
     {
+        OnPropertyChanged(nameof(Definition));
+        OnPropertyChanged(nameof(SupportsVoiceButtonMode));
+        OnPropertyChanged(nameof(UsageGuideTitle));
+        OnPropertyChanged(nameof(UsageGuideSteps));
         OnPropertyChanged(nameof(IsG9N9N));
         OnPropertyChanged(nameof(IsG9N9NLayout));
         OnPropertyChanged(nameof(IsGY3LELayout));
@@ -335,59 +341,19 @@ public partial class RemoteDevice : ObservableObject
         return usesApplicationOverride ? resolved : inherited;
     }
 
-    public static RemoteModelType RefineModelTypeFromHardware(RemoteModelType current, RemoteDeviceInformation? info)
-    {
-        if (info?.PnpId is { } pnp &&
-            G9N9NProtocol.IdentifyModelFromPnp(pnp.VendorId, pnp.ProductId) is { } fromPnp)
-        {
-            return fromPnp;
-        }
-
-        if (G9N9NProtocol.IdentifyModelFromDisModelNumber(info?.ModelNumber) is { } fromDis)
-        {
-            return fromDis;
-        }
-
-        return current;
-    }
+    public static RemoteModelType RefineModelTypeFromHardware(RemoteModelType current, RemoteDeviceInformation? info) =>
+        RemoteCatalog.RefineModelTypeFromHardware(current, info) ?? current;
 
     public bool ApplyHardwareModelRefinement(RemoteDeviceInformation? info)
     {
         var refined = RefineModelTypeFromHardware(ModelType, info);
         if (refined == ModelType) return false;
 
-        if (ModelType == RemoteModelType.GoogleG9N9N && refined == RemoteModelType.GoogleGY3LE)
+        var targetDefinition = RemoteCatalog.Get(refined);
+        if (targetDefinition.TryMigrateMappingsOnRefinement(ModelType, Mappings, out var replacementMappings) &&
+            replacementMappings != null)
         {
-            var inputMapping = Mappings?.FirstOrDefault(m => m.Button == RemoteButton.Input);
-            bool hasCustom = Mappings?.Any(m => m.Button == RemoteButton.Custom) == true;
-            if (inputMapping != null && !hasCustom)
-            {
-                inputMapping.Button = RemoteButton.Custom;
-            }
-            else if (!hasCustom && Mappings is { Count: > 0 })
-            {
-                Mappings.Add(new ButtonMapping
-                {
-                    Button = RemoteButton.Custom,
-                    SingleClick = new ConfiguredButtonAction { Action = ButtonAction.PlayPause },
-                    DoubleClick = ConfiguredButtonAction.Disabled,
-                    LongPress = ConfiguredButtonAction.Disabled
-                });
-            }
-        }
-        else if (ModelType == RemoteModelType.GoogleGY3LE && refined == RemoteModelType.GoogleG9N9N)
-        {
-            var customMapping = Mappings?.FirstOrDefault(m => m.Button == RemoteButton.Custom);
-            bool hasInput = Mappings?.Any(m => m.Button == RemoteButton.Input) == true;
-            if (customMapping != null && !hasInput)
-            {
-                customMapping.Button = RemoteButton.Input;
-            }
-        }
-        else if (ModelType == RemoteModelType.Unknown &&
-                 refined is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
-        {
-            Mappings = CreateDefaultMappings(refined);
+            Mappings = replacementMappings;
         }
 
         ModelType = refined;
@@ -395,11 +361,7 @@ public partial class RemoteDevice : ObservableObject
     }
 
     public static bool HasNativeKeyboardNavigation(RemoteModelType type) =>
-        type is RemoteModelType.XiaomiRC001
-            or RemoteModelType.XiaomiRC003
-            or RemoteModelType.XiaomiARN9
-            or RemoteModelType.T1Remote
-            or RemoteModelType.Unknown;
+        RemoteCatalog.Get(type).Capabilities.HasNativeKeyboardNavigation;
 
     public static bool IsNativeKeyboardPassthroughButton(RemoteModelType type, RemoteButton button) =>
         HasNativeKeyboardNavigation(type) &&
@@ -415,115 +377,8 @@ public partial class RemoteDevice : ObservableObject
         return match?.GetConfiguredAction(trigger).Clone() ?? ConfiguredButtonAction.Disabled;
     }
 
-    public static List<ButtonMapping> CreateDefaultMappings(RemoteModelType type)
-    {
-        var list = new List<ButtonMapping>();
-        void Add(
-            RemoteButton btn,
-            ButtonAction singleAction,
-            ButtonAction? longPressOverride = null)
-        {
-            bool repeats = singleAction != ButtonAction.Disabled &&
-                btn is RemoteButton.Up or RemoteButton.Down or RemoteButton.Left or RemoteButton.Right or
-                    RemoteButton.Power or RemoteButton.VolumeUp or RemoteButton.VolumeDown;
-            var longPress = longPressOverride ?? (repeats ? ButtonAction.RepeatSingleClick : ButtonAction.Disabled);
-            list.Add(new ButtonMapping
-            {
-                Button = btn,
-                SingleClick = new ConfiguredButtonAction { Action = singleAction },
-                DoubleClick = ConfiguredButtonAction.Disabled,
-                LongPress = new ConfiguredButtonAction { Action = longPress }
-            });
-        }
-
-        if (type == RemoteModelType.T1Remote)
-        {
-            // T1 front-panel 6 customizable buttons (Menu/OK/arrows and rear keyboard stay native).
-            Add(RemoteButton.Power, ButtonAction.DeleteBackward);
-            Add(RemoteButton.Back, ButtonAction.Escape);
-            Add(RemoteButton.Home, ButtonAction.TaskView);
-            Add(RemoteButton.VolumeUp, ButtonAction.VolumeUp);
-            Add(RemoteButton.VolumeDown, ButtonAction.VolumeDown);
-            Add(RemoteButton.Mute, ButtonAction.VolumeMute);
-            return list;
-        }
-
-        if (type is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
-        {
-            Add(RemoteButton.Power, ButtonAction.DeleteBackward);
-            Add(RemoteButton.Up, ButtonAction.ArrowUp);
-            Add(RemoteButton.Left, ButtonAction.ArrowLeft);
-            Add(RemoteButton.Ok, ButtonAction.ReturnKey, ButtonAction.CommandReturn);
-            Add(RemoteButton.Right, ButtonAction.ArrowRight);
-            Add(RemoteButton.Down, ButtonAction.ArrowDown);
-            Add(RemoteButton.Back, ButtonAction.Escape);
-            Add(RemoteButton.Home, ButtonAction.TaskView);
-            Add(RemoteButton.VolumeUp, ButtonAction.VolumeUp);
-            Add(RemoteButton.VolumeDown, ButtonAction.VolumeDown);
-            Add(RemoteButton.Mute, ButtonAction.VolumeMute);
-            Add(RemoteButton.YouTube, ButtonAction.PreviousTrack);
-            Add(RemoteButton.Netflix, ButtonAction.NextTrack);
-            if (type == RemoteModelType.GoogleG9N9N)
-            {
-                Add(RemoteButton.Input, ButtonAction.PlayPause);
-            }
-            else
-            {
-                Add(RemoteButton.Custom, ButtonAction.PlayPause);
-            }
-            return list;
-        }
-
-        // Xiaomi (RC001 / RC003 / ARN9 / Unknown) — 12-button layout.
-        // Arrow keys and OK emit native Windows HID keyboard Enter/arrows that Raw Input cannot suppress per-device;
-        // keep them disabled here so native input passes cleanly without overlapping synthetic actions.
-        Add(RemoteButton.Power, ButtonAction.DeleteBackward);
-        Add(RemoteButton.Up, ButtonAction.Disabled);
-        Add(RemoteButton.Left, ButtonAction.Disabled);
-        Add(RemoteButton.Ok, ButtonAction.Disabled);
-        Add(RemoteButton.Right, ButtonAction.Disabled);
-        Add(RemoteButton.Down, ButtonAction.Disabled);
-        Add(RemoteButton.Back, ButtonAction.Escape);
-        Add(RemoteButton.VolumeUp, ButtonAction.VolumeUp);
-        Add(RemoteButton.Home, ButtonAction.TaskView);
-        Add(RemoteButton.VolumeDown, ButtonAction.VolumeDown);
-        Add(RemoteButton.LiveTv, ButtonAction.PlayPause);
-        return list;
-    }
-}
-
-public enum TargetInputTool
-{
-    WeChatInput,
-    DoubaoInput,
-    Chatterfly,
-    Typeless,
-    WindowsDictation,
-    Custom,
-    WisprFlow
-}
-
-public enum VoiceTriggerMode
-{
-    HoldToTalk,
-    ClickToToggle
-}
-
-public class InputToolConfig
-{
-    public const string DefaultWeChatShortcut = "Ctrl+F5";
-    public TargetInputTool Tool { get; set; } = TargetInputTool.WeChatInput;
-    public VoiceTriggerMode TriggerMode { get; set; } = VoiceTriggerMode.HoldToTalk;
-    public string Shortcut { get; set; } = DefaultWeChatShortcut;
-    public string PreferredAudioInputDevice { get; set; } = "CABLE Output";
-
-    [JsonIgnore]
-    public bool UsesUsbIpShortcut => UsesUsbIp(Tool);
-
-    // Doubao and Chatterfly both filter injected keystrokes, so SendInput cannot wake them.
-    // They need the hardware-level USB/IP virtual keyboard instead.
-    public static bool UsesUsbIp(TargetInputTool tool) =>
-        tool is TargetInputTool.DoubaoInput or TargetInputTool.Chatterfly;
+    public static List<ButtonMapping> CreateDefaultMappings(RemoteModelType type) =>
+        RemoteCatalog.Get(type).CreateDefaultMappings();
 }
 
 public enum ColorMode

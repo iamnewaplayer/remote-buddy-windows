@@ -181,22 +181,21 @@
                     <TextBlock Text="{resources:Loc Onboarding_Step6_Heading}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
                     <TextBlock Text="{resources:Loc Onboarding_Step6_Desc}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
-                    <WrapPanel Margin="0,0,0,14">
-                        <Button Content="{resources:Loc Integrations_WeChat_Title}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="WeChatInput"
-                                Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=WeChatInput}"/>
-                        <Button Content="{resources:Loc Integrations_Doubao_Short}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="DoubaoInput"
-                                Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=DoubaoInput}"/>
-                        <Button Content="{resources:Loc Integrations_Chatterfly_Title}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="Chatterfly"
-                                Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Chatterfly}"/>
-                        <Button Content="Typeless" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="Typeless"
-                                Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Typeless}"/>
-                        <Button Content="Wispr Flow" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="WisprFlow"
-                                Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=WisprFlow}"/>
-                        <Button Content="{resources:Loc Integrations_WinDictation_ShortTitle}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="WindowsDictation"
-                                Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=WindowsDictation}"/>
-                        <Button Content="{resources:Loc Integrations_Custom_Title}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="Custom"
-                                Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Custom}"/>
-                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding AvailableInputTools}" Margin="0,0,0,14">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding Label}" Margin="0,0,8,8"
+                                        Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding ToolKey}"
+                                        Background="{Binding IsSelected, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=True}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
                     <StackPanel Margin="0,0,0,14" Visibility="{Binding UsesUsbKeyboard, Converter={StaticResource BoolToVisibilityConverter}}">
                         <TextBlock Text="{Binding UsbKeyboardDriver.StatusSummary}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>

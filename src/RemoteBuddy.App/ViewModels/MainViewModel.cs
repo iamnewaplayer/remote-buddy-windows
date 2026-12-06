@@ -12,6 +12,7 @@ using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
+using RemoteBuddy.Core.Remotes;
 using RemoteBuddy.Platform.Windows.Bluetooth;
 using RemoteBuddy.Platform.Windows.Input;
 
@@ -806,7 +807,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         var devices = KnownRemotes().DistinctBy(device => device.BluetoothAddress).ToArray();
         var ready = devices.Where(device => _bluetoothManager.IsDeviceReady(device.BluetoothAddress)).ToArray();
-        bool t1SearchSuppressionEnabled = ready.Any(device => device.IsT1);
+        bool t1SearchSuppressionEnabled = ready.Any(device => device.Definition.Capabilities.SuppressesAcSearchKey);
         if (_voiceKeyGuard.IsT1SearchSuppressionEnabled != t1SearchSuppressionEnabled)
         {
             _voiceKeyGuard.IsT1SearchSuppressionEnabled = t1SearchSuppressionEnabled;
@@ -838,14 +839,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
             .ToDictionary(group => group.Key, group => group.First());
         var wanted = devices.Select(device =>
         {
-            var protocol = device.IsGY3LELayout ||
-                (device.ModelType == RemoteModelType.Unknown && G9N9NProtocol.IsGoogleStreamerCandidate(device.Name))
-                ? EtwProtocolKind.GoogleGY3LE
-                : (device.IsG9N9N || G9N9NProtocol.IsCandidate(device.Name)
-                    ? EtwProtocolKind.GoogleG9N9N
-                    : (device.IsT1 ? EtwProtocolKind.T1Remote : EtwProtocolKind.Xiaomi));
+            var effectiveModel = device.ModelType != RemoteModelType.Unknown
+                ? device.ModelType
+                : RemoteCatalog.DetectModelTypeByName(device.Name);
+            var definition = RemoteCatalog.Get(effectiveModel);
+            var protocol = ChromecastEtwReceiver.FromStrategy(definition.EtwStrategy);
             EtwAttributeFilter filter = default;
-            if (protocol is EtwProtocolKind.GoogleG9N9N or EtwProtocolKind.GoogleGY3LE)
+            if (definition.Capabilities.UsesGoogleEtwCapture)
             {
                 if (_bluetoothManager.IsDeviceReady(device.BluetoothAddress))
                 {

@@ -10,6 +10,7 @@ using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.InputTools;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Platform.Windows.Audio;
@@ -539,23 +540,25 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
     }
 }
 
+public sealed class IntegrationToolCardViewModel
+{
+    public TargetInputTool Tool { get; init; }
+    public string Title { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public bool IsSelected { get; init; }
+    public bool IsFullWidth { get; init; }
+}
+
 public partial class IntegrationsViewModel : ObservableObject
 {
     private readonly ConfigService _config;
 
     public TargetInputTool SelectedTool => _config.Current.InputTool.Tool;
 
-    public string CurrentToolDisplayName => SelectedTool switch
-    {
-        TargetInputTool.WeChatInput => AppLocalization.Get("Integrations_WeChat_Title"),
-        TargetInputTool.DoubaoInput => AppLocalization.Get("Integrations_Doubao_Title"),
-        TargetInputTool.Chatterfly => AppLocalization.Get("Integrations_Chatterfly_Title"),
-        TargetInputTool.Typeless => AppLocalization.Get("Integrations_Typeless_Title"),
-        TargetInputTool.WisprFlow => AppLocalization.Get("Integrations_WisprFlow_Title"),
-        TargetInputTool.WindowsDictation => AppLocalization.Get("Integrations_WinDictation_ShortTitle"),
-        TargetInputTool.Custom => AppLocalization.Get("Integrations_Custom_Title"),
-        _ => AppLocalization.Get("Integrations_Custom_Title")
-    };
+    public string CurrentToolDisplayName => VoiceInputToolCatalog.Get(SelectedTool).GetDisplayName();
+
+    public ObservableCollection<IntegrationToolCardViewModel> StandardToolCards { get; } = [];
+    public ObservableCollection<IntegrationToolCardViewModel> FullWidthToolCards { get; } = [];
 
     public string CurrentShortcutDisplay => string.IsNullOrWhiteSpace(_config.Current.InputTool.Shortcut)
         ? AppLocalization.Get("Common_Unconfigured")
@@ -585,6 +588,25 @@ public partial class IntegrationsViewModel : ObservableObject
 
     public void Reload()
     {
+        StandardToolCards.Clear();
+        FullWidthToolCards.Clear();
+        var selected = SelectedTool;
+        foreach (var definition in VoiceInputToolCatalog.All)
+        {
+            var card = new IntegrationToolCardViewModel
+            {
+                Tool = definition.Tool,
+                Title = definition.GetCardTitle(),
+                Description = definition.GetCardDescription(),
+                IsSelected = definition.Tool == selected,
+                IsFullWidth = definition.IsFullWidthCard
+            };
+            if (card.IsFullWidth)
+                FullWidthToolCards.Add(card);
+            else
+                StandardToolCards.Add(card);
+        }
+
         OnPropertyChanged(nameof(SelectedTool));
         OnPropertyChanged(nameof(CurrentToolDisplayName));
         OnPropertyChanged(nameof(CurrentShortcutDisplay));

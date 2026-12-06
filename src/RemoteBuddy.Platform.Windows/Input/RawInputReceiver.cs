@@ -8,6 +8,7 @@ using System.Text;
 using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
+using RemoteBuddy.Core.Remotes;
 
 namespace RemoteBuddy.Platform.Windows.Input;
 
@@ -283,32 +284,8 @@ public sealed class RawInputReceiver : IDisposable
 
     public static RemoteModelType InferModelTypeFromDevice(IntPtr hDevice, string devicePath)
     {
-        if (GetHidDeviceInfo(hDevice, out uint vid, out uint pid))
-        {
-            if (vid == G9N9NProtocol.VendorId)
-            {
-                return pid == G9N9NProtocol.GoogleStreamerProductId
-                    ? RemoteModelType.GoogleGY3LE
-                    : RemoteModelType.GoogleG9N9N;
-            }
-            if (vid == T1RemoteProtocol.VendorId) return RemoteModelType.T1Remote;
-            if (vid == 0x2717) return RemoteModelType.XiaomiRC003;
-        }
-
-        if (!string.IsNullOrEmpty(devicePath))
-        {
-            string upper = devicePath.ToUpperInvariant();
-            if (upper.Contains("PID_9451") || upper.Contains("PID&9451"))
-                return RemoteModelType.GoogleGY3LE;
-            if (upper.Contains("VID_18D1") || upper.Contains("VID&000218D1") || upper.Contains("VID&0118D1") || upper.Contains("PID_9450") || upper.Contains("PID&9450"))
-                return RemoteModelType.GoogleG9N9N;
-            if (upper.Contains("VID_620A") || upper.Contains("VID&0002620A") || upper.Contains("VID&01620A") || upper.Contains("T1-REMOTE"))
-                return RemoteModelType.T1Remote;
-            if (upper.Contains("VID_2717") || upper.Contains("VID&00022717") || upper.Contains("VID&012717") || upper.Contains("PID_32B8") || upper.Contains("PID&32B8"))
-                return RemoteModelType.XiaomiRC003;
-        }
-
-        return RemoteModelType.Unknown;
+        GetHidDeviceInfo(hDevice, out uint vid, out uint pid);
+        return RemoteCatalog.InferModelTypeFromHid(vid, pid, devicePath);
     }
 
     public static bool GetHidDeviceInfo(IntPtr hDevice, out uint vendorId, out uint productId)
@@ -354,39 +331,8 @@ public sealed class RawInputReceiver : IDisposable
 
     public static bool IsKnownRemoteDevice(IntPtr hDevice, string devicePath)
     {
-        if (GetHidDeviceInfo(hDevice, out uint vid, out _))
-        {
-            if (vid == G9N9NProtocol.VendorId || vid == T1RemoteProtocol.VendorId || vid == 0x2717)
-            {
-                return true;
-            }
-            if (vid != 0)
-            {
-                return false;
-            }
-        }
-
-        if (!string.IsNullOrEmpty(devicePath))
-        {
-            string upper = devicePath.ToUpperInvariant();
-            if (upper.Contains("VID_18D1") || upper.Contains("VID&000218D1") || upper.Contains("VID&0118D1") || upper.Contains("VID&0218D1") ||
-                upper.Contains("VID_620A") || upper.Contains("VID&0002620A") || upper.Contains("VID&01620A") || upper.Contains("VID&02620A") ||
-                upper.Contains("VID_2717") || upper.Contains("VID&00022717") || upper.Contains("VID&012717") || upper.Contains("VID&022717") ||
-                upper.Contains("PID_9450") || upper.Contains("PID&9450") ||
-                upper.Contains("PID_9451") || upper.Contains("PID&9451") ||
-                upper.Contains("PID_32B8") || upper.Contains("PID&32B8") ||
-                upper.Contains("T1-REMOTE"))
-            {
-                return true;
-            }
-            // Standard PC keyboards / other USB devices with explicit vendor IDs or ACPI paths
-            if (upper.Contains("VID_") || upper.Contains("VID&") || upper.Contains("ACPI#PNP0303"))
-            {
-                return false;
-            }
-        }
-
-        return false;
+        GetHidDeviceInfo(hDevice, out uint vid, out uint pid);
+        return RemoteCatalog.IsKnownHidRemote(vid, pid, devicePath);
     }
 
     public static bool EvaluateDeviceMatch(Guid? targetContainerId, IntPtr hDevice, string devicePath, ulong targetBluetoothAddress = 0, bool requireExactIdentity = false)
@@ -671,12 +617,11 @@ public sealed class RawInputReceiver : IDisposable
                     }
                 }
 
+                var remoteDefinition = RemoteCatalog.Get(modelType);
                 for (int i = 0; i < (int)dwCount; i++)
                 {
                     var slice = rawBytes.AsSpan(i * reportSize, reportSize);
-                    if (!filterRejected && modelType == RemoteModelType.T1Remote &&
-                        slice.Length is 3 or 5 && slice[0] == T1RemoteProtocol.ConsumerReportId &&
-                        BinaryPrimitives.ReadUInt16LittleEndian(slice[1..]) == T1RemoteProtocol.VoiceSearchConsumerUsage)
+                    if (!filterRejected && remoteDefinition.IsSpecialVoiceSearchHidReport(slice))
                     {
                         AppLogger.Info($"T1 search Raw Input HID report: hDevice=0x{hDevice:X}, len={slice.Length}, " +
                             $"report={Convert.ToHexString(slice)}, tick={Environment.TickCount64}", "RawInputReceiver");
@@ -695,9 +640,7 @@ public sealed class RawInputReceiver : IDisposable
                         {
                             for (int u = 0; u < usageLength; u++)
                             {
-                                if (modelType == RemoteModelType.T1Remote &&
-                                    usages[u] == T1RemoteProtocol.VoiceSearchConsumerUsage) continue;
-                                if (G9N9NProtocol.TryMapConsumerUsage(usages[u], modelType, out var btn))
+                                if (remoteDefinition.TryMapConsumerUsage(usages[u], out var btn))
                                 {
                                     currentButtons.Add(btn);
                                 }
@@ -709,43 +652,12 @@ public sealed class RawInputReceiver : IDisposable
                     // 2. Fallback to model-appropriate protocol report parser
                     if (!recognized || currentButtons.Count == 0)
                     {
-                        if (modelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
+                        var decoded = remoteDefinition.DecodeHidReport(slice);
+                        if (decoded.Recognized)
                         {
-                            if (G9N9NProtocol.TryParseReport(slice, out currentButtons, modelType))
-                            {
-                                recognized = true;
-                            }
-                        }
-                        else if (modelType == RemoteModelType.T1Remote)
-                        {
-                            if (T1RemoteProtocol.TryParseReport(slice, out currentButtons, out bool voiceHoldPressed))
-                            {
-                                recognized = true;
-                                if (voiceHoldPressed) notifyVoiceHold = true;
-                            }
-                        }
-                        else if (modelType is RemoteModelType.XiaomiRC003 or RemoteModelType.XiaomiRC001 or RemoteModelType.XiaomiARN9)
-                        {
-                            if (XiaomiProtocol.TryParseReport(slice, out currentButtons))
-                            {
-                                recognized = true;
-                            }
-                        }
-                        else
-                        {
-                            if (G9N9NProtocol.TryParseReport(slice, out currentButtons))
-                            {
-                                recognized = true;
-                            }
-                            else if (T1RemoteProtocol.TryParseReport(slice, out currentButtons, out bool voiceHoldPressed))
-                            {
-                                recognized = true;
-                                if (voiceHoldPressed) notifyVoiceHold = true;
-                            }
-                            else if (XiaomiProtocol.TryParseReport(slice, out currentButtons))
-                            {
-                                recognized = true;
-                            }
+                            recognized = true;
+                            currentButtons = decoded.Buttons;
+                            if (decoded.VoiceHoldPressed) notifyVoiceHold = true;
                         }
                     }
 
@@ -783,7 +695,7 @@ public sealed class RawInputReceiver : IDisposable
                         continue;
                     }
 
-                    if (currentButtons.Count > 1 && modelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE or RemoteModelType.Unknown)
+                    if (currentButtons.Count > 1 && remoteDefinition.Capabilities.DropsMultiKeyReleaseFrames)
                     {
                         // G9N9N multi-key chords drop release frames; dispatch as momentary taps
                         foreach (var btn in currentButtons)

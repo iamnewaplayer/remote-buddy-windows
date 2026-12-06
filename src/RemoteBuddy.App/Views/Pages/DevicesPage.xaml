@@ -154,9 +154,9 @@
 
                                     <Border Height="1" Background="{DynamicResource BorderColorBrush}" Margin="0,0,0,10"/>
 
-                                    <!-- G9N9N Voice Button Mode Section -->
+                                    <!-- Voice Button Mode Section -->
                                     <Border Background="{DynamicResource Palette_22252A}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10"
-                                            Visibility="{Binding IsG9N9N, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            Visibility="{Binding SupportsVoiceButtonMode, Converter={StaticResource BoolToVisibilityConverter}}">
                                         <StackPanel>
                                             <TextBlock Text="{resources:Loc Devices_VoiceModeTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,8"/>
                                             <WrapPanel Margin="0,0,0,8">
@@ -180,45 +180,16 @@
                                     </Border>
 
                                     <!-- Hardware Usage Guide Section -->
-                                    <!-- 1. G9N9N Guide -->
-                                    <Border Background="{DynamicResource Palette_1F2328}" BorderBrush="{DynamicResource Palette_333740}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10"
-                                            Visibility="{Binding IsG9N9NLayout, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <Border Background="{DynamicResource Palette_1F2328}" BorderBrush="{DynamicResource Palette_333740}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
                                         <StackPanel>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_G9N9N_Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" Margin="0,0,0,6"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_G9N9N_1}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_G9N9N_2}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_G9N9N_3}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- 1b. GY3LE Guide -->
-                                    <Border Background="{DynamicResource Palette_1F2328}" BorderBrush="{DynamicResource Palette_333740}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10"
-                                            Visibility="{Binding IsGY3LELayout, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <StackPanel>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_GY3LE_Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" Margin="0,0,0,6"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_GY3LE_1}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_GY3LE_2}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_GY3LE_3}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- 2. T1 Guide -->
-                                    <Border Background="{DynamicResource Palette_1F2328}" BorderBrush="{DynamicResource Palette_333740}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10"
-                                            Visibility="{Binding IsT1, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <StackPanel>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_T1_Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" Margin="0,0,0,6"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_T1_1}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_T1_2}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_T1_3}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- 3. Xiaomi Guide -->
-                                    <Border Background="{DynamicResource Palette_1F2328}" BorderBrush="{DynamicResource Palette_333740}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10"
-                                            Visibility="{Binding IsXiaomi, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <StackPanel>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_Xiaomi_Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" Margin="0,0,0,6"/>
-                                            <TextBlock Text="{resources:Loc Devices_Guide_Xiaomi_1}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding UsageGuideTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" Margin="0,0,0,6"/>
+                                            <ItemsControl ItemsSource="{Binding UsageGuideSteps}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                         </StackPanel>
                                     </Border>
 

@@ -9,6 +9,7 @@ using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
+using RemoteBuddy.Core.Remotes;
 using RemoteBuddy.Platform.Windows.Input;
 
 namespace RemoteBuddy.App.ViewModels;
@@ -247,29 +248,8 @@ public partial class MappingItemViewModel : ObservableObject
         OnPropertyChanged(nameof(LongPressSummary));
     }
 
-    public static string GetButtonDisplayName(RemoteButton button) => button switch
-    {
-        RemoteButton.Power => AppLocalization.Get("Button_Power"),
-        RemoteButton.Voice => AppLocalization.Get("Button_Voice"),
-        RemoteButton.Up => AppLocalization.Get("Button_Up"),
-        RemoteButton.Down => AppLocalization.Get("Button_Down"),
-        RemoteButton.Left => AppLocalization.Get("Button_Left"),
-        RemoteButton.Right => AppLocalization.Get("Button_Right"),
-        RemoteButton.Ok => AppLocalization.Get("Button_Ok"),
-        RemoteButton.Back => AppLocalization.Get("Button_Back"),
-        RemoteButton.Home => AppLocalization.Get("Button_Home"),
-        RemoteButton.Menu => AppLocalization.Get("Button_Menu"),
-        RemoteButton.VolumeUp => AppLocalization.Get("Button_VolumeUp"),
-        RemoteButton.VolumeDown => AppLocalization.Get("Button_VolumeDown"),
-        RemoteButton.LiveTv => AppLocalization.Get("Button_LiveTv"),
-        RemoteButton.Mute => AppLocalization.Get("Button_Mute"),
-        RemoteButton.PlayPause => AppLocalization.Get("Button_PlayPause"),
-        RemoteButton.YouTube => AppLocalization.Get("Button_YouTube"),
-        RemoteButton.Netflix => AppLocalization.Get("Button_Netflix"),
-        RemoteButton.Input => AppLocalization.Get("Button_Input"),
-        RemoteButton.Custom => AppLocalization.Get("Button_Custom"),
-        _ => button.ToString()
-    };
+    public static string GetButtonDisplayName(RemoteButton button) =>
+        RemoteButtonMetadata.GetDisplayName(button);
 }
 
 public partial class MappingViewModel : ObservableObject
@@ -475,13 +455,10 @@ public partial class MappingViewModel : ObservableObject
 
     public string DeviceNote => SelectedDevice == null
         ? AppLocalization.Get("Mapping_DeviceNote_Empty")
-        : IsGY3LELayout
-            ? AppLocalization.Get("Mapping_DeviceNote_GY3LE")
-            : IsG9N9NLayout
-                ? AppLocalization.Get("Mapping_DeviceNote_G9N9N")
-                : IsT1
-                    ? AppLocalization.Get("Mapping_DeviceNote_T1")
-                    : AppLocalization.Get("Mapping_DeviceNote_Xiaomi");
+        : SelectedDevice.Definition.GetMappingDeviceNote();
+
+    public string MappingNotice => SelectedDevice?.Definition.GetMappingNotice() ?? string.Empty;
+    public bool HasMappingNotice => !string.IsNullOrEmpty(MappingNotice);
 
     public string ButtonMappingFaqUrl => AppLinks.ButtonMappingFaqUrl;
 
@@ -494,6 +471,8 @@ public partial class MappingViewModel : ObservableObject
         RefreshEditorCollections();
         NotifyEditorProperties();
         OnPropertyChanged(nameof(DeviceNote));
+        OnPropertyChanged(nameof(MappingNotice));
+        OnPropertyChanged(nameof(HasMappingNotice));
         OnPropertyChanged(nameof(EditingButtonDisplayName));
         OnPropertyChanged(nameof(EditingTriggerDisplayName));
         OnPropertyChanged(nameof(RestoreEditingActionLabel));
@@ -518,6 +497,8 @@ public partial class MappingViewModel : ObservableObject
         RefreshApplicationScopes();
         LoadMappings();
         OnPropertyChanged(nameof(DeviceNote));
+        OnPropertyChanged(nameof(MappingNotice));
+        OnPropertyChanged(nameof(HasMappingNotice));
         OnPropertyChanged(nameof(IsG9N9N));
         OnPropertyChanged(nameof(IsG9N9NLayout));
         OnPropertyChanged(nameof(IsGY3LELayout));
@@ -554,6 +535,8 @@ public partial class MappingViewModel : ObservableObject
         EditingTrigger = null;
         RefreshApplicationScopes();
         OnPropertyChanged(nameof(DeviceNote));
+        OnPropertyChanged(nameof(MappingNotice));
+        OnPropertyChanged(nameof(HasMappingNotice));
         OnPropertyChanged(nameof(IsG9N9N));
         OnPropertyChanged(nameof(IsG9N9NLayout));
         OnPropertyChanged(nameof(IsGY3LELayout));

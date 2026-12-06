@@ -15,6 +15,7 @@ using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
+using RemoteBuddy.Core.Remotes;
 using RemoteBuddy.Platform.Windows.Audio;
 
 namespace RemoteBuddy.Platform.Windows.Bluetooth;
@@ -294,11 +295,11 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
             foreach (var info in devices)
             {
-                if (!XiaomiProtocol.IsCandidate(info.Name) && !G9N9NProtocol.IsCandidate(info.Name) && !T1RemoteProtocol.IsCandidate(info.Name)) continue;
+                if (!RemoteCatalog.IsCandidateBluetoothName(info.Name)) continue;
                 using var device = await BluetoothLEDevice.FromIdAsync(info.Id);
                 if (device == null) continue;
                 AppLogger.Info($"Found paired remote: '{info.Name}' (0x{device.BluetoothAddress:X12}), OS status={device.ConnectionStatus}", "BluetoothManager");
-                var modelType = XiaomiProtocol.DetectModelType(info.Name);
+                var modelType = RemoteCatalog.DetectModelTypeByName(info.Name);
                 DeviceDiscovered?.Invoke(new RemoteDevice
                 {
                     Id = device.BluetoothAddress.ToString("X"),
@@ -333,10 +334,10 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
         string name = args.Advertisement.LocalName;
         if (string.IsNullOrWhiteSpace(name)) return;
 
-        if (XiaomiProtocol.IsCandidate(name) || G9N9NProtocol.IsCandidate(name) || T1RemoteProtocol.IsCandidate(name))
+        if (RemoteCatalog.IsCandidateBluetoothName(name))
         {
             AppLogger.Info($"Discovered candidate remote: '{name}' (Address: 0x{args.BluetoothAddress:X12}, RSSI: {args.RawSignalStrengthInDBm} dBm)", "BluetoothManager");
-            var modelType = XiaomiProtocol.DetectModelType(name);
+            var modelType = RemoteCatalog.DetectModelTypeByName(name);
             var device = new RemoteDevice
             {
                 Id = args.BluetoothAddress.ToString("X"),
@@ -506,7 +507,8 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 return false;
             }
 
-            bool isChromecast = G9N9NProtocol.IsCandidate(device.Name);
+            var detectedDefinition = RemoteCatalog.Get(RemoteCatalog.DetectModelTypeByName(device.Name));
+            bool requiresPnpVersion = detectedDefinition.Capabilities.RequiresPnpVersionReadBeforeVoice;
             var capabilitiesTcs = new TaskCompletionSource<ATVVCapabilities?>(TaskCreationOptions.RunContinuationsAsynchronously);
             lock (_stateLock)
             {
@@ -521,7 +523,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 _audioCharacteristic = audio;
                 _controlCharacteristic = control;
                 _capabilitiesTcs = capabilitiesTcs;
-                _lowNibbleFirst = device.Name.Contains("arn9", StringComparison.OrdinalIgnoreCase);
+                _lowNibbleFirst = detectedDefinition.Capabilities.UsesLowNibbleFirstAdpcm;
 
                 // Listen before enabling notifications and publish the handlers
                 // under the same lock used by disconnect to unregister them.
@@ -529,9 +531,9 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 control.ValueChanged += OnControlValueChanged;
             }
 
-            // Keep the DIS model check before audio setup for Xiaomi ARN9 decoding.
+            // Keep the DIS model check before audio setup for low-nibble ADPCM remotes (e.g. Xiaomi ARN9).
             var information = new RemoteDeviceInformation(bluetoothAddress);
-            if (!isChromecast)
+            if (!requiresPnpVersion)
             {
                 using var modelDeadline = CancellationTokenSource.CreateLinkedTokenSource(handshakeToken);
                 modelDeadline.CancelAfter(TimeSpan.FromMilliseconds(750));
@@ -540,15 +542,15 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 lock (_stateLock)
                 {
                     if (targetConnGen != _connectionGeneration) return false;
-                    if (information.ModelNumber?.Contains("ARN9", StringComparison.OrdinalIgnoreCase) == true)
+                    if (RemoteCatalog.RequiresLowNibbleFirstForDisModel(information.ModelNumber))
                     {
                         _lowNibbleFirst = true;
-                        AppLogger.Info("Detected ARN9 hardware model via DIS (LowNibbleFirst=true)", "BluetoothManager");
+                        AppLogger.Info($"Detected {information.ModelNumber} hardware model via DIS (LowNibbleFirst=true)", "BluetoothManager");
                     }
                 }
             }
 
-            if (isChromecast)
+            if (requiresPnpVersion)
             {
                 // Read the protocol-critical version before accepting voice events. Other
                 // device details remain asynchronous so they don't delay connection readiness.
@@ -559,13 +561,14 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 if ((information.PnpId == null || information.ProductVersion == null) &&
                     Input.HidDeviceReader.FindBestDevice(bluetoothAddress) is
                         {
-                            VendorId: G9N9NProtocol.VendorId,
-                            ProductId: G9N9NProtocol.ProductId or G9N9NProtocol.GoogleStreamerProductId
-                        } hid)
+                            VendorId: ushort hidVid,
+                            ProductId: ushort hidPid
+                        } hid &&
+                    RemoteCatalog.RequiresPnpVersionReadForHidIdentity(hidVid, hidPid))
                 {
                     information = information with
                     {
-                        PnpId = information.PnpId ?? (hid.VendorId.Value, hid.ProductId.Value),
+                        PnpId = information.PnpId ?? (hidVid, hidPid),
                         ProductVersion = information.ProductVersion ?? (hid.VersionNumber > 0 ? hid.VersionNumber : null)
                     };
                 }
@@ -682,7 +685,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
             }
 
             EtwAttributeFilter discoveredFilter = default;
-            if (isChromecast)
+            if (detectedDefinition.Capabilities.UsesGoogleEtwCapture)
             {
                 using var layoutDeadline = CancellationTokenSource.CreateLinkedTokenSource(connToken);
                 layoutDeadline.CancelAfter(EtwLayoutTimeout);
@@ -704,7 +707,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 }
 
                 ConnectedDeviceContainerId = foundContainerId;
-                if (isChromecast)
+                if (detectedDefinition.Capabilities.UsesGoogleEtwCapture)
                     ConnectedEtwAttributeFilter = discoveredFilter;
                 information = information with { VoiceCapabilities = capabilities };
                 ConnectedDeviceInformation = information;
@@ -1720,12 +1723,22 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
         }
     }
 
+    private IRemoteDefinition ResolveConnectedDefinition()
+    {
+        var model = RemoteCatalog.DetectModelTypeByName(ConnectedDeviceName);
+        if (RemoteCatalog.RefineModelTypeFromHardware(model, ConnectedDeviceInformation) is { } refined)
+        {
+            model = refined;
+        }
+        return RemoteCatalog.Get(model);
+    }
+
     private void StartKeepaliveTimer()
     {
         StopKeepaliveTimer();
         // Xiaomi remotes & ATVV v0.4 do not support 0x0E MIC_EXTEND
         if ((_capabilities?.Version ?? 0x0100) < 0x0100) return;
-        if (!G9N9NProtocol.IsCandidate(ConnectedDeviceName) && !T1RemoteProtocol.IsCandidate(ConnectedDeviceName)) return;
+        if (!ResolveConnectedDefinition().Capabilities.SupportsAtvvMicExtendKeepalive) return;
 
         // Bind keepalive callbacks to this session and do not overlap slow GATT writes.
         int connectionGeneration = _connectionGeneration;
@@ -1840,13 +1853,9 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
         _sessionWatchdogTimer = null;
     }
 
-    internal bool IsSmartToggleEligible()
-    {
-        bool isGoogle = G9N9NProtocol.IsCandidate(ConnectedDeviceName) ||
-            ConnectedDeviceInformation?.PnpId is { VendorId: G9N9NProtocol.VendorId, ProductId: var pid } &&
-            G9N9NProtocol.IsGoogleProductId(pid);
-        return isGoogle && VoiceButtonMode == G9N9NVoiceButtonMode.SmartToggle;
-    }
+    internal bool IsSmartToggleEligible() =>
+        ResolveConnectedDefinition().Capabilities.SupportsSmartToggleVoiceMode &&
+        VoiceButtonMode == G9N9NVoiceButtonMode.SmartToggle;
 
     private void CancelSmartToggleReopenTimer()
     {

@@ -9,9 +9,11 @@ using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.InputTools;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
+using RemoteBuddy.Core.Remotes;
 using RemoteBuddy.Platform.Windows.Audio;
 using RemoteBuddy.Platform.Windows.Bluetooth;
 using RemoteBuddy.Platform.Windows.Input;
@@ -39,6 +41,12 @@ public enum WizardStep
 
 public sealed record VoiceShortcutOption(string Label, string Value, bool IsCustom = false);
 
+public sealed record VoiceToolPresetItemViewModel(
+    TargetInputTool Tool,
+    string ToolKey,
+    string Label,
+    bool IsSelected);
+
 public partial class OnboardingViewModel : ObservableObject, IDisposable
 {
     public static string IntegrationSettingsTitle => AppLocalization.Get("Integrations_SettingsTitle");
@@ -49,19 +57,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
 
     public static string MicrophoneSetup => AppLocalization.Get("Integrations_MicSetup");
 
-    private static string WindowsDictationMicrophoneSetup => AppLocalization.Get("Onboarding_Setup_WinDictationMic");
-
-    public static string WeChatVoiceSetup => AppLocalization.Get("Integrations_WeChat_Setup");
-
-    public static string DoubaoVoiceSetup => AppLocalization.Get("Integrations_Doubao_Setup");
-
-    public static string ChatterflyVoiceSetup => AppLocalization.Get("Integrations_Chatterfly_Setup");
-
-    public static string TypelessVoiceSetup => AppLocalization.Get("Integrations_Typeless_Setup");
-
-    public static string WisprFlowVoiceSetup => AppLocalization.Get("Integrations_WisprFlow_Setup");
-
-    private static string WizardMicrophoneSetup => AppLocalization.Get("Onboarding_Setup_WizardMic");
+    public ObservableCollection<VoiceToolPresetItemViewModel> AvailableInputTools { get; } = [];
 
     public static IReadOnlyList<VoiceShortcutOption> VoiceShortcutOptions =>
     [
@@ -142,16 +138,8 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         _ => AppLocalization.Get("Onboarding_CompleteDesc_Full")
     };
 
-    private static string GetToolDisplayName(TargetInputTool tool) => tool switch
-    {
-        TargetInputTool.WeChatInput => AppLocalization.Get("Integrations_WeChat_Title"),
-        TargetInputTool.DoubaoInput => AppLocalization.Get("Integrations_Doubao_Title"),
-        TargetInputTool.Chatterfly => AppLocalization.Get("Integrations_Chatterfly_Title"),
-        TargetInputTool.Typeless => AppLocalization.Get("Integrations_Typeless_Title"),
-        TargetInputTool.WisprFlow => AppLocalization.Get("Integrations_WisprFlow_Title"),
-        TargetInputTool.WindowsDictation => AppLocalization.Get("Integrations_WinDictation_Title"),
-        _ => AppLocalization.Get("Integrations_Custom_Title")
-    };
+    private static string GetToolDisplayName(TargetInputTool tool) =>
+        VoiceInputToolCatalog.Get(tool).GetCardTitle();
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SkipOrdinaryButtonTestCommand))]
@@ -311,52 +299,21 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(UsesUsbKeyboard))]
     private TargetInputTool _selectedTool;
 
-    public string InputToolSetupInstructions
+    public string InputToolSetupInstructions =>
+        VoiceInputToolCatalog.Get(SelectedTool).FormatSetupInstructions(TriggerMode);
+
+    partial void OnSelectedToolChanged(TargetInputTool value) => RefreshInputToolPresets();
+
+    private void RefreshInputToolPresets()
     {
-        get
+        AvailableInputTools.Clear();
+        foreach (var definition in VoiceInputToolCatalog.All)
         {
-            var (mode, shortcut, global, microphone) = SelectedTool switch
-            {
-                TargetInputTool.WeChatInput => (
-                    AppLocalization.Get("Onboarding_Setup_WeChat_1"),
-                    AppLocalization.Get("Onboarding_Setup_WeChat_2"),
-                    AppLocalization.Get("Onboarding_Setup_WeChat_3"),
-                    WizardMicrophoneSetup),
-                TargetInputTool.DoubaoInput => (
-                    AppLocalization.Get("Onboarding_Setup_Doubao_1"),
-                    AppLocalization.Get("Onboarding_Setup_Doubao_2"),
-                    AppLocalization.Get("Onboarding_Setup_Doubao_3"),
-                    WizardMicrophoneSetup),
-                TargetInputTool.Chatterfly => (
-                    AppLocalization.Get(IsHoldToTalk ? "Onboarding_Setup_Chatterfly_1_Hold" : "Onboarding_Setup_Chatterfly_1_Tap"),
-                    AppLocalization.Get("Onboarding_Setup_Chatterfly_2"),
-                    AppLocalization.Get("Onboarding_Setup_Chatterfly_3"),
-                    AppLocalization.Get("Onboarding_Setup_Chatterfly_4")),
-                TargetInputTool.Typeless => (
-                    AppLocalization.Get("Onboarding_Setup_Typeless_1"),
-                    AppLocalization.Get("Onboarding_Setup_Typeless_2"),
-                    AppLocalization.Get("Onboarding_Setup_Typeless_3"),
-                    AppLocalization.Get("Onboarding_Setup_Typeless_4Prefix") + WizardMicrophoneSetup),
-                TargetInputTool.WisprFlow => (
-                    AppLocalization.Get("Onboarding_Setup_Wispr_1"),
-                    AppLocalization.Get("Onboarding_Setup_Wispr_2"),
-                    AppLocalization.Get("Onboarding_Setup_Wispr_3"),
-                    AppLocalization.Get("Onboarding_Setup_Wispr_4Prefix") + WizardMicrophoneSetup),
-                TargetInputTool.WindowsDictation => (
-                    AppLocalization.Get("Onboarding_Setup_WinDict_1"),
-                    AppLocalization.Get("Onboarding_Setup_WinDict_2"),
-                    AppLocalization.Get("Onboarding_Setup_WinDict_3"),
-                    string.Concat(
-                        WindowsDictationMicrophoneSetup,
-                        AppLocalization.IsChinese ? string.Empty : " ",
-                        AppLocalization.Get("Onboarding_Setup_WinDictationMicExtra"))),
-                _ => (
-                    AppLocalization.Get("Onboarding_Setup_Custom_1"),
-                    AppLocalization.Get("Onboarding_Setup_Custom_2"),
-                    AppLocalization.Get("Onboarding_Setup_Custom_3"),
-                    WizardMicrophoneSetup)
-            };
-            return AppLocalization.Format("Onboarding_Setup_Format", mode, shortcut, global, microphone);
+            AvailableInputTools.Add(new VoiceToolPresetItemViewModel(
+                definition.Tool,
+                definition.Tool.ToString(),
+                definition.GetPresetButtonLabel(),
+                definition.Tool == SelectedTool));
         }
     }
 
@@ -382,7 +339,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (SelectedTool == TargetInputTool.Custom)
+            if (VoiceInputToolCatalog.Get(SelectedTool).UsesCustomTranscriptionInstructions)
             {
                 string shortcut = string.IsNullOrWhiteSpace(ShortcutText)
                     ? AppLocalization.Get("Onboarding_Trans_ConfiguredFallback")
@@ -405,7 +362,8 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
 
     public bool IsCustomShortcutSelected => SelectedShortcutOption?.IsCustom == true;
 
-    public bool ShowShortcutEditor => IsCustomShortcutSelected || SelectedTool == TargetInputTool.Custom;
+    public bool ShowShortcutEditor =>
+        IsCustomShortcutSelected || VoiceInputToolCatalog.Get(SelectedTool).AlwaysShowShortcutEditor;
 
     private bool _syncingShortcutSelection;
 
@@ -455,7 +413,8 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isTranscriptionVerified = false;
 
-    public bool CanConfirmExternalTranscription => SelectedTool == TargetInputTool.Custom;
+    public bool CanConfirmExternalTranscription =>
+        VoiceInputToolCatalog.Get(SelectedTool).AllowExternalTranscriptionConfirmation;
     public bool CanSkipSetup => Mode == WizardMode.Full && !_config.Current.HasCompletedOnboarding;
     public bool UsesUsbKeyboard => InputToolConfig.UsesUsbIp(SelectedTool);
     public string VoiceVerificationReadiness => CableOutputStatus != CableOutputReadiness.Active ||
@@ -730,6 +689,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         AppLocalization.LanguageChanged += OnAppLanguageChanged;
 
         RefreshDriverStatus();
+        RefreshInputToolPresets();
         UpdateStepMetadata();
     }
 
@@ -756,6 +716,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(InputToolSetupInstructions));
         OnPropertyChanged(nameof(TranscriptionInstructions));
         OnPropertyChanged(nameof(AvailableVoiceShortcutOptions));
+        RefreshInputToolPresets();
         SyncShortcutOptionFromText(ShortcutText);
         UpdateConnectionStatusText();
         UpdateLastPressedButtonName();
@@ -991,28 +952,8 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(RestartBluetoothStatusVisibility));
     }
 
-    private static string GetButtonFriendlyName(RemoteButton button) => button switch
-    {
-        RemoteButton.Up => AppLocalization.Get("Onboarding_Key_Up"),
-        RemoteButton.Down => AppLocalization.Get("Onboarding_Key_Down"),
-        RemoteButton.Left => AppLocalization.Get("Onboarding_Key_Left"),
-        RemoteButton.Right => AppLocalization.Get("Onboarding_Key_Right"),
-        RemoteButton.Ok => AppLocalization.Get("Onboarding_Key_Ok"),
-        RemoteButton.Back => AppLocalization.Get("Onboarding_Key_Back"),
-        RemoteButton.Home => AppLocalization.Get("Onboarding_Key_Home"),
-        RemoteButton.Voice => AppLocalization.Get("Onboarding_Key_Voice"),
-        RemoteButton.VolumeUp => AppLocalization.Get("Onboarding_Key_VolumeUp"),
-        RemoteButton.VolumeDown => AppLocalization.Get("Onboarding_Key_VolumeDown"),
-        RemoteButton.Mute => AppLocalization.Get("Onboarding_Key_Mute"),
-        RemoteButton.Power => AppLocalization.Get("Onboarding_Key_Power"),
-        RemoteButton.LiveTv => AppLocalization.Get("Onboarding_Key_LiveTv"),
-        RemoteButton.Menu => AppLocalization.Get("Onboarding_Key_Menu"),
-        RemoteButton.YouTube => AppLocalization.Get("Onboarding_Key_YouTube"),
-        RemoteButton.Netflix => AppLocalization.Get("Onboarding_Key_Netflix"),
-        RemoteButton.Input => AppLocalization.Get("Onboarding_Key_Input"),
-        RemoteButton.Custom => AppLocalization.Get("Onboarding_Key_Custom"),
-        _ => button.ToString()
-    };
+    private static string GetButtonFriendlyName(RemoteButton button) =>
+        RemoteButtonMetadata.GetOnboardingFriendlyName(button);
 
     partial void OnCurrentStepChanged(int value)
     {
@@ -1061,22 +1002,11 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     {
         if (Enum.TryParse<TargetInputTool>(toolName, out var tool))
         {
+            var definition = VoiceInputToolCatalog.Get(tool);
             SelectedTool = tool;
-            ShortcutText = tool switch
-            {
-                TargetInputTool.WeChatInput => InputToolConfig.DefaultWeChatShortcut,
-                TargetInputTool.DoubaoInput => "RAlt",
-                TargetInputTool.Chatterfly => "Ctrl+Shift+V",
-                TargetInputTool.Typeless => "Ctrl+Alt+V",
-                TargetInputTool.WisprFlow => "Ctrl+Win",
-                TargetInputTool.WindowsDictation => "Win+H",
-                TargetInputTool.Custom => "Ctrl+Shift+V",
-                _ => "Ctrl+Shift+V"
-            };
+            ShortcutText = definition.DefaultShortcut;
             SyncShortcutOptionFromText(ShortcutText);
-            TriggerMode = tool is TargetInputTool.WindowsDictation or TargetInputTool.Typeless
-                ? VoiceTriggerMode.ClickToToggle
-                : VoiceTriggerMode.HoldToTalk;
+            TriggerMode = definition.DefaultTriggerMode;
             ValidationError = string.Empty;
         }
     }

@@ -6,6 +6,28 @@
     <UserControl.Resources>
         <converters:EqualValueToBrushConverter x:Key="ActiveToolBorderConverter" ActiveColor="#00CC66" InactiveColor="#3E3E42"/>
         <converters:EqualValueToBrushConverter x:Key="ActiveToolBackgroundConverter" ActiveColor="#15281C" InactiveColor="#2D2D30"/>
+        <DataTemplate x:Key="ToolCardTemplate">
+            <Border Margin="7"
+                    Background="{Binding IsSelected, Converter={StaticResource ActiveToolBackgroundConverter}, ConverterParameter=True}"
+                    BorderBrush="{Binding IsSelected, Converter={StaticResource ActiveToolBorderConverter}, ConverterParameter=True}"
+                    BorderThickness="1.5" CornerRadius="12" Padding="18">
+                <DockPanel LastChildFill="True">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource Palette_1C3827}" BorderBrush="{DynamicResource Palette_2D6A42}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Right"
+                                Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="{resources:Loc Integrations_Badge_InUse}" FontSize="11" Foreground="{DynamicResource Palette_44FF88}" FontWeight="SemiBold"/>
+                        </Border>
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
+                        <TextBlock Text="{resources:Loc Integrations_Badge_Active}" Foreground="{DynamicResource Palette_00CC66}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"
+                                   Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Description}"
+                               FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <ScrollViewer Style="{DynamicResource PageScrollViewerStyle}" VerticalScrollBarVisibility="Auto">
@@ -93,171 +115,16 @@
                        Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
             <!-- Presets Grid -->
-            <Grid Margin="0,0,0,24">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="14"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="14"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="14"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="14"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <!-- Tool 1: WeChat Input -->
-                <Border Grid.Row="0" Grid.Column="0"
-                        Background="{Binding SelectedTool, Converter={StaticResource ActiveToolBackgroundConverter}, ConverterParameter=WeChatInput}"
-                        BorderBrush="{Binding SelectedTool, Converter={StaticResource ActiveToolBorderConverter}, ConverterParameter=WeChatInput}"
-                        BorderThickness="1.5" CornerRadius="12" Padding="18">
-                    <DockPanel LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock Text="{resources:Loc Integrations_WeChat_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <Border Background="{DynamicResource Palette_1C3827}" BorderBrush="{DynamicResource Palette_2D6A42}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Right"
-                                    Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=WeChatInput}">
-                                <TextBlock Text="{resources:Loc Integrations_Badge_InUse}" FontSize="11" Foreground="{DynamicResource Palette_44FF88}" FontWeight="SemiBold"/>
-                            </Border>
-                        </DockPanel>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-                            <TextBlock Text="{resources:Loc Integrations_Badge_Active}" Foreground="{DynamicResource Palette_00CC66}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"
-                                       Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=WeChatInput}"/>
-                        </StackPanel>
-                        <TextBlock Text="{resources:Loc Integrations_WeChat_Setup}"
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                    </DockPanel>
-                </Border>
-
-                <!-- Tool 2: Doubao -->
-                <Border Grid.Row="0" Grid.Column="2"
-                        Background="{Binding SelectedTool, Converter={StaticResource ActiveToolBackgroundConverter}, ConverterParameter=DoubaoInput}"
-                        BorderBrush="{Binding SelectedTool, Converter={StaticResource ActiveToolBorderConverter}, ConverterParameter=DoubaoInput}"
-                        BorderThickness="1.5" CornerRadius="12" Padding="18">
-                    <DockPanel LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock Text="{resources:Loc Integrations_Doubao_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <Border Background="{DynamicResource Palette_1C3827}" BorderBrush="{DynamicResource Palette_2D6A42}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Right"
-                                    Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=DoubaoInput}">
-                                <TextBlock Text="{resources:Loc Integrations_Badge_InUse}" FontSize="11" Foreground="{DynamicResource Palette_44FF88}" FontWeight="SemiBold"/>
-                            </Border>
-                        </DockPanel>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-                            <TextBlock Text="{resources:Loc Integrations_Badge_Active}" Foreground="{DynamicResource Palette_00CC66}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"
-                                       Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=DoubaoInput}"/>
-                        </StackPanel>
-                        <TextBlock Text="{resources:Loc Integrations_Doubao_Setup}"
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                    </DockPanel>
-                </Border>
-
-                <!-- Tool 3: Tencent Chatterfly -->
-                <Border Grid.Row="2" Grid.Column="0"
-                        Background="{Binding SelectedTool, Converter={StaticResource ActiveToolBackgroundConverter}, ConverterParameter=Chatterfly}"
-                        BorderBrush="{Binding SelectedTool, Converter={StaticResource ActiveToolBorderConverter}, ConverterParameter=Chatterfly}"
-                        BorderThickness="1.5" CornerRadius="12" Padding="18">
-                    <DockPanel LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock Text="{resources:Loc Integrations_Chatterfly_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <Border Background="{DynamicResource Palette_1C3827}" BorderBrush="{DynamicResource Palette_2D6A42}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Right"
-                                    Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=Chatterfly}">
-                                <TextBlock Text="{resources:Loc Integrations_Badge_InUse}" FontSize="11" Foreground="{DynamicResource Palette_44FF88}" FontWeight="SemiBold"/>
-                            </Border>
-                        </DockPanel>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-                            <TextBlock Text="{resources:Loc Integrations_Badge_Active}" Foreground="{DynamicResource Palette_00CC66}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"
-                                       Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=Chatterfly}"/>
-                        </StackPanel>
-                        <TextBlock Text="{resources:Loc Integrations_Chatterfly_Setup}"
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                    </DockPanel>
-                </Border>
-
-                <!-- Tool 4: Typeless -->
-                <Border Grid.Row="2" Grid.Column="2"
-                        Background="{Binding SelectedTool, Converter={StaticResource ActiveToolBackgroundConverter}, ConverterParameter=Typeless}"
-                        BorderBrush="{Binding SelectedTool, Converter={StaticResource ActiveToolBorderConverter}, ConverterParameter=Typeless}"
-                        BorderThickness="1.5" CornerRadius="12" Padding="18">
-                    <DockPanel LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock Text="{resources:Loc Integrations_Typeless_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <Border Background="{DynamicResource Palette_1C3827}" BorderBrush="{DynamicResource Palette_2D6A42}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Right"
-                                    Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=Typeless}">
-                                <TextBlock Text="{resources:Loc Integrations_Badge_InUse}" FontSize="11" Foreground="{DynamicResource Palette_44FF88}" FontWeight="SemiBold"/>
-                            </Border>
-                        </DockPanel>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-                            <TextBlock Text="{resources:Loc Integrations_Badge_Active}" Foreground="{DynamicResource Palette_00CC66}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"
-                                       Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=Typeless}"/>
-                        </StackPanel>
-                        <TextBlock Text="{resources:Loc Integrations_Typeless_Setup}"
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                    </DockPanel>
-                </Border>
-
-                <Border Grid.Row="4" Grid.Column="0"
-                        Background="{Binding SelectedTool, Converter={StaticResource ActiveToolBackgroundConverter}, ConverterParameter=WisprFlow}"
-                        BorderBrush="{Binding SelectedTool, Converter={StaticResource ActiveToolBorderConverter}, ConverterParameter=WisprFlow}"
-                        BorderThickness="1.5" CornerRadius="12" Padding="18">
-                    <StackPanel>
-                        <DockPanel Margin="0,0,0,10">
-                            <Border DockPanel.Dock="Right" Background="{DynamicResource Palette_1C3827}" BorderBrush="{DynamicResource Palette_2D6A42}" BorderThickness="1" CornerRadius="10" Padding="8,2"
-                                    Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=WisprFlow}">
-                                <TextBlock Text="{resources:Loc Integrations_Badge_InUse}" FontSize="11" Foreground="{DynamicResource Palette_44FF88}" FontWeight="SemiBold"/>
-                            </Border>
-                            <TextBlock Text="{resources:Loc Integrations_WisprFlow_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                        </DockPanel>
-                        <TextBlock Text="{resources:Loc Integrations_WisprFlow_Setup}"
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- Windows Dictation -->
-                <Border Grid.Row="4" Grid.Column="2"
-                        Background="{Binding SelectedTool, Converter={StaticResource ActiveToolBackgroundConverter}, ConverterParameter=WindowsDictation}"
-                        BorderBrush="{Binding SelectedTool, Converter={StaticResource ActiveToolBorderConverter}, ConverterParameter=WindowsDictation}"
-                        BorderThickness="1.5" CornerRadius="12" Padding="18">
-                    <DockPanel LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock Text="{resources:Loc Integrations_WinDictation_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <Border Background="{DynamicResource Palette_1C3827}" BorderBrush="{DynamicResource Palette_2D6A42}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Right"
-                                    Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=WindowsDictation}">
-                                <TextBlock Text="{resources:Loc Integrations_Badge_InUse}" FontSize="11" Foreground="{DynamicResource Palette_44FF88}" FontWeight="SemiBold"/>
-                            </Border>
-                        </DockPanel>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-                            <TextBlock Text="{resources:Loc Integrations_Badge_Active}" Foreground="{DynamicResource Palette_00CC66}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"
-                                       Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=WindowsDictation}"/>
-                        </StackPanel>
-                        <TextBlock Text="{resources:Loc Integrations_WinDictation_Desc}"
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                    </DockPanel>
-                </Border>
-
-                <!-- Custom / Other Voice Tools -->
-                <Border Grid.Row="6" Grid.ColumnSpan="3"
-                        Background="{Binding SelectedTool, Converter={StaticResource ActiveToolBackgroundConverter}, ConverterParameter=Custom}"
-                        BorderBrush="{Binding SelectedTool, Converter={StaticResource ActiveToolBorderConverter}, ConverterParameter=Custom}"
-                        BorderThickness="1.5" CornerRadius="12" Padding="18">
-                    <DockPanel LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock Text="{resources:Loc Integrations_Custom_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <Border Background="{DynamicResource Palette_1C3827}" BorderBrush="{DynamicResource Palette_2D6A42}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Right"
-                                    Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=Custom}">
-                                <TextBlock Text="{resources:Loc Integrations_Badge_InUse}" FontSize="11" Foreground="{DynamicResource Palette_44FF88}" FontWeight="SemiBold"/>
-                            </Border>
-                        </DockPanel>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-                            <TextBlock Text="{resources:Loc Integrations_Badge_Active}" Foreground="{DynamicResource Palette_00CC66}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"
-                                       Visibility="{Binding SelectedTool, Converter={StaticResource EqualValueToVisibilityConverter}, ConverterParameter=Custom}"/>
-                        </StackPanel>
-                        <TextBlock Text="{resources:Loc Integrations_Custom_Desc}"
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                    </DockPanel>
-                </Border>
-            </Grid>
+            <StackPanel Margin="-7,0,-7,17">
+                <ItemsControl ItemsSource="{Binding StandardToolCards}" ItemTemplate="{StaticResource ToolCardTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding FullWidthToolCards}" ItemTemplate="{StaticResource ToolCardTemplate}"/>
+            </StackPanel>
 
         </StackPanel>
     </ScrollViewer>

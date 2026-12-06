@@ -100,12 +100,9 @@
                           Visibility="{Binding HasDevices, Converter={StaticResource BoolToVisibilityConverter}}">
                 <StackPanel Margin="0,0,4,16">
                     <!-- Model-specific Notice -->
-                    <TextBlock Text="{resources:Loc Mapping_T1Notice}"
+                    <TextBlock Text="{Binding MappingNotice}"
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
-                               Visibility="{Binding IsT1, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                    <TextBlock Text="{resources:Loc Mapping_XiaomiNotice}"
-                               FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
-                               Visibility="{Binding IsXiaomi, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                               Visibility="{Binding HasMappingNotice, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                     <WrapPanel Margin="0,0,0,14">
                         <TextBlock Text="{resources:Loc Mapping_AppScopeLabel}" Margin="0,0,8,0" VerticalAlignment="Center"

@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 using RemoteBuddy.App.Resources;
+using RemoteBuddy.Core.InputTools;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
@@ -185,13 +186,7 @@ public sealed class EnumToDisplayNameConverter : IValueConverter
             MediaCommand.Mute => AppLocalization.Get("Media_Mute"),
             MediaCommand.NextTrack => AppLocalization.Get("Media_NextTrack"),
             MediaCommand.PreviousTrack => AppLocalization.Get("Media_PreviousTrack"),
-            TargetInputTool.WeChatInput => AppLocalization.Get("Integrations_WeChat_Title"),
-            TargetInputTool.DoubaoInput => AppLocalization.Get("Integrations_Doubao_Title"),
-            TargetInputTool.Chatterfly => AppLocalization.Get("Integrations_Chatterfly_Title"),
-            TargetInputTool.Typeless => AppLocalization.Get("Integrations_Typeless_Title"),
-            TargetInputTool.WisprFlow => AppLocalization.Get("Integrations_WisprFlow_Title"),
-            TargetInputTool.WindowsDictation => AppLocalization.Get("Integrations_WinDictation_ShortTitle"),
-            TargetInputTool.Custom => AppLocalization.Get("Integrations_Custom_Title"),
+            TargetInputTool tool => VoiceInputToolCatalog.Get(tool).GetDisplayName(),
             VoiceTriggerMode.HoldToTalk => AppLocalization.Get("Devices_VoiceMode_HoldToTalk"),
             VoiceTriggerMode.ClickToToggle => AppLocalization.Get("General_Integration_ModeTap"),
             _ => value?.ToString() ?? string.Empty

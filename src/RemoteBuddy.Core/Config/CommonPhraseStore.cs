@@ -4,6 +4,7 @@
 using System.Text.Json;
 using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.Models;
+using RemoteBuddy.Core.Remotes;
 
 namespace RemoteBuddy.Core.Config;
 
@@ -27,52 +28,9 @@ public sealed class CommonPhraseStore
         RemoteButton.Down
     ];
 
-    public static readonly IReadOnlyList<RemoteButton?[]> ChromecastExtraRows =
-    [
-        [RemoteButton.Home, RemoteButton.Mute],
-        [RemoteButton.YouTube, RemoteButton.Netflix],
-        [RemoteButton.Power, RemoteButton.Input]
-    ];
+    public static IReadOnlyList<RemoteButton> AllExtraButtons => RemoteButtonMetadata.PhraseExtraButtons;
 
-    public static readonly IReadOnlyList<RemoteButton?[]> Gy3leExtraRows =
-    [
-        [RemoteButton.Mute, RemoteButton.Home],
-        [RemoteButton.YouTube, RemoteButton.Netflix],
-        [RemoteButton.Power, RemoteButton.Custom]
-    ];
-
-    public static readonly IReadOnlyList<RemoteButton?[]> XiaomiExtraRows =
-    [
-        [null, RemoteButton.VolumeUp],
-        [RemoteButton.Home, RemoteButton.VolumeDown],
-        [null, RemoteButton.LiveTv]
-    ];
-
-    public static readonly IReadOnlyList<RemoteButton?[]> T1ExtraRows =
-    [
-        [RemoteButton.Mute, RemoteButton.Home]
-    ];
-
-    public static readonly IReadOnlyList<RemoteButton> AllExtraButtons =
-    [
-        RemoteButton.Home,
-        RemoteButton.Mute,
-        RemoteButton.Menu,
-        RemoteButton.LiveTv,
-        RemoteButton.VolumeUp,
-        RemoteButton.VolumeDown,
-        RemoteButton.YouTube,
-        RemoteButton.Netflix,
-        RemoteButton.Power,
-        RemoteButton.Input,
-        RemoteButton.Custom
-    ];
-
-    public static readonly IReadOnlyList<RemoteButton> AllSupportedButtons =
-        BaseButtons.Concat(AllExtraButtons).ToArray();
-
-    private static readonly Dictionary<string, RemoteButton> KeyToButton = BuildKeyToButtonMap();
-    private static readonly Dictionary<RemoteButton, string> ButtonToKey = BuildButtonToKeyMap();
+    public static IReadOnlyList<RemoteButton> AllSupportedButtons => RemoteButtonMetadata.AllPhraseButtons;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -165,16 +123,11 @@ public sealed class CommonPhraseStore
         return Path.Combine(dir, Path.GetFileNameWithoutExtension(configPath) + ".phrases.json");
     }
 
-    public static IReadOnlyList<RemoteButton?[]> GetExtraButtonRows(RemoteModelType? model) => model switch
-    {
-        RemoteModelType.GoogleG9N9N => ChromecastExtraRows,
-        RemoteModelType.GoogleGY3LE => Gy3leExtraRows,
-        RemoteModelType.T1Remote => T1ExtraRows,
-        _ => XiaomiExtraRows
-    };
+    public static IReadOnlyList<RemoteButton?[]> GetExtraButtonRows(RemoteModelType? model) =>
+        RemoteCatalog.GetOrDefault(model).CommonPhraseLayout.ExtraButtonRows;
 
     public static bool SupportsBaseButtons(RemoteModelType? model) =>
-        model is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE;
+        RemoteCatalog.GetOrDefault(model).CommonPhraseLayout.SupportsBaseButtons;
 
     public static IReadOnlyList<RemoteButton> GetExtraButtons(RemoteModelType? model) =>
         GetExtraButtonRows(model).SelectMany(row => row).Where(b => b.HasValue).Select(b => b!.Value).ToArray();
@@ -185,23 +138,13 @@ public sealed class CommonPhraseStore
             : GetExtraButtons(model);
 
     public static string? ToKey(RemoteButton button) =>
-        ButtonToKey.TryGetValue(button, out string? key) ? key : null;
+        RemoteButtonMetadata.TryGetPhraseKey(button);
 
-    private static string NormalizeBindingKey(string key)
-    {
-        string trimmed = key.Trim();
-        return string.Equals(trimmed, "star", StringComparison.OrdinalIgnoreCase) ? "custom" : trimmed;
-    }
+    private static string NormalizeBindingKey(string key) =>
+        RemoteButtonMetadata.NormalizePhraseKey(key);
 
-    public static bool TryFromKey(string? key, out RemoteButton button)
-    {
-        if (!string.IsNullOrWhiteSpace(key) && KeyToButton.TryGetValue(NormalizeBindingKey(key), out button))
-        {
-            return true;
-        }
-        button = RemoteButton.None;
-        return false;
-    }
+    public static bool TryFromKey(string? key, out RemoteButton button) =>
+        RemoteButtonMetadata.TryFromPhraseKey(key, out button);
 
     public CommonPhrase? GetPhrase(RemoteButton button)
     {
@@ -399,8 +342,7 @@ public sealed class CommonPhraseStore
 
         foreach (var (key, targetId) in archive.Bindings)
         {
-            string normalized = NormalizeBindingKey(key);
-            if (!KeyToButton.ContainsKey(normalized) || !ids.Contains(targetId))
+            if (!RemoteButtonMetadata.IsKnownPhraseKey(key) || !ids.Contains(targetId))
             {
                 throw new InvalidDataException($"Invalid common phrase binding: {key} -> {targetId}");
             }
@@ -454,7 +396,7 @@ public sealed class CommonPhraseStore
             foreach (var (key, id) in saved.Bindings)
             {
                 string normalized = NormalizeBindingKey(key);
-                if (KeyToButton.ContainsKey(normalized) && validIds.Contains(id) && !reconciledBindings.ContainsKey(normalized))
+                if (RemoteButtonMetadata.IsKnownPhraseKey(normalized) && validIds.Contains(id) && !reconciledBindings.ContainsKey(normalized))
                 {
                     reconciledBindings[normalized] = id;
                 }
@@ -557,27 +499,4 @@ public sealed class CommonPhraseStore
         BuiltInIDs = source.BuiltInIDs?.ToList(),
         BuiltInBindingKeys = source.BuiltInBindingKeys?.ToList()
     };
-
-    private static Dictionary<string, RemoteButton> BuildKeyToButtonMap() => new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["ok"] = RemoteButton.Ok,
-        ["left"] = RemoteButton.Left,
-        ["up"] = RemoteButton.Up,
-        ["right"] = RemoteButton.Right,
-        ["down"] = RemoteButton.Down,
-        ["home"] = RemoteButton.Home,
-        ["mute"] = RemoteButton.Mute,
-        ["menu"] = RemoteButton.Menu,
-        ["tv"] = RemoteButton.LiveTv,
-        ["volume_up"] = RemoteButton.VolumeUp,
-        ["volume_down"] = RemoteButton.VolumeDown,
-        ["youtube"] = RemoteButton.YouTube,
-        ["netflix"] = RemoteButton.Netflix,
-        ["power"] = RemoteButton.Power,
-        ["input"] = RemoteButton.Input,
-        ["custom"] = RemoteButton.Custom
-    };
-
-    private static Dictionary<RemoteButton, string> BuildButtonToKeyMap() =>
-        BuildKeyToButtonMap().ToDictionary(pair => pair.Value, pair => pair.Key);
 }

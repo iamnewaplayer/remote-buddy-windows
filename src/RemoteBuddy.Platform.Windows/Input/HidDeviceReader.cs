@@ -6,6 +6,7 @@ using Microsoft.Win32.SafeHandles;
 using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
+using RemoteBuddy.Core.Remotes;
 
 namespace RemoteBuddy.Platform.Windows.Input;
 
@@ -393,8 +394,9 @@ public sealed class HidDeviceReader : IDisposable
 
     private async Task ReadLoopAsync(SafeFileHandle handle, string path, int reportLength, RemoteModelType modelType, bool? keyboardCollection, CancellationToken cancellationToken)
     {
+        var remoteDefinition = RemoteCatalog.Get(modelType);
         IntPtr preparsed = IntPtr.Zero;
-        if (modelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
+        if (remoteDefinition.Capabilities.UsesPreparsedConsumerHid)
         {
             HidD_GetPreparsedData(handle, out preparsed);
         }
@@ -427,26 +429,19 @@ public sealed class HidDeviceReader : IDisposable
 
                 List<RemoteButton> buttons = [];
                 bool parsed;
-                if (modelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
+                if (remoteDefinition.Capabilities.UsesPreparsedConsumerHid &&
+                    preparsed != IntPtr.Zero &&
+                    keyboardCollection == false &&
+                    TryParseConsumerUsages(preparsed, buffer, bytesRead, remoteDefinition, out buttons) &&
+                    buttons.Count > 0)
                 {
-                    parsed = (preparsed != IntPtr.Zero &&
-                              keyboardCollection == false &&
-                              TryParseGoogleConsumerUsages(preparsed, buffer, bytesRead, modelType, out buttons) &&
-                              buttons.Count > 0) ||
-                             G9N9NProtocol.TryParseReport(report, out buttons, modelType);
+                    parsed = true;
                 }
                 else
                 {
-                    parsed = modelType switch
-                    {
-                        RemoteModelType.T1Remote =>
-                            T1RemoteProtocol.TryParseReport(report, out buttons, out _),
-                        RemoteModelType.XiaomiRC003 or RemoteModelType.XiaomiRC001 =>
-                            XiaomiProtocol.TryParseReport(report, out buttons),
-                        _ => G9N9NProtocol.TryParseReport(report, out buttons) ||
-                             T1RemoteProtocol.TryParseReport(report, out buttons, out _) ||
-                             XiaomiProtocol.TryParseReport(report, out buttons)
-                    };
+                    var decoded = remoteDefinition.DecodeHidReport(report);
+                    parsed = decoded.Recognized;
+                    buttons = decoded.Buttons;
                 }
                 if (parsed && !loggedDecoded && buttons.Count > 0)
                 {
@@ -486,11 +481,11 @@ public sealed class HidDeviceReader : IDisposable
         }
     }
 
-    private static bool TryParseGoogleConsumerUsages(
+    private static bool TryParseConsumerUsages(
         IntPtr preparsed,
         byte[] buffer,
         int bytesRead,
-        RemoteModelType modelType,
+        IRemoteDefinition remoteDefinition,
         out List<RemoteButton> buttons)
     {
         buttons = new();
@@ -499,7 +494,7 @@ public sealed class HidDeviceReader : IDisposable
         // Consumer Control reports carry at most a handful of pressed keys (up to 4 indices),
         // so 16 slots avoids heap reallocation. HidP_GetUsages returns an NTSTATUS where >= 0
         // is HIDP_STATUS_SUCCESS (0x00110000); negative statuses (e.g. BUFFER_TOO_SMALL or
-        // USAGE_NOT_FOUND) fall back to G9N9NProtocol.TryParseReport.
+        // USAGE_NOT_FOUND) fall back to the protocol report parser.
         uint usageLength = 16;
         ushort[] usages = new ushort[usageLength];
         var pinned = GCHandle.Alloc(buffer, GCHandleType.Pinned);
@@ -518,7 +513,7 @@ public sealed class HidDeviceReader : IDisposable
 
         for (int u = 0; u < usageLength; u++)
         {
-            if (G9N9NProtocol.TryMapConsumerUsage(usages[u], modelType, out var btn))
+            if (remoteDefinition.TryMapConsumerUsage(usages[u], out var btn))
             {
                 buttons.Add(btn);
             }
@@ -530,14 +525,7 @@ public sealed class HidDeviceReader : IDisposable
     {
         // Keep decoded button events, but never record raw bytes from a keyboard
         // collection or a direct HID reader that could not identify its collection.
-        if (keyboardCollection != false || report.IsEmpty || model == RemoteModelType.Unknown)
-            return string.Empty;
-        // T1's rear QWERTY report carries typing rather than remote-button diagnostics.
-        if (model == RemoteModelType.T1Remote &&
-            (report.Length == 8 || (report.Length == 9 && report[0] == T1RemoteProtocol.KeyboardReportId) ||
-                (report.Length >= 3 &&
-                report[0] is not (T1RemoteProtocol.ConsumerReportId or T1RemoteProtocol.SystemControlReportId
-                    or T1RemoteProtocol.MouseReportId or T1RemoteProtocol.VendorReportId))))
+        if (keyboardCollection != false || !RemoteCatalog.Get(model).ShouldLogRawDiagnosticReport(report))
             return string.Empty;
         return $" report={Convert.ToHexString(report)}";
     }

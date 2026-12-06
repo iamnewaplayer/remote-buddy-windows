@@ -283,9 +283,14 @@ public sealed class RawInputReceiver : IDisposable
 
     public static RemoteModelType InferModelTypeFromDevice(IntPtr hDevice, string devicePath)
     {
-        if (GetHidDeviceInfo(hDevice, out uint vid, out _))
+        if (GetHidDeviceInfo(hDevice, out uint vid, out uint pid))
         {
-            if (vid == G9N9NProtocol.VendorId) return RemoteModelType.GoogleG9N9N;
+            if (vid == G9N9NProtocol.VendorId)
+            {
+                return pid == G9N9NProtocol.GoogleStreamerProductId
+                    ? RemoteModelType.GoogleGY3LE
+                    : RemoteModelType.GoogleG9N9N;
+            }
             if (vid == T1RemoteProtocol.VendorId) return RemoteModelType.T1Remote;
             if (vid == 0x2717) return RemoteModelType.XiaomiRC003;
         }
@@ -293,6 +298,8 @@ public sealed class RawInputReceiver : IDisposable
         if (!string.IsNullOrEmpty(devicePath))
         {
             string upper = devicePath.ToUpperInvariant();
+            if (upper.Contains("PID_9451") || upper.Contains("PID&9451"))
+                return RemoteModelType.GoogleGY3LE;
             if (upper.Contains("VID_18D1") || upper.Contains("VID&000218D1") || upper.Contains("VID&0118D1") || upper.Contains("PID_9450") || upper.Contains("PID&9450"))
                 return RemoteModelType.GoogleG9N9N;
             if (upper.Contains("VID_620A") || upper.Contains("VID&0002620A") || upper.Contains("VID&01620A") || upper.Contains("T1-REMOTE"))
@@ -366,6 +373,7 @@ public sealed class RawInputReceiver : IDisposable
                 upper.Contains("VID_620A") || upper.Contains("VID&0002620A") || upper.Contains("VID&01620A") || upper.Contains("VID&02620A") ||
                 upper.Contains("VID_2717") || upper.Contains("VID&00022717") || upper.Contains("VID&012717") || upper.Contains("VID&022717") ||
                 upper.Contains("PID_9450") || upper.Contains("PID&9450") ||
+                upper.Contains("PID_9451") || upper.Contains("PID&9451") ||
                 upper.Contains("PID_32B8") || upper.Contains("PID&32B8") ||
                 upper.Contains("T1-REMOTE"))
             {
@@ -689,7 +697,7 @@ public sealed class RawInputReceiver : IDisposable
                             {
                                 if (modelType == RemoteModelType.T1Remote &&
                                     usages[u] == T1RemoteProtocol.VoiceSearchConsumerUsage) continue;
-                                if (G9N9NProtocol.ConsumerButtons.TryGetValue(usages[u], out var btn))
+                                if (G9N9NProtocol.TryMapConsumerUsage(usages[u], modelType, out var btn))
                                 {
                                     currentButtons.Add(btn);
                                 }
@@ -703,7 +711,7 @@ public sealed class RawInputReceiver : IDisposable
                     {
                         if (modelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
                         {
-                            if (G9N9NProtocol.TryParseReport(slice, out currentButtons))
+                            if (G9N9NProtocol.TryParseReport(slice, out currentButtons, modelType))
                             {
                                 recognized = true;
                             }

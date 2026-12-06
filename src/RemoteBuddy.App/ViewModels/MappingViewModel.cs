@@ -517,6 +517,12 @@ public partial class MappingViewModel : ObservableObject
         // PackageManager + manifest XML + registry + Process.GetProcesses().
         RefreshApplicationScopes();
         LoadMappings();
+        OnPropertyChanged(nameof(DeviceNote));
+        OnPropertyChanged(nameof(IsG9N9N));
+        OnPropertyChanged(nameof(IsG9N9NLayout));
+        OnPropertyChanged(nameof(IsGY3LELayout));
+        OnPropertyChanged(nameof(IsT1));
+        OnPropertyChanged(nameof(IsXiaomi));
     }
 
     internal void SetInstalledApplicationsForTest(IReadOnlySet<PresetApplication>? installedApps)
@@ -1089,6 +1095,12 @@ public partial class MappingViewModel : ObservableObject
             return;
         }
         LoadMappings();
+        OnPropertyChanged(nameof(DeviceNote));
+        OnPropertyChanged(nameof(IsG9N9N));
+        OnPropertyChanged(nameof(IsG9N9NLayout));
+        OnPropertyChanged(nameof(IsGY3LELayout));
+        OnPropertyChanged(nameof(IsT1));
+        OnPropertyChanged(nameof(IsXiaomi));
     }
 
     public void LoadMappings()
@@ -1114,13 +1126,19 @@ public partial class MappingViewModel : ObservableObject
         if (selectedDev != null)
         {
             var profile = ActiveApplicationProfile;
+            var ownerMappings = selectedDev.Mappings ?? [];
+            var buttons = GetSupportedButtonsForModel(selectedDev.ModelType, ownerMappings);
             if (profile == null && _drafts.TryGetValue(selectedDev.Id, out var draft))
             {
-                foreach (var item in draft) CurrentMappings.Add(item);
-                SelectedMapping = CurrentMappings.FirstOrDefault(m => m.Button == RemoteButton.Ok)
-                    ?? CurrentMappings.FirstOrDefault();
-                CanvasStateChanged?.Invoke();
-                return;
+                if (draft.Select(item => item.Button).SequenceEqual(buttons))
+                {
+                    foreach (var item in draft) CurrentMappings.Add(item);
+                    SelectedMapping = CurrentMappings.FirstOrDefault(m => m.Button == RemoteButton.Ok)
+                        ?? CurrentMappings.FirstOrDefault();
+                    CanvasStateChanged?.Invoke();
+                    return;
+                }
+                _drafts.Remove(selectedDev.Id);
             }
 
             if (selectedDev.Mappings == null || selectedDev.Mappings.Count == 0)
@@ -1133,10 +1151,9 @@ public partial class MappingViewModel : ObservableObject
                         selectedDev.Mappings = defaults;
                     }
                 });
+                ownerMappings = selectedDev.Mappings ?? [];
             }
 
-            var ownerMappings = selectedDev.Mappings ?? [];
-            var buttons = GetSupportedButtonsForModel(selectedDev.ModelType, ownerMappings);
             var owner = selectedDev;
             foreach (var button in buttons)
             {

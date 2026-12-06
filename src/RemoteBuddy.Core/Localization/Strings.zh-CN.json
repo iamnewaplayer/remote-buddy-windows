@@ -722,7 +722,7 @@
   "Onboarding_Step3_PairingHeader": "💡 遥控器需要提前在 Windows 里配对好：打开「设置 → 蓝牙和其他设备 → 添加设备」，先把遥控器添加进来。",
   "Onboarding_Step3_PairingSub": "设备的配对方法如下（进入添加设备页面后操作）：",
   "Onboarding_Step3_PairXiaomi": "• 小米遥控器：靠近电脑，同时长按【主页】+【菜单】键约 3 秒直至指示灯闪烁",
-  "Onboarding_Step3_PairG9N9N": "• Google G9N9N：靠近电脑，同时长按【返回】+【主页】键约 3 秒直至底部白灯闪烁",
+  "Onboarding_Step3_PairG9N9N": "• Google 遥控器（G9N9N / GY3LE）：靠近电脑，同时长按【返回】+【主页】键约 3 秒直至指示灯闪烁",
   "Onboarding_Step3_PairT1": "• T1 飞鼠遥控器：靠近电脑，同时长按【主页】+【返回】键直至指示灯慢闪配对",
   "Onboarding_Step3_ProbeBtn": "检测新遥控器…",
   "Onboarding_Step3_ProbeTitle": "没有看到你的遥控器型号？",
@@ -893,6 +893,7 @@
   "Onboarding_Key_YouTube": "YouTube 键",
   "Onboarding_Key_Netflix": "Netflix 键",
   "Onboarding_Key_Input": "输入源切换键 (Input)",
+  "Onboarding_Key_Custom": "星号键 (★)",
 
   "Probe_WindowTitle": "检测新遥控器 - Remote Buddy",
   "Probe_Title": "检测新遥控器",

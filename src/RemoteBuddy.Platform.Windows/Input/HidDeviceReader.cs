@@ -393,6 +393,12 @@ public sealed class HidDeviceReader : IDisposable
 
     private async Task ReadLoopAsync(SafeFileHandle handle, string path, int reportLength, RemoteModelType modelType, bool? keyboardCollection, CancellationToken cancellationToken)
     {
+        IntPtr preparsed = IntPtr.Zero;
+        if (modelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
+        {
+            HidD_GetPreparsedData(handle, out preparsed);
+        }
+
         try
         {
             // Keep the report buffer pinned until the OS completes the overlapped read.
@@ -420,18 +426,28 @@ public sealed class HidDeviceReader : IDisposable
                 }
 
                 List<RemoteButton> buttons = [];
-                bool parsed = modelType switch
+                bool parsed;
+                if (modelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
                 {
-                    RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE =>
-                        G9N9NProtocol.TryParseReport(report, out buttons),
-                    RemoteModelType.T1Remote =>
-                        T1RemoteProtocol.TryParseReport(report, out buttons, out _),
-                    RemoteModelType.XiaomiRC003 or RemoteModelType.XiaomiRC001 =>
-                        XiaomiProtocol.TryParseReport(report, out buttons),
-                    _ => G9N9NProtocol.TryParseReport(report, out buttons) ||
-                         T1RemoteProtocol.TryParseReport(report, out buttons, out _) ||
-                         XiaomiProtocol.TryParseReport(report, out buttons)
-                };
+                    parsed = (preparsed != IntPtr.Zero &&
+                              keyboardCollection == false &&
+                              TryParseGoogleConsumerUsages(preparsed, buffer, bytesRead, modelType, out buttons) &&
+                              buttons.Count > 0) ||
+                             G9N9NProtocol.TryParseReport(report, out buttons, modelType);
+                }
+                else
+                {
+                    parsed = modelType switch
+                    {
+                        RemoteModelType.T1Remote =>
+                            T1RemoteProtocol.TryParseReport(report, out buttons, out _),
+                        RemoteModelType.XiaomiRC003 or RemoteModelType.XiaomiRC001 =>
+                            XiaomiProtocol.TryParseReport(report, out buttons),
+                        _ => G9N9NProtocol.TryParseReport(report, out buttons) ||
+                             T1RemoteProtocol.TryParseReport(report, out buttons, out _) ||
+                             XiaomiProtocol.TryParseReport(report, out buttons)
+                    };
+                }
                 if (parsed && !loggedDecoded && buttons.Count > 0)
                 {
                     loggedDecoded = true;
@@ -462,8 +478,52 @@ public sealed class HidDeviceReader : IDisposable
         }
         finally
         {
+            if (preparsed != IntPtr.Zero)
+            {
+                HidD_FreePreparsedData(preparsed);
+            }
             if (!cancellationToken.IsCancellationRequested) ReadEnded?.Invoke();
         }
+    }
+
+    private static bool TryParseGoogleConsumerUsages(
+        IntPtr preparsed,
+        byte[] buffer,
+        int bytesRead,
+        RemoteModelType modelType,
+        out List<RemoteButton> buttons)
+    {
+        buttons = new();
+        if (preparsed == IntPtr.Zero || bytesRead <= 0 || bytesRead > buffer.Length) return false;
+
+        // Consumer Control reports carry at most a handful of pressed keys (up to 4 indices),
+        // so 16 slots avoids heap reallocation. HidP_GetUsages returns an NTSTATUS where >= 0
+        // is HIDP_STATUS_SUCCESS (0x00110000); negative statuses (e.g. BUFFER_TOO_SMALL or
+        // USAGE_NOT_FOUND) fall back to G9N9NProtocol.TryParseReport.
+        uint usageLength = 16;
+        ushort[] usages = new ushort[usageLength];
+        var pinned = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+        try
+        {
+            IntPtr pReport = pinned.AddrOfPinnedObject();
+            if (HidP_GetUsages(0, 0x0C, 0, usages, ref usageLength, preparsed, pReport, (uint)bytesRead) < 0)
+            {
+                return false;
+            }
+        }
+        finally
+        {
+            pinned.Free();
+        }
+
+        for (int u = 0; u < usageLength; u++)
+        {
+            if (G9N9NProtocol.TryMapConsumerUsage(usages[u], modelType, out var btn))
+            {
+                buttons.Add(btn);
+            }
+        }
+        return true;
     }
 
     internal static string FormatDiagnosticReport(ReadOnlySpan<byte> report, RemoteModelType model, bool? keyboardCollection = false)

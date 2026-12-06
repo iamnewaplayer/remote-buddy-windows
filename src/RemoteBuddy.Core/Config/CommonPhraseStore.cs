@@ -36,7 +36,7 @@ public sealed class CommonPhraseStore
 
     public static readonly IReadOnlyList<RemoteButton?[]> Gy3leExtraRows =
     [
-        [RemoteButton.Home, RemoteButton.Mute],
+        [RemoteButton.Mute, RemoteButton.Home],
         [RemoteButton.YouTube, RemoteButton.Netflix],
         [RemoteButton.Power, RemoteButton.Custom]
     ];
@@ -187,9 +187,15 @@ public sealed class CommonPhraseStore
     public static string? ToKey(RemoteButton button) =>
         ButtonToKey.TryGetValue(button, out string? key) ? key : null;
 
+    private static string NormalizeBindingKey(string key)
+    {
+        string trimmed = key.Trim();
+        return string.Equals(trimmed, "star", StringComparison.OrdinalIgnoreCase) ? "custom" : trimmed;
+    }
+
     public static bool TryFromKey(string? key, out RemoteButton button)
     {
-        if (!string.IsNullOrWhiteSpace(key) && KeyToButton.TryGetValue(key.Trim(), out button))
+        if (!string.IsNullOrWhiteSpace(key) && KeyToButton.TryGetValue(NormalizeBindingKey(key), out button))
         {
             return true;
         }
@@ -342,6 +348,17 @@ public sealed class CommonPhraseStore
         lock (_lock)
         {
             var candidate = CloneArchive(imported);
+            foreach (string rawKey in candidate.Bindings.Keys.ToArray())
+            {
+                string normalized = NormalizeBindingKey(rawKey);
+                if (string.Equals(rawKey, normalized, StringComparison.Ordinal)) continue;
+                string targetId = candidate.Bindings[rawKey];
+                candidate.Bindings.Remove(rawKey);
+                if (!candidate.Bindings.ContainsKey(normalized))
+                {
+                    candidate.Bindings[normalized] = targetId;
+                }
+            }
             foreach (var entry in candidate.Entries)
             {
                 if (!entry.Id.StartsWith("builtin-", StringComparison.Ordinal)) continue;
@@ -382,7 +399,8 @@ public sealed class CommonPhraseStore
 
         foreach (var (key, targetId) in archive.Bindings)
         {
-            if (!KeyToButton.ContainsKey(key) || !ids.Contains(targetId))
+            string normalized = NormalizeBindingKey(key);
+            if (!KeyToButton.ContainsKey(normalized) || !ids.Contains(targetId))
             {
                 throw new InvalidDataException($"Invalid common phrase binding: {key} -> {targetId}");
             }
@@ -435,9 +453,10 @@ public sealed class CommonPhraseStore
             var reconciledBindings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (key, id) in saved.Bindings)
             {
-                if (KeyToButton.ContainsKey(key) && validIds.Contains(id))
+                string normalized = NormalizeBindingKey(key);
+                if (KeyToButton.ContainsKey(normalized) && validIds.Contains(id) && !reconciledBindings.ContainsKey(normalized))
                 {
-                    reconciledBindings[key] = id;
+                    reconciledBindings[normalized] = id;
                 }
             }
 

@@ -243,4 +243,33 @@ public sealed class CommonPhraseStoreTests : IDisposable
         vm.Return();
         Assert.True(returned);
     }
+
+    [Fact]
+    public void Gy3leExtraRowsAndStarImportAlias_WorkCleanly()
+    {
+        var rows = CommonPhraseStore.GetExtraButtonRows(RemoteModelType.GoogleGY3LE);
+        Assert.Equal(3, rows.Count);
+        Assert.Equal([RemoteButton.Mute, RemoteButton.Home], rows[0]);
+        Assert.Equal([RemoteButton.YouTube, RemoteButton.Netflix], rows[1]);
+        Assert.Equal([RemoteButton.Power, RemoteButton.Custom], rows[2]);
+
+        Assert.True(CommonPhraseStore.TryFromKey("star", out var mapped));
+        Assert.Equal(RemoteButton.Custom, mapped);
+        Assert.Equal("custom", CommonPhraseStore.ToKey(RemoteButton.Custom));
+
+        var store = new CommonPhraseStore(Path.Combine(_tempDir, "star-import.json"));
+        const string macImportJson = """
+        {
+          "schemaVersion": 2,
+          "entries": [
+            { "id": "user-star", "label": "星标语", "text": "来自 macOS 的常用语" }
+          ],
+          "bindings": {
+            "star": "user-star"
+          }
+        }
+        """;
+        store.ImportJson(macImportJson);
+        Assert.Equal("来自 macOS 的常用语", store.GetPhrase(RemoteButton.Custom)?.Text);
+    }
 }

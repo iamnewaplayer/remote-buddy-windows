@@ -14,7 +14,8 @@ public enum EtwProtocolKind
 {
     GoogleG9N9N = 0,
     Xiaomi = 1,
-    T1Remote = 2
+    T1Remote = 2,
+    GoogleGY3LE = 3
 }
 
 public readonly record struct EtwButtonSource(
@@ -768,7 +769,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                     boundSource = fallbackSource;
                 }
                 else if (incomplete && fbReport.IsEmpty &&
-                         fallbackSource.Source.Protocol == EtwProtocolKind.GoogleG9N9N &&
+                         IsGoogleProtocol(fallbackSource.Source.Protocol) &&
                          expectedPayloadLength is 1 or 2 or 3 or 8 &&
                          EvaluateG9N9NAttribute(fallbackSource, fbAttr) == G9N9NAttributeDecision.Allowed)
                 {
@@ -857,9 +858,11 @@ public sealed class ChromecastEtwReceiver : IDisposable
                         boundSource = uniqueCandidate;
                         _pendingNotificationTap = null;
 
-                        if (uniqueCandidate.Source.Protocol == EtwProtocolKind.GoogleG9N9N)
+                        if (IsGoogleProtocol(uniqueCandidate.Source.Protocol))
                         {
-                            if (noteAttr == G9N9NInputAttribute && !uniqueCandidate.LockedG9N9NHandle.HasValue)
+                            if (uniqueCandidate.Source.Protocol == EtwProtocolKind.GoogleG9N9N &&
+                                noteAttr == G9N9NInputAttribute &&
+                                !uniqueCandidate.LockedG9N9NHandle.HasValue)
                             {
                                 uniqueCandidate.LockedG9N9NHandle = G9N9NInputAttribute;
                             }
@@ -877,7 +880,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                         edge2Down = false;
                         buttonReportDetails =
                             $" protocol={uniqueCandidate.Source.Protocol} acl=0x{connection:X4} attr=0x{noteAttr:X4} opcode=0x{att[0]:X2} len={noteReport.Length}";
-                        if (uniqueCandidate.Source.Protocol == EtwProtocolKind.GoogleG9N9N)
+                        if (IsGoogleProtocol(uniqueCandidate.Source.Protocol))
                         {
                             buttonReportDetails += $" format={tap.Format} report={FormatHex(noteReport)}";
                         }
@@ -889,7 +892,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
             {
                 ushort attribute = BinaryPrimitives.ReadUInt16LittleEndian(att[1..]);
                 int capturedLength = att.Length - 3;
-                bool matchesG9 = sources.Any(source => source.Source.Protocol == EtwProtocolKind.GoogleG9N9N &&
+                bool matchesG9 = sources.Any(source => IsGoogleProtocol(source.Source.Protocol) &&
                     !source.BoundHandle.HasValue &&
                     EvaluateG9N9NAttribute(source, attribute) == G9N9NAttributeDecision.Allowed);
                 bool matchesXiaomi = !matchesG9 && sources.Any(source => source.Source.Protocol == EtwProtocolKind.Xiaomi &&
@@ -922,7 +925,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                 G9N9NReportFormat format = G9N9NReportFormat.Unknown;
                 ushort attribute = 0;
 
-                if (source.Source.Protocol == EtwProtocolKind.GoogleG9N9N)
+                if (IsGoogleProtocol(source.Source.Protocol))
                 {
                     if (att.Length >= 3 && att[0] is 0x1B or 0x1D)
                     {
@@ -938,7 +941,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                             }
                             else
                             {
-                                parsed = TryParseG9N9NPayload(report, out button, out isDown, out format);
+                                parsed = TryParseG9N9NPayload(report, out button, out isDown, out format, ToGoogleModelType(source.Source.Protocol));
                                 if (!parsed && source.BoundHandle == connection)
                                 {
                                     diagnosticLog ??= TryRecordG9N9NDiagnosticLocked(
@@ -967,9 +970,10 @@ public sealed class ChromecastEtwReceiver : IDisposable
                 if (source.BoundHandle != connection) continue;
                 if (parsed)
                 {
-                    if (source.Source.Protocol == EtwProtocolKind.GoogleG9N9N)
+                    if (IsGoogleProtocol(source.Source.Protocol))
                     {
-                        if (isDown && attribute == G9N9NInputAttribute && !source.LockedG9N9NHandle.HasValue)
+                        if (isDown && source.Source.Protocol == EtwProtocolKind.GoogleG9N9N &&
+                            attribute == G9N9NInputAttribute && !source.LockedG9N9NHandle.HasValue)
                         {
                             source.LockedG9N9NHandle = G9N9NInputAttribute;
                         }
@@ -992,7 +996,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                         var report = att[3..];
                         buttonReportDetails =
                             $" protocol={source.Source.Protocol} acl=0x{connection:X4} attr=0x{reportAttribute:X4} opcode=0x{att[0]:X2} len={report.Length}";
-                        if (source.Source.Protocol == EtwProtocolKind.GoogleG9N9N)
+                        if (IsGoogleProtocol(source.Source.Protocol))
                             buttonReportDetails += $" format={format} report={FormatHex(report)}";
                     }
                 }
@@ -1001,7 +1005,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                     if (!source.SawRedaction)
                     {
                         source.SawRedaction = true;
-                        redactionLog = source.Source.Protocol == EtwProtocolKind.GoogleG9N9N
+                        redactionLog = IsGoogleProtocol(source.Source.Protocol)
                             ? $"Windows omitted a verified button code (addr=0x{source.Source.Address:X12}, attr=0x{attribute:X4}, expectedLen={expectedPayloadLength})"
                             : "Windows omitted a verified button code";
                     }
@@ -1144,6 +1148,12 @@ public sealed class ChromecastEtwReceiver : IDisposable
         }
     }
 
+    private static bool IsGoogleProtocol(EtwProtocolKind protocol) =>
+        protocol is EtwProtocolKind.GoogleG9N9N or EtwProtocolKind.GoogleGY3LE;
+
+    private static RemoteModelType ToGoogleModelType(EtwProtocolKind protocol) =>
+        protocol == EtwProtocolKind.GoogleGY3LE ? RemoteModelType.GoogleGY3LE : RemoteModelType.GoogleG9N9N;
+
     private static bool TryParseForSource(
         SourceState source,
         ReadOnlySpan<byte> att,
@@ -1156,10 +1166,10 @@ public sealed class ChromecastEtwReceiver : IDisposable
         button = RemoteButton.None;
         isDown = false;
         format = G9N9NReportFormat.Unknown;
-        if (source.Source.Protocol == EtwProtocolKind.GoogleG9N9N)
+        if (IsGoogleProtocol(source.Source.Protocol))
         {
             return EvaluateG9N9NAttribute(source, attribute) == G9N9NAttributeDecision.Allowed &&
-                   TryParseG9N9NPayload(report, out button, out isDown, out format);
+                   TryParseG9N9NPayload(report, out button, out isDown, out format, ToGoogleModelType(source.Source.Protocol));
         }
         return TryParseButtonReport(att, incomplete: false, source.Source.Protocol, out button, out isDown, out _);
     }
@@ -1290,7 +1300,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
         ushort attribute = BinaryPrimitives.ReadUInt16LittleEndian(att[1..]);
         var report = att[3..];
 
-        if (protocol == EtwProtocolKind.GoogleG9N9N)
+        if (IsGoogleProtocol(protocol))
         {
             var allowed = customAttributes ?? _g9n9nAttributesSet;
             if (!allowed.Contains(attribute)) return false;
@@ -1301,7 +1311,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                 return false;
             }
 
-            return TryParseG9N9NPayload(report, out button, out isDown, out _);
+            return TryParseG9N9NPayload(report, out button, out isDown, out _, ToGoogleModelType(protocol));
         }
         else if (protocol == EtwProtocolKind.Xiaomi)
         {
@@ -1392,7 +1402,8 @@ public sealed class ChromecastEtwReceiver : IDisposable
         ReadOnlySpan<byte> report,
         out RemoteButton button,
         out bool isDown,
-        out G9N9NReportFormat format)
+        out G9N9NReportFormat format,
+        RemoteModelType modelType = RemoteModelType.GoogleG9N9N)
     {
         button = RemoteButton.None;
         isDown = false;
@@ -1410,7 +1421,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                 return true;
             }
             if (code > G9N9NProtocol.IndexedConsumerUsages.Length) return false;
-            isDown = G9N9NProtocol.ConsumerButtons.TryGetValue(G9N9NProtocol.IndexedConsumerUsages[code - 1], out button);
+            isDown = G9N9NProtocol.TryMapConsumerUsage(G9N9NProtocol.IndexedConsumerUsages[code - 1], modelType, out button);
             if (isDown) format = G9N9NReportFormat.Indexed8Byte;
             return isDown;
         }
@@ -1428,7 +1439,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
                 return true;
             }
             if (code > G9N9NProtocol.IndexedConsumerUsages.Length) return false;
-            isDown = G9N9NProtocol.ConsumerButtons.TryGetValue(G9N9NProtocol.IndexedConsumerUsages[code - 1], out button);
+            isDown = G9N9NProtocol.TryMapConsumerUsage(G9N9NProtocol.IndexedConsumerUsages[code - 1], modelType, out button);
             if (isDown) format = G9N9NReportFormat.Indexed1Byte;
             return isDown;
         }
@@ -1446,22 +1457,23 @@ public sealed class ChromecastEtwReceiver : IDisposable
                 report[0] <= G9N9NProtocol.IndexedConsumerUsages.Length &&
                 report[1] <= G9N9NProtocol.IndexedConsumerUsages.Length)
             {
-                isDown = G9N9NProtocol.ConsumerButtons.TryGetValue(
+                isDown = G9N9NProtocol.TryMapConsumerUsage(
                     G9N9NProtocol.IndexedConsumerUsages[report[0] - 1],
+                    modelType,
                     out button);
                 if (isDown) format = G9N9NReportFormat.Indexed2Byte;
                 return isDown;
             }
 
             ushort usage = BinaryPrimitives.ReadUInt16LittleEndian(report);
-            isDown = G9N9NProtocol.ConsumerButtons.TryGetValue(usage, out button);
+            isDown = G9N9NProtocol.TryMapConsumerUsage(usage, modelType, out button);
             if (isDown) format = G9N9NReportFormat.ConsumerUsage2Byte;
             return isDown;
         }
 
         if (report.Length == 3)
         {
-            if (report[0] is 0x01 or 0x02 && G9N9NProtocol.TryParseReport(report, out var g9Buttons))
+            if (report[0] is 0x01 or 0x02 && G9N9NProtocol.TryParseReport(report, out var g9Buttons, modelType))
             {
                 format = G9N9NReportFormat.ReportId3Byte;
                 if (g9Buttons.Count > 0)
@@ -1481,7 +1493,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
             if (report[2] == 0)
             {
                 ushort usage = BinaryPrimitives.ReadUInt16LittleEndian(report);
-                isDown = G9N9NProtocol.ConsumerButtons.TryGetValue(usage, out button);
+                isDown = G9N9NProtocol.TryMapConsumerUsage(usage, modelType, out button);
                 if (isDown) format = G9N9NReportFormat.ConsumerUsage3Byte;
                 return isDown;
             }

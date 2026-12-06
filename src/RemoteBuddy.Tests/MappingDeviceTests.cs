@@ -42,7 +42,8 @@ public class MappingDeviceTests
 
         var gy3le = RemoteDevice.CreateDefaultMappings(RemoteModelType.GoogleGY3LE);
         Assert.Equal(14, gy3le.Count);
-        Assert.Equal(ButtonAction.Disabled, gy3le.Single(m => m.Button == RemoteButton.Custom).GetConfiguredAction(ButtonTrigger.SingleClick).Action);
+        Assert.Equal(ButtonAction.PlayPause, gy3le.Single(m => m.Button == RemoteButton.Custom).GetConfiguredAction(ButtonTrigger.SingleClick).Action);
+        Assert.DoesNotContain(gy3le, m => m.Button == RemoteButton.Input);
     }
 
     [Theory]
@@ -739,5 +740,79 @@ public class MappingDeviceTests
         Assert.Equal(2, vm.ApplicationScopes.Count);
         Assert.Equal("chrome", vm.ApplicationScopes[1].Label);
         Assert.Equal("chrome", vm.SelectedApplicationScope?.Label);
+    }
+
+    [Fact]
+    public void Gy3leLayout_MatchesProcessedPhotoAspectRatioAndHasNonOverlappingCards()
+    {
+        string pngPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RemoteBuddy.App", "Resources", "GoogleStreamerGY3LEIllustration.png");
+        Assert.True(File.Exists(pngPath), $"Expected GY3LE illustration at {pngPath}");
+        byte[] header = new byte[24];
+        using (var fs = File.OpenRead(pngPath))
+        {
+            Assert.Equal(24, fs.Read(header, 0, 24));
+        }
+        int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(16, 4));
+        int height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(20, 4));
+        Assert.Equal(460, width);
+        Assert.Equal(1380, height);
+
+        var remoteSize = RemoteBuddy.App.Views.Controls.RemoteMappingLayout.GetRemoteSize(RemoteModelType.GoogleGY3LE);
+        double canvasHeight = RemoteBuddy.App.Views.Controls.RemoteMappingLayout.GetCanvasHeight(RemoteModelType.GoogleGY3LE);
+        Assert.True(Math.Abs((double)height / width - remoteSize.Height / remoteSize.Width) < 0.001);
+        Assert.True(remoteSize.Height < canvasHeight);
+
+        var placements = RemoteBuddy.App.Views.Controls.RemoteMappingLayout.Gy3lePlacements;
+        Assert.Equal(14, placements.Count);
+        Assert.Equal(14, placements.Select(p => p.Button).Distinct().Count());
+        var voice = RemoteBuddy.App.Views.Controls.RemoteMappingLayout.GetVoicePlacement(RemoteModelType.GoogleGY3LE);
+        Assert.Equal(RemoteBuddy.App.Views.Controls.RemoteMappingSide.Left, voice.Side);
+        Assert.Equal(0.565, voice.TargetY, precision: 3);
+
+        var left = placements.Where(p => p.Side == RemoteBuddy.App.Views.Controls.RemoteMappingSide.Left).ToArray();
+        var right = placements.Where(p => p.Side == RemoteBuddy.App.Views.Controls.RemoteMappingSide.Right).ToArray();
+        Assert.Equal(
+            [RemoteButton.Up, RemoteButton.Left, RemoteButton.Ok, RemoteButton.Back, RemoteButton.Mute, RemoteButton.YouTube, RemoteButton.Power],
+            left.Select(p => p.Button).ToArray());
+        Assert.Equal(
+            [RemoteButton.Right, RemoteButton.Down, RemoteButton.Home, RemoteButton.VolumeUp, RemoteButton.VolumeDown, RemoteButton.Netflix, RemoteButton.Custom],
+            right.Select(p => p.Button).ToArray());
+
+        double[] leftYs = left.Select(p => p.TargetY).Append(voice.TargetY).Order().ToArray();
+        Assert.True(leftYs[0] * canvasHeight >= 34);
+        Assert.True(leftYs[^1] * canvasHeight <= canvasHeight - 34);
+        for (int i = 1; i < leftYs.Length; i++)
+        {
+            Assert.True((leftYs[i] - leftYs[i - 1]) * canvasHeight > 72);
+        }
+
+        double[] rightYs = right.Select(p => p.TargetY).Order().ToArray();
+        Assert.True(rightYs[0] * canvasHeight >= 34);
+        Assert.True(rightYs[^1] * canvasHeight <= canvasHeight - 34);
+        for (int i = 1; i < rightYs.Length; i++)
+        {
+            Assert.True((rightYs[i] - rightYs[i - 1]) * canvasHeight > 72);
+        }
+    }
+
+    [Fact]
+    public void ApplyHardwareModelRefinement_UpgradesGoogleG9N9NToGY3LE_AndMigratesInputToCustom()
+    {
+        var device = new RemoteDevice
+        {
+            Id = "gy3le",
+            Name = "Google TV Remote",
+            ModelType = RemoteModelType.GoogleG9N9N,
+            Mappings = RemoteDevice.CreateDefaultMappings(RemoteModelType.GoogleG9N9N)
+        };
+        device.Mappings.Single(m => m.Button == RemoteButton.Input)
+            .SetConfiguredAction(ButtonTrigger.SingleClick, new ConfiguredButtonAction { Action = ButtonAction.OpenCommonPhrases });
+
+        var info = new RemoteDeviceInformation(0x112233445566, PnpId: (0x18D1, 0x9451));
+        Assert.True(device.ApplyHardwareModelRefinement(info));
+        Assert.Equal(RemoteModelType.GoogleGY3LE, device.ModelType);
+        Assert.DoesNotContain(device.Mappings, m => m.Button == RemoteButton.Input);
+        var custom = Assert.Single(device.Mappings, m => m.Button == RemoteButton.Custom);
+        Assert.Equal(ButtonAction.OpenCommonPhrases, custom.GetConfiguredAction(ButtonTrigger.SingleClick).Action);
     }
 }

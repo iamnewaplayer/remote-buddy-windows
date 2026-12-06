@@ -722,7 +722,7 @@
   "Onboarding_Step3_PairingHeader": "💡 Pair your remote in Windows first: open Settings → Bluetooth & devices → Add device.",
   "Onboarding_Step3_PairingSub": "Pairing shortcuts (after opening Add device in Windows):",
   "Onboarding_Step3_PairXiaomi": "• Xiaomi Remote: Hold [Home] + [Menu] near your PC for ~3s until the LED flashes",
-  "Onboarding_Step3_PairG9N9N": "• Google G9N9N: Hold [Back] + [Home] near your PC for ~3s until the bottom white LED flashes",
+  "Onboarding_Step3_PairG9N9N": "• Google Remote (G9N9N / GY3LE): Hold [Back] + [Home] near your PC for ~3s until the LED flashes",
   "Onboarding_Step3_PairT1": "• T1 Air-Mouse Remote: Hold [Home] + [Back] near your PC until the indicator flashes slowly",
   "Onboarding_Step3_ProbeBtn": "Detect New Remote…",
   "Onboarding_Step3_ProbeTitle": "Don't see your remote model?",
@@ -893,6 +893,7 @@
   "Onboarding_Key_YouTube": "YouTube",
   "Onboarding_Key_Netflix": "Netflix",
   "Onboarding_Key_Input": "Input",
+  "Onboarding_Key_Custom": "Star (★)",
 
   "Probe_WindowTitle": "Detect New Remote - Remote Buddy",
   "Probe_Title": "Detect New Remote",

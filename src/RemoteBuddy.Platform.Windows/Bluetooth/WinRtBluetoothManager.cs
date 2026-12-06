@@ -556,11 +556,18 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 versionDeadline.CancelAfter(TimeSpan.FromMilliseconds(750));
                 information = await ReadDeviceInformationAsync(device, information, includeHardwareDetails: false,
                     pnpOnly: true, cancellationToken: versionDeadline.Token).ConfigureAwait(false);
-                if (information.ProductVersion == null &&
+                if ((information.PnpId == null || information.ProductVersion == null) &&
                     Input.HidDeviceReader.FindBestDevice(bluetoothAddress) is
-                        { VendorId: G9N9NProtocol.VendorId, ProductId: G9N9NProtocol.ProductId, VersionNumber: > 0 } hid)
+                        {
+                            VendorId: G9N9NProtocol.VendorId,
+                            ProductId: G9N9NProtocol.ProductId or G9N9NProtocol.GoogleStreamerProductId
+                        } hid)
                 {
-                    information = information with { ProductVersion = hid.VersionNumber };
+                    information = information with
+                    {
+                        PnpId = information.PnpId ?? (hid.VendorId.Value, hid.ProductId.Value),
+                        ProductVersion = information.ProductVersion ?? (hid.VersionNumber > 0 ? hid.VersionNumber : null)
+                    };
                 }
 
                 lock (_stateLock)
@@ -1835,7 +1842,10 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
 
     internal bool IsSmartToggleEligible()
     {
-        return G9N9NProtocol.IsCandidate(ConnectedDeviceName) && VoiceButtonMode == G9N9NVoiceButtonMode.SmartToggle;
+        bool isGoogle = G9N9NProtocol.IsCandidate(ConnectedDeviceName) ||
+            ConnectedDeviceInformation?.PnpId is { VendorId: G9N9NProtocol.VendorId, ProductId: var pid } &&
+            G9N9NProtocol.IsGoogleProductId(pid);
+        return isGoogle && VoiceButtonMode == G9N9NVoiceButtonMode.SmartToggle;
     }
 
     private void CancelSmartToggleReopenTimer()

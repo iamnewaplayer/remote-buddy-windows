@@ -152,6 +152,7 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
 
     public void Reload()
     {
+        bool anyModelRefined = false;
         _isReloading = true;
         try
         {
@@ -186,11 +187,17 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
                 _bt.SetDeviceVoiceSettings(SelectedDevice);
             }
             OnPropertyChanged(nameof(HasDevices));
-            RefreshHardwareDetails();
+            anyModelRefined = RefreshHardwareDetailsCore();
         }
         finally
         {
             _isReloading = false;
+        }
+
+        if (anyModelRefined)
+        {
+            _config.Save();
+            DevicesChanged?.Invoke();
         }
     }
 
@@ -220,6 +227,16 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
 
     private void RefreshHardwareDetails()
     {
+        if (RefreshHardwareDetailsCore() && !_isReloading)
+        {
+            _config.Save();
+            DevicesChanged?.Invoke();
+        }
+    }
+
+    private bool RefreshHardwareDetailsCore()
+    {
+        bool anyModelRefined = false;
         foreach (var device in DiscoveredDevices)
         {
             ulong address = device.BluetoothAddress;
@@ -228,16 +245,24 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
             if (address == 0 || bluetooth is { PnpId: not null, ProductVersion: not null })
             {
                 device.HardwareInformation = bluetooth;
-                continue;
+            }
+            else
+            {
+                string addressHex = address.ToString("X12");
+                var hid = device.HidDevicePath is { } path && path.Contains(addressHex, StringComparison.OrdinalIgnoreCase)
+                    ? HidDeviceReader.QueryDeviceInfo(path)
+                    : null;
+                hid ??= HidDeviceReader.FindBestDevice(address);
+                device.HardwareInformation = AddHidIdentity(address, bluetooth, hid);
             }
 
-            string addressHex = address.ToString("X12");
-            var hid = device.HidDevicePath is { } path && path.Contains(addressHex, StringComparison.OrdinalIgnoreCase)
-                ? HidDeviceReader.QueryDeviceInfo(path)
-                : null;
-            hid ??= HidDeviceReader.FindBestDevice(address);
-            device.HardwareInformation = AddHidIdentity(address, bluetooth, hid);
+            if (device.ApplyHardwareModelRefinement(device.HardwareInformation))
+            {
+                anyModelRefined = true;
+            }
         }
+
+        return anyModelRefined;
     }
 
     internal static RemoteDeviceInformation? AddHidIdentity(

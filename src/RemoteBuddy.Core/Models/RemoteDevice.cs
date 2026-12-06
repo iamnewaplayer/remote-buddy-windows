@@ -4,6 +4,7 @@
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RemoteBuddy.Core.Localization;
+using RemoteBuddy.Core.Protocols;
 
 namespace RemoteBuddy.Core.Models;
 
@@ -334,6 +335,65 @@ public partial class RemoteDevice : ObservableObject
         return usesApplicationOverride ? resolved : inherited;
     }
 
+    public static RemoteModelType RefineModelTypeFromHardware(RemoteModelType current, RemoteDeviceInformation? info)
+    {
+        if (info?.PnpId is { } pnp &&
+            G9N9NProtocol.IdentifyModelFromPnp(pnp.VendorId, pnp.ProductId) is { } fromPnp)
+        {
+            return fromPnp;
+        }
+
+        if (G9N9NProtocol.IdentifyModelFromDisModelNumber(info?.ModelNumber) is { } fromDis)
+        {
+            return fromDis;
+        }
+
+        return current;
+    }
+
+    public bool ApplyHardwareModelRefinement(RemoteDeviceInformation? info)
+    {
+        var refined = RefineModelTypeFromHardware(ModelType, info);
+        if (refined == ModelType) return false;
+
+        if (ModelType == RemoteModelType.GoogleG9N9N && refined == RemoteModelType.GoogleGY3LE)
+        {
+            var inputMapping = Mappings?.FirstOrDefault(m => m.Button == RemoteButton.Input);
+            bool hasCustom = Mappings?.Any(m => m.Button == RemoteButton.Custom) == true;
+            if (inputMapping != null && !hasCustom)
+            {
+                inputMapping.Button = RemoteButton.Custom;
+            }
+            else if (!hasCustom && Mappings is { Count: > 0 })
+            {
+                Mappings.Add(new ButtonMapping
+                {
+                    Button = RemoteButton.Custom,
+                    SingleClick = new ConfiguredButtonAction { Action = ButtonAction.PlayPause },
+                    DoubleClick = ConfiguredButtonAction.Disabled,
+                    LongPress = ConfiguredButtonAction.Disabled
+                });
+            }
+        }
+        else if (ModelType == RemoteModelType.GoogleGY3LE && refined == RemoteModelType.GoogleG9N9N)
+        {
+            var customMapping = Mappings?.FirstOrDefault(m => m.Button == RemoteButton.Custom);
+            bool hasInput = Mappings?.Any(m => m.Button == RemoteButton.Input) == true;
+            if (customMapping != null && !hasInput)
+            {
+                customMapping.Button = RemoteButton.Input;
+            }
+        }
+        else if (ModelType == RemoteModelType.Unknown &&
+                 refined is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE)
+        {
+            Mappings = CreateDefaultMappings(refined);
+        }
+
+        ModelType = refined;
+        return true;
+    }
+
     public static bool HasNativeKeyboardNavigation(RemoteModelType type) =>
         type is RemoteModelType.XiaomiRC001
             or RemoteModelType.XiaomiRC003
@@ -409,7 +469,7 @@ public partial class RemoteDevice : ObservableObject
             }
             else
             {
-                Add(RemoteButton.Custom, ButtonAction.Disabled);
+                Add(RemoteButton.Custom, ButtonAction.PlayPause);
             }
             return list;
         }

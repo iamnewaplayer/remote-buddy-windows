@@ -937,6 +937,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
                 device.IsConnected = true;
                 IsDeviceConnected = true;
                 device.ContainerId = _bt.GetDeviceContainerId(device.BluetoothAddress);
+                device.ApplyHardwareModelRefinement(_bt.GetDeviceInformation(device.BluetoothAddress));
                 if (device.Mappings == null || device.Mappings.Count == 0)
                 {
                     device.Mappings = RemoteDevice.CreateDefaultMappings(device.ModelType);
@@ -1009,6 +1010,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         RemoteButton.YouTube => AppLocalization.Get("Onboarding_Key_YouTube"),
         RemoteButton.Netflix => AppLocalization.Get("Onboarding_Key_Netflix"),
         RemoteButton.Input => AppLocalization.Get("Onboarding_Key_Input"),
+        RemoteButton.Custom => AppLocalization.Get("Onboarding_Key_Custom"),
         _ => button.ToString()
     };
 

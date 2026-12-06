@@ -60,21 +60,21 @@ public static class RemoteMappingLayout
 
     public static readonly IReadOnlyList<RemoteMappingPlacement> Gy3lePlacements =
     [
-        new(RemoteButton.Up, RemoteMappingSide.Left, new Point(0.50, 0.10), 0.07),
-        new(RemoteButton.Left, RemoteMappingSide.Left, new Point(0.29, 0.17), 0.21),
-        new(RemoteButton.Back, RemoteMappingSide.Left, new Point(0.33, 0.355), 0.35),
-        new(RemoteButton.Mute, RemoteMappingSide.Left, new Point(0.33, 0.575), 0.63),
-        new(RemoteButton.YouTube, RemoteMappingSide.Left, new Point(0.33, 0.685), 0.77),
-        new(RemoteButton.Power, RemoteMappingSide.Left, new Point(0.33, 0.805), 0.91),
+        new(RemoteButton.Up, RemoteMappingSide.Left, new Point(0.455, 0.055), 0.065),
+        new(RemoteButton.Left, RemoteMappingSide.Left, new Point(0.175, 0.132), 0.190),
+        new(RemoteButton.Ok, RemoteMappingSide.Left, new Point(0.455, 0.132), 0.315),
+        new(RemoteButton.Back, RemoteMappingSide.Left, new Point(0.235, 0.312), 0.440),
+        new(RemoteButton.Mute, RemoteMappingSide.Left, new Point(0.235, 0.540), 0.690),
+        new(RemoteButton.YouTube, RemoteMappingSide.Left, new Point(0.235, 0.652), 0.815),
+        new(RemoteButton.Power, RemoteMappingSide.Left, new Point(0.235, 0.758), 0.940),
 
-        new(RemoteButton.Right, RemoteMappingSide.Right, new Point(0.71, 0.17), 0.065),
-        new(RemoteButton.Ok, RemoteMappingSide.Right, new Point(0.50, 0.17), 0.188),
-        new(RemoteButton.Down, RemoteMappingSide.Right, new Point(0.50, 0.245), 0.311),
-        new(RemoteButton.Home, RemoteMappingSide.Right, new Point(0.67, 0.355), 0.434),
-        new(RemoteButton.VolumeUp, RemoteMappingSide.Right, new Point(0.67, 0.465), 0.557),
-        new(RemoteButton.VolumeDown, RemoteMappingSide.Right, new Point(0.67, 0.575), 0.680),
-        new(RemoteButton.Netflix, RemoteMappingSide.Right, new Point(0.67, 0.685), 0.803),
-        new(RemoteButton.Custom, RemoteMappingSide.Right, new Point(0.67, 0.805), 0.926)
+        new(RemoteButton.Right, RemoteMappingSide.Right, new Point(0.735, 0.132), 0.070),
+        new(RemoteButton.Down, RemoteMappingSide.Right, new Point(0.455, 0.215), 0.205),
+        new(RemoteButton.Home, RemoteMappingSide.Right, new Point(0.660, 0.312), 0.340),
+        new(RemoteButton.VolumeUp, RemoteMappingSide.Right, new Point(0.660, 0.425), 0.475),
+        new(RemoteButton.VolumeDown, RemoteMappingSide.Right, new Point(0.660, 0.540), 0.610),
+        new(RemoteButton.Netflix, RemoteMappingSide.Right, new Point(0.660, 0.652), 0.745),
+        new(RemoteButton.Custom, RemoteMappingSide.Right, new Point(0.660, 0.758), 0.880)
     ];
 
     public static readonly IReadOnlyList<RemoteMappingPlacement> T1Placements =
@@ -113,7 +113,7 @@ public static class RemoteMappingLayout
     public static (RemoteMappingSide Side, Point Anchor, double TargetY) GetVoicePlacement(RemoteModelType model) => model switch
     {
         RemoteModelType.GoogleG9N9N => (RemoteMappingSide.Right, new Point(0.71, 0.38), 0.065),
-        RemoteModelType.GoogleGY3LE => (RemoteMappingSide.Left, new Point(0.33, 0.465), 0.49),
+        RemoteModelType.GoogleGY3LE => (RemoteMappingSide.Left, new Point(0.235, 0.425), 0.565),
         RemoteModelType.T1Remote => (RemoteMappingSide.Right, new Point(0.689, 0.373), 0.57),
         _ => (RemoteMappingSide.Right, new Point(0.630, 0.099), 0.07)
     };

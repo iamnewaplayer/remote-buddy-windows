@@ -838,11 +838,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             .ToDictionary(group => group.Key, group => group.First());
         var wanted = devices.Select(device =>
         {
-            var protocol = device.IsG9N9N || G9N9NProtocol.IsCandidate(device.Name)
-                ? EtwProtocolKind.GoogleG9N9N
-                : device.IsT1 ? EtwProtocolKind.T1Remote : EtwProtocolKind.Xiaomi;
+            var protocol = device.IsGY3LELayout ||
+                (device.ModelType == RemoteModelType.Unknown && G9N9NProtocol.IsGoogleStreamerCandidate(device.Name))
+                ? EtwProtocolKind.GoogleGY3LE
+                : (device.IsG9N9N || G9N9NProtocol.IsCandidate(device.Name)
+                    ? EtwProtocolKind.GoogleG9N9N
+                    : (device.IsT1 ? EtwProtocolKind.T1Remote : EtwProtocolKind.Xiaomi));
             EtwAttributeFilter filter = default;
-            if (protocol == EtwProtocolKind.GoogleG9N9N)
+            if (protocol is EtwProtocolKind.GoogleG9N9N or EtwProtocolKind.GoogleGY3LE)
             {
                 if (_bluetoothManager.IsDeviceReady(device.BluetoothAddress))
                 {
@@ -851,7 +854,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 else if (existingByAddress.TryGetValue(device.BluetoothAddress, out var prior) &&
                          prior.Protocol == protocol)
                 {
-                    // Preserve the cached G9N9N filter while asleep so sibling remotes do not restart ETW.
+                    // Preserve the cached Google remote filter while asleep so sibling remotes do not restart ETW.
                     filter = new EtwAttributeFilter(prior.HidHandleStart, prior.HidHandleEnd, prior.ExcludedAttributes);
                 }
             }

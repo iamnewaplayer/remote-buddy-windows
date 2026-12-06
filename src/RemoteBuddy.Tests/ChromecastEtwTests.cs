@@ -1507,4 +1507,49 @@ public class ChromecastEtwTests
         Assert.True(receiver.SawPacketEvent);
         Assert.Equal(2, seenCount);
     }
+
+    [Theory]
+    [InlineData(0x022A)]
+    [InlineData(0x0189)]
+    [InlineData(0x0089)]
+    [InlineData(0x0079)]
+    public void GY3LE_EtwProtocol_DecodesStarUsagesAndAllowsMultipleHidHandles(ushort usage)
+    {
+        byte lo = (byte)(usage & 0xFF);
+        byte hi = (byte)(usage >> 8);
+
+        using var receiver = new ChromecastEtwReceiver();
+        var source = new EtwButtonSource(
+            0x94510001,
+            Guid.NewGuid(),
+            EtwProtocolKind.GoogleGY3LE,
+            HidHandleStart: 0x0025,
+            HidHandleEnd: 0x0050,
+            ExcludedAttributes: [0x0015, 0x0028]);
+        receiver.SetSources([source]);
+        var edges = new List<(RemoteButton, bool)>();
+        receiver.ButtonEvent += (_, btn, down) => edges.Add((btn, down));
+        BindSource(receiver, source);
+
+        // First press on handle 0x0029 (must NOT lock out sibling HID handles for GY3LE)
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x0029, [0x07, 0x00]));
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x0029, [0x00, 0x00]));
+
+        // Second press on handle 0x004A inside HID range using 2-byte and 3-byte Consumer Usages and indexed 0x11
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x004A, [lo, hi]));
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x004A, [0x00, 0x00]));
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x004A, [lo, hi, 0x00]));
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x004A, [0x00, 0x00, 0x00]));
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x0046, [0x11]));
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x0046, [0x00]));
+
+        Assert.Equal(
+            [
+                (RemoteButton.Ok, true), (RemoteButton.Ok, false),
+                (RemoteButton.Custom, true), (RemoteButton.Custom, false),
+                (RemoteButton.Custom, true), (RemoteButton.Custom, false),
+                (RemoteButton.Custom, true), (RemoteButton.Custom, false)
+            ],
+            edges);
+    }
 }

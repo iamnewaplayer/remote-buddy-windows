@@ -3495,6 +3495,48 @@ public class MainViewModelTests
         bluetooth.RaiseVoiceSessionEnded(1);
     }
 
+    [Fact]
+    public void RefreshInputSources_AssignsGoogleGY3LEProtocol_AndPreservesHidFilter()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"vib-gy3le-etw-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            var gy3le = new RemoteDevice
+            {
+                Id = "gy3le-1",
+                BluetoothAddress = 0x18D194510001,
+                Name = "Google TV Remote",
+                ModelType = RemoteModelType.GoogleGY3LE,
+                Mappings = RemoteDevice.CreateDefaultMappings(RemoteModelType.GoogleGY3LE)
+            };
+            config.Current.Devices.Add(gy3le);
+            config.Current.SelectedDeviceId = gy3le.Id;
+
+            var bt = new TestBluetoothManager { IsConnected = true, IsReady = true };
+            bt.ReadyAddresses.Add(gy3le.BluetoothAddress);
+            ushort[] excluded = [0x0015, 0x0028];
+            bt.EtwFilters[gy3le.BluetoothAddress] = new EtwAttributeFilter(0x0025, 0x0050, excluded);
+
+            using var vm = new MainViewModel(config, bt)
+            {
+                IsAdministratorForTest = () => true,
+                UsbKeyboardForTest = new FakeUsbKeyboardSender()
+            };
+            vm.RefreshInputSources();
+
+            var source = Assert.Single(vm.EtwSourcesForTest, s => s.Address == gy3le.BluetoothAddress);
+            Assert.Equal(EtwProtocolKind.GoogleGY3LE, source.Protocol);
+            Assert.Equal((ushort)0x0025, source.HidHandleStart);
+            Assert.Equal((ushort)0x0050, source.HidHandleEnd);
+            Assert.Equal(excluded, source.ExcludedAttributes);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
     private sealed class FakeExplicitFocus : IAppComposerFocus
     {
         public AppFocusTarget? Target { get; set; }

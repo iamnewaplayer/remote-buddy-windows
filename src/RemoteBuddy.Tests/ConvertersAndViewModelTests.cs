@@ -54,10 +54,13 @@ public class ConvertersAndViewModelTests
         public void RaiseDeviceDiscovered(RemoteDevice dev) => DeviceDiscovered?.Invoke(dev);
         public void RaiseConnectionStatusChanged(bool connected, string name, ulong address = 0) =>
             ConnectionStatusChanged?.Invoke(address != 0 ? address : ConnectedDeviceAddress, connected, name);
-        public void SetConnectedDeviceInformation(RemoteDeviceInformation? information)
+        public void SetConnectedDeviceInformation(RemoteDeviceInformation? information, bool raiseEvent = true)
         {
             ConnectedDeviceInformation = information;
-            ConnectedDeviceInformationChanged?.Invoke(information?.BluetoothAddress ?? ConnectedDeviceAddress);
+            if (raiseEvent)
+            {
+                ConnectedDeviceInformationChanged?.Invoke(information?.BluetoothAddress ?? ConnectedDeviceAddress);
+            }
         }
         public void RaiseVoiceButtonPressed(ulong address = 0) => VoiceButtonPressed?.Invoke(address);
         public void RaiseBatteryLevelChanged(int level, ulong address = 0)
@@ -1348,6 +1351,57 @@ public class ConvertersAndViewModelTests
         finally
         {
             if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void DevicesViewModel_Reload_PersistsHardwareModelRefinement_AndRaisesDevicesChanged()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"vib-reload-refine-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            var device = new RemoteDevice
+            {
+                Id = "18D194510002",
+                BluetoothAddress = 0x18D194510002,
+                Name = "Google TV Remote",
+                ModelType = RemoteModelType.GoogleG9N9N,
+                Mappings = RemoteDevice.CreateDefaultMappings(RemoteModelType.GoogleG9N9N)
+            };
+            device.Mappings.Single(m => m.Button == RemoteButton.Input)
+                .SetConfiguredAction(ButtonTrigger.SingleClick, new ConfiguredButtonAction { Action = ButtonAction.OpenCommonPhrases });
+            config.UpsertDevice(device, select: true, save: true);
+
+            var bluetooth = new DummyBluetoothManager();
+            using var vm = new DevicesViewModel(config, bluetooth);
+            int devicesChangedCount = 0;
+            vm.DevicesChanged += () => devicesChangedCount++;
+
+            // Simulate PnP identity arriving before Reload() runs without an intermediate event.
+            bluetooth.SetConnectedDeviceInformation(
+                new RemoteDeviceInformation(device.BluetoothAddress, PnpId: (0x18D1, 0x9451)),
+                raiseEvent: false);
+
+            vm.Reload();
+
+            Assert.Equal(1, devicesChangedCount);
+            Assert.Equal(RemoteModelType.GoogleGY3LE, device.ModelType);
+            Assert.DoesNotContain(device.Mappings, m => m.Button == RemoteButton.Input);
+            Assert.Equal(ButtonAction.OpenCommonPhrases,
+                device.Mappings.Single(m => m.Button == RemoteButton.Custom).GetConfiguredAction(ButtonTrigger.SingleClick).Action);
+
+            var reloadedFromDisk = new ConfigService(path);
+            var persisted = Assert.Single(reloadedFromDisk.Current.Devices);
+            Assert.Equal(RemoteModelType.GoogleGY3LE, persisted.ModelType);
+            Assert.DoesNotContain(persisted.Mappings, m => m.Button == RemoteButton.Input);
+            Assert.Equal(ButtonAction.OpenCommonPhrases,
+                persisted.Mappings.Single(m => m.Button == RemoteButton.Custom).GetConfiguredAction(ButtonTrigger.SingleClick).Action);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path + ".bak")) File.Delete(path + ".bak");
         }
     }
 }

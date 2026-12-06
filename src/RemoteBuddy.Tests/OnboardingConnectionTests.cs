@@ -311,4 +311,29 @@ public class OnboardingConnectionTests
         Assert.Same(loser, arbiter.Owner);
     }
 
+    [Fact]
+    public void Gy3leButtonTest_FormatsCustomStarButtonInBothLanguages()
+    {
+        using var manager = new WinRtBluetoothManager();
+        var config = CreateConfig();
+        config.Current.Devices[0].ModelType = RemoteModelType.GoogleGY3LE;
+        using var vm = new OnboardingViewModel(config, manager) { CurrentStep = 4, IsDeviceConnected = true };
+
+        try
+        {
+            RemoteBuddy.Core.Localization.AppLocalization.SetLanguage(RemoteBuddy.Core.Localization.AppLocalization.ChineseCode);
+            vm.NotifyButtonPressed(RemoteButton.Custom, 0x1234);
+            Assert.True(vm.HasButtonTested);
+            Assert.Contains("星号键 (★)", vm.LastPressedButtonName);
+
+            RemoteBuddy.Core.Localization.AppLocalization.SetLanguage(RemoteBuddy.Core.Localization.AppLocalization.EnglishCode);
+            vm.NotifyButtonPressed(RemoteButton.Custom, 0x1234);
+            Assert.Contains("Star (★)", vm.LastPressedButtonName);
+        }
+        finally
+        {
+            RemoteBuddy.Core.Localization.AppLocalization.SetLanguage(RemoteBuddy.Core.Localization.AppLocalization.ChineseCode);
+        }
+    }
+
 }

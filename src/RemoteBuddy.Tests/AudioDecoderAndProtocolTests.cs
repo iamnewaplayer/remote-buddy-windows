@@ -476,10 +476,16 @@ public class AudioDecoderAndProtocolTests
     [Fact]
     public void RawInputReceiver_IsKnownRemoteDevice_IdentifiesGoogleAndXiaomiRemotes()
     {
-        // Google G9N9N Voice Remote path patterns
+        // Google G9N9N and GY3LE Voice Remote path patterns
         Assert.True(RemoteBuddy.Platform.Windows.Input.RawInputReceiver.IsKnownRemoteDevice(
             IntPtr.Zero, @"\\?\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&000218d1_PID&9450#9&30f9a2b5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
         Assert.True(RemoteBuddy.Platform.Windows.Input.RawInputReceiver.IsKnownRemoteDevice(
+            IntPtr.Zero, @"\\?\HID#VID_18D1&PID_9450#9&30f9a2b5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+        Assert.True(RemoteBuddy.Platform.Windows.Input.RawInputReceiver.IsKnownRemoteDevice(
+            IntPtr.Zero, @"\\?\HID#{00001812-0000-1000-8000-00805f9b34fb}_VID&000218d1_PID&9451#9&30f9a2b5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+        Assert.Equal(RemoteModelType.GoogleGY3LE, RemoteBuddy.Platform.Windows.Input.RawInputReceiver.InferModelTypeFromDevice(
+            IntPtr.Zero, @"\\?\HID#VID_18D1&PID_9451#9&30f9a2b5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+        Assert.Equal(RemoteModelType.GoogleG9N9N, RemoteBuddy.Platform.Windows.Input.RawInputReceiver.InferModelTypeFromDevice(
             IntPtr.Zero, @"\\?\HID#VID_18D1&PID_9450#9&30f9a2b5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
 
         // Xiaomi Bluetooth Remote path patterns
@@ -742,8 +748,15 @@ public class AudioDecoderAndProtocolTests
         Assert.Equal(RemoteModelType.XiaomiARN9, XiaomiProtocol.DetectModelType("arn9"));
         Assert.Equal(RemoteModelType.XiaomiARN9, XiaomiProtocol.DetectModelType("Xiaomi Remote ARN9"));
         Assert.Equal(RemoteModelType.GoogleGY3LE, XiaomiProtocol.DetectModelType("GY3LE"));
-        Assert.True(G9N9NProtocol.IsCandidate("Google TV Streamer"));
+        Assert.Equal(RemoteModelType.GoogleGY3LE, XiaomiProtocol.DetectModelType("Google TV Remote"));
+        Assert.Equal(RemoteModelType.GoogleGY3LE, XiaomiProtocol.DetectModelType("Google TV Streamer Remote"));
+        Assert.Equal(RemoteModelType.GoogleGY3LE, XiaomiProtocol.DetectModelType("Google TV Streamer Voice Remote"));
+        Assert.True(G9N9NProtocol.IsCandidate("Google TV Remote"));
+        Assert.True(G9N9NProtocol.IsCandidate("Google TV Streamer Remote"));
+        Assert.True(G9N9NProtocol.IsCandidate("Google TV Streamer Voice Remote"));
         Assert.True(G9N9NProtocol.IsCandidate("GY3LE"));
+        Assert.False(G9N9NProtocol.IsCandidate("Google TV Streamer"));
+        Assert.False(G9N9NProtocol.IsCandidate("RemoteG10"));
     }
 
     [Fact]

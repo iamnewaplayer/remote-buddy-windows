@@ -127,4 +127,65 @@ public class G9N9NProtocolTests
         Assert.True(XiaomiProtocol.IsCandidate("MI Remote"));
         Assert.True(XiaomiProtocol.IsCandidate("MI"));
     }
+
+    [Fact]
+    public void GoogleStreamer_StarButtonUsages_DecodeToCustomWithoutChangingG9N9NInput()
+    {
+        foreach (ushort usage in new ushort[] { 0x0089, 0x0189, 0x0079, 0x022A })
+        {
+            byte lo = (byte)(usage & 0xFF);
+            byte hi = (byte)(usage >> 8);
+            Assert.True(G9N9NProtocol.TryParseReport([0x02, lo, hi], out var gy3leButtons, RemoteModelType.GoogleGY3LE));
+            Assert.Equal([RemoteButton.Custom], gy3leButtons);
+        }
+
+        Assert.True(G9N9NProtocol.TryParseReport([0x02, 0x89, 0x00], out var g9Input1, RemoteModelType.GoogleG9N9N));
+        Assert.Equal([RemoteButton.Input], g9Input1);
+
+        Assert.True(G9N9NProtocol.TryParseReport([0x02, 0x89, 0x01], out var g9Input2, RemoteModelType.GoogleG9N9N));
+        Assert.Equal([RemoteButton.Input], g9Input2);
+    }
+
+    [Fact]
+    public void ParseIndexedConsumerLayout_SupportsChromecastAndGY3LEVariants()
+    {
+        var g9n9nLayout = G9N9NProtocol.ParseIndexedConsumerLayout(G9N9NProtocol.IndexedConsumerDescriptor);
+        Assert.NotNull(g9n9nLayout);
+        Assert.Equal(1u, g9n9nLayout.ReportId);
+        Assert.Equal(2, g9n9nLayout.ReportCount);
+        Assert.Equal(17, g9n9nLayout.Usages.Length);
+
+        byte[] gy3leDescriptor =
+        [
+            0x05, 0x0c, 0x09, 0x01, 0xa1, 0x01, 0x85, 0x01,
+            0x0a, 0x9e, 0x01, 0x09, 0x42, 0x09, 0x43, 0x09, 0x44,
+            0x09, 0x45, 0x09, 0x41, 0x09, 0xe2, 0x0a, 0x23, 0x02,
+            0x0a, 0x24, 0x02, 0x09, 0xe9, 0x09, 0xea, 0x09, 0x77,
+            0x09, 0x78, 0x0a, 0x2a, 0x02,
+            0x15, 0x01, 0x25, 0x0e, 0x95, 0x02, 0x75, 0x08, 0x81, 0x00, 0xc0
+        ];
+        var gy3leLayout = G9N9NProtocol.ParseIndexedConsumerLayout(gy3leDescriptor);
+        Assert.NotNull(gy3leLayout);
+        Assert.Equal(1u, gy3leLayout.ReportId);
+        Assert.Equal(2, gy3leLayout.ReportCount);
+        Assert.Equal(0x022A, gy3leLayout.Usages[^1]);
+
+        Assert.True(G9N9NProtocol.TryParseIndexedConsumerReport([1, 14, 0], gy3leLayout, out var starButtons, RemoteModelType.GoogleGY3LE));
+        Assert.Equal([RemoteButton.Custom], starButtons);
+
+        // Unclosed Consumer Control collection must be rejected
+        Assert.Null(G9N9NProtocol.ParseIndexedConsumerLayout(gy3leDescriptor[..^1]));
+    }
+
+    [Fact]
+    public void IdentifyModelFromPnp_AndDisModelNumber_DistinguishG9N9NAndGY3LE()
+    {
+        Assert.Equal(RemoteModelType.GoogleG9N9N, G9N9NProtocol.IdentifyModelFromPnp(0x18D1, 0x9450));
+        Assert.Equal(RemoteModelType.GoogleGY3LE, G9N9NProtocol.IdentifyModelFromPnp(0x18D1, 0x9451));
+        Assert.Null(G9N9NProtocol.IdentifyModelFromPnp(0x2717, 0x32B8));
+
+        Assert.Equal(RemoteModelType.GoogleG9N9N, G9N9NProtocol.IdentifyModelFromDisModelNumber("G9N9N"));
+        Assert.Equal(RemoteModelType.GoogleGY3LE, G9N9NProtocol.IdentifyModelFromDisModelNumber(" gy3le "));
+        Assert.Null(G9N9NProtocol.IdentifyModelFromDisModelNumber("RC003"));
+    }
 }

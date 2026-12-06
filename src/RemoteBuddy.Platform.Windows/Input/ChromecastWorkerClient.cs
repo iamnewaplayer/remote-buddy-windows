@@ -351,6 +351,18 @@ public sealed class ChromecastWorkerClient : IDisposable
         return SendControlFrameAsync(BuildEndProbeFrame(address, round), ct);
     }
 
+    internal Task SendRefreshProviderAsync(CancellationToken ct = default)
+    {
+        if (!_isRunning) return Task.CompletedTask;
+        return SendControlFrameAsync(BuildRefreshProviderFrame(), ct);
+    }
+
+    internal Task<bool> SendRestartSessionAsync(CancellationToken ct = default)
+    {
+        if (!_isRunning) return Task.FromResult(false);
+        return SendControlFrameAsync(BuildRestartSessionFrame(), ct);
+    }
+
     internal static byte[] BuildSetReadyAddressesFrame(IReadOnlyList<ulong> addresses)
     {
         ushort count = (ushort)Math.Min(addresses.Count, 256);
@@ -381,6 +393,10 @@ public sealed class ChromecastWorkerClient : IDisposable
         System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(frame.AsSpan(9, 8), round);
         return frame;
     }
+
+    internal static byte[] BuildRefreshProviderFrame() => [ChromecastWorkerHost.CmdRefreshProvider];
+
+    internal static byte[] BuildRestartSessionFrame() => [ChromecastWorkerHost.CmdRestartSession];
 
     private async Task<bool> SendControlFrameAsync(byte[] frame, CancellationToken ct)
     {

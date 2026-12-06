@@ -180,12 +180,73 @@ public sealed class ChromecastEtwReceiver : IDisposable
 
     internal void SetReadyAddresses(IEnumerable<ulong> addresses)
     {
+        List<string>? clearedLogs = null;
+        bool clearedAnyBound = false;
         lock (_stateLock)
         {
+            bool hadReady = _readyAddresses.Count > 0;
             _readyAddresses.Clear();
             foreach (ulong address in addresses)
             {
                 if (address != 0) _readyAddresses.Add(address);
+            }
+
+            foreach (var source in _sources)
+            {
+                ulong sourceAddress = source.Source.Address;
+                if (_readyAddresses.Contains(sourceAddress)) continue;
+
+                bool hasStaleState = source.BoundHandle.HasValue ||
+                    source.PendingHandle.HasValue ||
+                    source.PendingFallbackHandle.HasValue ||
+                    source.CandidateProbeHandle.HasValue ||
+                    source.Held != RemoteButton.None;
+                if (!hasStaleState) continue;
+
+                if (source.BoundHandle is ushort oldAcl)
+                {
+                    clearedAnyBound = true;
+                    clearedLogs ??= [];
+                    clearedLogs.Add($"Cleared stale ETW binding for disconnected 0x{sourceAddress:X12} (oldAcl=0x{oldAcl:X4})");
+                }
+
+                source.ResetConnectionState();
+                source.PendingHandle = null;
+                source.ActiveProbeRound = 0;
+                source.SawOutgoingProbeInRound = false;
+                source.SawOutgoingProbeEver = false;
+                source.CompletedProbeWithoutOutgoingAcl = false;
+
+                if (_pendingNotificationTap?.Address == sourceAddress)
+                {
+                    _pendingNotificationTap = null;
+                }
+                if (_activeProbeAddress == sourceAddress)
+                {
+                    _activeProbeAddress = 0;
+                    _activeProbeRound = 0;
+                    _activeProbeEnded = false;
+                    _activeProbeEndedTickMs = 0;
+                }
+            }
+
+            if (clearedAnyBound)
+            {
+                _loggedProbeStages.Clear();
+                _loggedUnassignedNotifications.Clear();
+            }
+
+            if (hadReady && _readyAddresses.Count == 0)
+            {
+                _sawPacketEvent = false;
+            }
+        }
+
+        if (clearedLogs != null)
+        {
+            foreach (string log in clearedLogs)
+            {
+                AppLogger.Info(log, "ChromecastEtwReceiver");
             }
         }
     }
@@ -193,6 +254,7 @@ public sealed class ChromecastEtwReceiver : IDisposable
     internal void BeginProbe(ulong address, ulong round)
     {
         if (address == 0 || round == 0) return;
+        string? staleBindLog = null;
         lock (_stateLock)
         {
             _activeProbeAddress = address;
@@ -203,6 +265,20 @@ public sealed class ChromecastEtwReceiver : IDisposable
             foreach (var source in _sources)
             {
                 if (source.Source.Address != address) continue;
+                if (source.BoundHandle is ushort staleAcl)
+                {
+                    staleBindLog = $"Cleared stale ETW binding before probe for 0x{address:X12} (oldAcl=0x{staleAcl:X4})";
+                    source.ResetConnectionState();
+                    source.PendingHandle = null;
+                    source.SawOutgoingProbeEver = false;
+                    source.CompletedProbeWithoutOutgoingAcl = false;
+                    _loggedProbeStages.Clear();
+                    _loggedUnassignedNotifications.Clear();
+                    if (_pendingNotificationTap?.Address == address)
+                    {
+                        _pendingNotificationTap = null;
+                    }
+                }
                 source.ActiveProbeRound = round;
                 source.SawOutgoingProbeInRound = false;
                 source.CandidateProbeHandle = null;
@@ -210,6 +286,10 @@ public sealed class ChromecastEtwReceiver : IDisposable
                 source.PendingFallbackHandle = null;
                 break;
             }
+        }
+        if (staleBindLog != null)
+        {
+            AppLogger.Info(staleBindLog, "ChromecastEtwReceiver");
         }
     }
 
@@ -395,6 +475,54 @@ public sealed class ChromecastEtwReceiver : IDisposable
             AppLogger.Info($"Chromecast ETW receiver successfully started (Session={_sessionName})", "ChromecastEtwReceiver");
             return true;
         }
+    }
+
+    internal bool ReenableBthPortProvider()
+    {
+        uint result;
+        string? sessionName;
+        lock (_lock)
+        {
+            if (!_isRunning || _sessionHandle == 0) return false;
+            Guid providerGuid = BthPortProviderGuid;
+            result = EnableTraceEx2(
+                _sessionHandle,
+                ref providerGuid,
+                1,                      // EVENT_CONTROL_CODE_ENABLE_PROVIDER
+                4,                      // TRACE_LEVEL_INFORMATION
+                0x8000000000000000UL,   // HCIRAW, the keyword declared for Event 402
+                0, 0, IntPtr.Zero);
+            sessionName = _sessionName;
+        }
+        AppLogger.Info($"Re-enabled BthPort ETW provider on session '{sessionName}': Win32Error={result}", "ChromecastEtwReceiver");
+        return result == 0;
+    }
+
+    internal bool RestartSession()
+    {
+        string? sessionName;
+        lock (_lock)
+        {
+            if (!_isRunning) return false;
+            sessionName = _sessionName;
+        }
+
+        EtwButtonSource[] savedSources;
+        ulong[] savedReady;
+        lock (_stateLock)
+        {
+            savedSources = _sources.Select(s => s.Source).ToArray();
+            savedReady = _readyAddresses.ToArray();
+        }
+
+        AppLogger.Info($"Restarting BthPort ETW session '{sessionName}' to recover after silent probe (sources={savedSources.Length}, ready={savedReady.Length})", "ChromecastEtwReceiver");
+        Stop();
+        bool started = Start(savedSources);
+        if (started && savedReady.Length > 0)
+        {
+            SetReadyAddresses(savedReady);
+        }
+        return started;
     }
 
     private static async Task FlushBuffersAsync(ulong sessionHandle, string sessionName, Guid sessionGuid, CancellationToken cancellationToken)

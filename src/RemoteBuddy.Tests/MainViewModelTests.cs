@@ -2362,6 +2362,101 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task AdapterUnplugAndReplug_RefreshesProviderAndRestartsSilentEtwSessionOnce()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"etw-replug-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            var dev = new RemoteDevice
+            {
+                Id = "g9",
+                BluetoothAddress = 0x62F06927410F,
+                Name = "Chromecast Remote",
+                ModelType = RemoteModelType.GoogleG9N9N
+            };
+            config.Current.Devices.Add(dev);
+            using var bluetooth = new TestBluetoothManager
+            {
+                IsConnected = true,
+                IsReady = true,
+                ConnectedDeviceAddress = dev.BluetoothAddress,
+                ProbeResult = true
+            };
+            bluetooth.ReadyAddresses.Add(dev.BluetoothAddress);
+
+            int sourceUpdates = 0;
+            int refreshCount = 0;
+            int restartCount = 0;
+            MainViewModel? vm = null;
+            vm = new MainViewModel(config, bluetooth)
+            {
+                IsAdministratorForTest = () => true,
+                IsBthPortConfiguredForTest = () => true,
+                BthPortRevisionForTest = () => 0,
+                ProbeRetryDelaysMsForTest = [1, 1, 1],
+                StartEtwCaptureForTest = _ =>
+                {
+                    vm!.IsEtwRunningForTest = true;
+                    return Task.FromResult(true);
+                },
+                UpdateEtwSourcesForTest = _ =>
+                {
+                    if (Interlocked.Increment(ref sourceUpdates) == 1)
+                    {
+                        vm!.SimulateEtwPacketEventSeenForTest();
+                    }
+                    return Task.FromResult(true);
+                },
+                RefreshEtwProviderForTest = () =>
+                {
+                    Interlocked.Increment(ref refreshCount);
+                    return Task.CompletedTask;
+                },
+                RestartEtwSessionForTest = () =>
+                {
+                    Interlocked.Increment(ref restartCount);
+                    return Task.FromResult(true);
+                }
+            };
+            using var ownedVm = vm;
+            vm.SimulateEtwStatusForTest(EtwCaptureStatus.RunningInProcess);
+
+            vm.RefreshInputSources();
+            await WaitUntilAsync(() => bluetooth.ProbeCallCount >= 4);
+            await Task.Delay(30);
+            Assert.False(vm.HasWarningBanner);
+            Assert.Equal(0, refreshCount);
+            Assert.Equal(0, restartCount);
+            Assert.Contains("event402Seen=True", vm.BuildDiagnosticSnapshot().EtwCaptureStatus);
+
+            // Simulate USB Bluetooth adapter unplug (all ready remotes drop).
+            bluetooth.ReadyAddresses.Clear();
+            bluetooth.IsConnected = false;
+            bluetooth.IsReady = false;
+            bluetooth.RaiseConnectionStatusChanged(false, dev.Name, dev.BluetoothAddress);
+            Assert.Contains("event402Seen=False", vm.BuildDiagnosticSnapshot().EtwCaptureStatus);
+
+            // Simulate adapter replug + remote reconnect while ETW remains silent.
+            int probesBeforeReplug = bluetooth.ProbeCallCount;
+            bluetooth.ReadyAddresses.Add(dev.BluetoothAddress);
+            bluetooth.IsConnected = true;
+            bluetooth.IsReady = true;
+            bluetooth.RaiseConnectionStatusChanged(true, dev.Name, dev.BluetoothAddress);
+
+            await WaitUntilAsync(() => vm.HasWarningBanner && vm.EnvironmentVm.IsEtwStreamSilent);
+            Assert.Equal(1, refreshCount);
+            Assert.Equal(1, restartCount);
+            Assert.True(bluetooth.ProbeCallCount > probesBeforeReplug);
+            Assert.Contains("event402Seen=False", vm.BuildDiagnosticSnapshot().EtwCaptureStatus);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task EtwStreamSilence_VoiceSessionConfirmsTrafficAndDetectsSilenceAfterProbes()
     {
         string path = Path.Combine(Path.GetTempPath(), $"etw-voice-{Guid.NewGuid():N}.json");

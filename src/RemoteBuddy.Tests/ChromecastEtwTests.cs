@@ -1552,4 +1552,121 @@ public class ChromecastEtwTests
             ],
             edges);
     }
+
+    [Fact]
+    public void SetReadyAddresses_DisconnectWithoutHciEvent_ClearsStaleBindingAndRebindsOnNewAclHandle()
+    {
+        using var receiver = new ChromecastEtwReceiver();
+        var g9 = new EtwButtonSource(0x62F06927410F, Guid.NewGuid(), EtwProtocolKind.GoogleG9N9N, 0x0023, 0x0049, [0x0050, 0x0051]);
+        receiver.SetSources([g9]);
+        receiver.SetReadyAddresses([g9.Address]);
+        receiver.MarkPacketEventSeen();
+
+        var bound = new List<ulong>();
+        var edges = new List<(ulong Address, RemoteButton Button, bool Down)>();
+        receiver.SourceBound += bound.Add;
+        receiver.ButtonEvent += (addr, btn, down) => edges.Add((addr, btn, down));
+
+        BindSource(receiver, g9, connectionHandle: 0x0048);
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x002B, [0x41, 0x00], connectionHandle: 0x0048));
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x002B, [0x00, 0x00], connectionHandle: 0x0048));
+        Assert.Equal([g9.Address], bound);
+        Assert.Equal([(g9.Address, RemoteButton.Ok, true), (g9.Address, RemoteButton.Ok, false)], edges);
+
+        // Simulate USB Bluetooth adapter unplug/replug disconnect without an HCI 0x05 disconnect event.
+        receiver.SetReadyAddresses([]);
+        Assert.False(receiver.SawPacketEvent);
+
+        // Reconnect on a new ACL handle (0x0E02) using probe response + button notification.
+        receiver.SetReadyAddresses([g9.Address]);
+        receiver.BeginProbe(g9.Address, round: 1);
+        receiver.ProcessPacket(3, CreateAclPacket(0x01, 0x0106, [0x00, 0x0A], connectionHandle: 0x0E02));
+        receiver.EndProbe(g9.Address, round: 1);
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x002B, [0x43, 0x00], connectionHandle: 0x0E02));
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x002B, [0x00, 0x00], connectionHandle: 0x0E02));
+
+        Assert.Equal([g9.Address, g9.Address], bound);
+        Assert.Equal([
+            (g9.Address, RemoteButton.Ok, true),
+            (g9.Address, RemoteButton.Ok, false),
+            (g9.Address, RemoteButton.Down, true),
+            (g9.Address, RemoteButton.Down, false)
+        ], edges);
+    }
+
+    [Fact]
+    public void SetReadyAddresses_SingleDeviceDisconnect_PreservesSiblingBindingAndPacketSeen()
+    {
+        using var receiver = new ChromecastEtwReceiver();
+        var g9A = new EtwButtonSource(0x111111111111, Guid.NewGuid(), EtwProtocolKind.GoogleG9N9N, 0x0023, 0x0049);
+        var g9B = new EtwButtonSource(0x222222222222, Guid.NewGuid(), EtwProtocolKind.GoogleG9N9N, 0x0023, 0x0049);
+        receiver.SetSources([g9A, g9B]);
+        receiver.SetReadyAddresses([g9A.Address, g9B.Address]);
+        receiver.MarkPacketEventSeen();
+
+        var edges = new List<(ulong Address, RemoteButton Button, bool Down)>();
+        receiver.ButtonEvent += (addr, btn, down) => edges.Add((addr, btn, down));
+
+        BindSource(receiver, g9A, connectionHandle: 0x0040);
+        BindSource(receiver, g9B, connectionHandle: 0x0041);
+
+        // Disconnect only g9A while g9B stays connected.
+        receiver.SetReadyAddresses([g9B.Address]);
+        Assert.True(receiver.SawPacketEvent);
+
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x0029, [0x07, 0, 0, 0, 0, 0, 0, 0], connectionHandle: 0x0041));
+        Assert.Equal([(g9B.Address, RemoteButton.Ok, true)], edges);
+
+        // Reconnect g9A on a new ACL handle; both devices work independently.
+        receiver.SetReadyAddresses([g9A.Address, g9B.Address]);
+        BindSource(receiver, g9A, connectionHandle: 0x0042);
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x0029, [0x03, 0, 0, 0, 0, 0, 0, 0], connectionHandle: 0x0042));
+        Assert.Equal([
+            (g9B.Address, RemoteButton.Ok, true),
+            (g9A.Address, RemoteButton.Up, true)
+        ], edges);
+    }
+
+    [Fact]
+    public void BeginProbe_WithStaleBoundHandle_ClearsStaleBindingAndAllowsRebind()
+    {
+        using var receiver = new ChromecastEtwReceiver();
+        var g9 = new EtwButtonSource(0x4754514C9587, Guid.NewGuid(), EtwProtocolKind.GoogleG9N9N, 0x001F, 0x002B);
+        receiver.SetSources([g9]);
+        receiver.SetReadyAddresses([g9.Address]);
+
+        var bound = new List<ulong>();
+        var edges = new List<(ulong Address, RemoteButton Button, bool Down)>();
+        receiver.SourceBound += bound.Add;
+        receiver.ButtonEvent += (addr, btn, down) => edges.Add((addr, btn, down));
+
+        BindSource(receiver, g9, connectionHandle: 0x0048);
+
+        // Even if SetReadyAddresses([]) was skipped, BeginProbe clears the stale binding for the new connection.
+        receiver.BeginProbe(g9.Address, round: 2);
+        var (request, response) = CreateProbeHandshake(g9.Marker, connectionHandle: 0x0E05);
+        receiver.ProcessPacket(4, request);
+        receiver.ProcessPacket(3, response);
+        receiver.EndProbe(g9.Address, round: 2);
+        receiver.ProcessPacket(3, CreateAclPacket(0x1B, 0x0029, [0x04, 0, 0, 0, 0, 0, 0, 0], connectionHandle: 0x0E05));
+
+        Assert.Equal([g9.Address, g9.Address], bound);
+        Assert.Equal([(g9.Address, RemoteButton.Down, true)], edges);
+    }
+
+    [Fact]
+    public async Task WorkerControlSync_HandlesRefreshProviderAndRestartSessionFrames()
+    {
+        Assert.Equal([ChromecastWorkerHost.CmdRefreshProvider], ChromecastWorkerClient.BuildRefreshProviderFrame());
+        Assert.Equal([ChromecastWorkerHost.CmdRestartSession], ChromecastWorkerClient.BuildRestartSessionFrame());
+
+        using var receiver = new ChromecastEtwReceiver();
+        using var controlStream = new MemoryStream();
+        controlStream.Write(ChromecastWorkerClient.BuildRefreshProviderFrame());
+        controlStream.Write(ChromecastWorkerClient.BuildRestartSessionFrame());
+        controlStream.Position = 0;
+
+        await ChromecastWorkerHost.ReadControlMessagesAsync(controlStream, receiver, CancellationToken.None);
+        Assert.False(receiver.IsRunning);
+    }
 }

@@ -139,6 +139,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private int _probeRetryCompletedGeneration;
     internal Func<EtwButtonSource[], Task<bool>>? StartEtwCaptureForTest { get; set; }
     internal Func<EtwButtonSource[], Task<bool>>? UpdateEtwSourcesForTest { get; set; }
+    internal Func<Task>? RefreshEtwProviderForTest { get; set; }
+    internal Func<Task<bool>>? RestartEtwSessionForTest { get; set; }
     internal int[] ProbeRetryDelaysMsForTest { get; set; } = [1500, 3000, 6000];
     internal bool IsEtwRunningForTest { get; set; }
     private bool IsEtwEffectivelyRunning => IsEtwRunningForTest || _chromecastButtonReceiver.IsRunning;
@@ -150,6 +152,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly object _etwProbeLock = new();
     private readonly SemaphoreSlim _etwProbeSerializeLock = new(1, 1);
     private long _etwProbeRound;
+    private bool _etwSessionRecoveryAttempted;
     private bool _etwElevationDeclined;
     private bool _voiceKeyGuardInstalled;
     internal Func<ushort, bool, bool, bool> SendDirectPassthroughKeyForTest { get; set; } =
@@ -819,8 +822,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _voiceKeyGuard.IsBrowserHomeSuppressionEnabled = browserHomeSuppressionEnabled;
             AppLogger.Info($"Native Browser Home guard enabled={browserHomeSuppressionEnabled}, hookInstalled={_voiceKeyGuardInstalled}, tick={Environment.TickCount64}", "MainViewModel");
         }
+        bool hadReadyAddresses = _readyAddresses.Count > 0;
         var addresses = ready.Select(device => device.BluetoothAddress).ToHashSet();
         _chromecastButtonReceiver.SetReadyAddresses(addresses);
+        if (hadReadyAddresses && addresses.Count == 0)
+        {
+            lock (_etwProbeLock)
+            {
+                _etwPacketEventSeen = false;
+                if (IsEtwEffectivelyRunning)
+                    _etwSessionRecoveryAttempted = false;
+            }
+        }
         foreach (ulong address in _readyAddresses.Except(addresses).ToArray())
         {
             _loggedButtonRoutes.RemoveWhere(entry => entry.Address == address);
@@ -872,7 +885,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 filter.HidHandleEnd,
                 filter.ExcludedAttributes);
         }).ToArray();
-        bool shouldStartCapture = !_chromecastButtonReceiver.IsRunning && _etwStartTask is not { IsCompleted: false };
+        bool shouldStartCapture = !IsEtwEffectivelyRunning && _etwStartTask is not { IsCompleted: false };
         bool rebuild = !EtwSourcesMatch(currentEtwSources, wanted) || shouldStartCapture;
         if (rebuild)
         {
@@ -887,6 +900,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             lock (_etwProbeLock)
             {
                 _etwPacketEventSeen = false;
+                _etwSessionRecoveryAttempted = false;
                 _probeRetryCompletedGeneration = 0;
                 _confirmedBleTrafficAddresses.Clear();
                 _boundEtwAddresses.Clear();
@@ -901,10 +915,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (shouldStartCapture)
                     _etwStartTask = StartEtwCaptureAsync(wanted);
 
-                _etwConfigurationTask = ConfigureAndProbeEtwAsync(_etwStartTask, wanted, generation, startCts.Token);
+                _etwConfigurationTask = ConfigureAndProbeEtwAsync(
+                    _etwStartTask,
+                    wanted,
+                    generation,
+                    startCts.Token,
+                    refreshProviderFirst: !shouldStartCapture && !hadReadyAddresses);
             }
         }
 
+        var newlyReadyToProbe = new List<ulong>();
         foreach (var device in ready)
         {
             ulong address = device.BluetoothAddress;
@@ -913,20 +933,29 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 var source = Volatile.Read(ref _etwSources).FirstOrDefault(entry => entry.Address == address);
                 if (source.Address != 0 && IsEtwEffectivelyRunning)
                 {
-                    int currentGen = Volatile.Read(ref _buttonSourceGeneration);
-                    lock (_etwProbeLock)
-                    {
-                        _unboundEtwAddresses.Add(address);
-                        _confirmedBleTrafficAddresses.Remove(address);
-                        _probeRetryCompletedGeneration = 0;
-                    }
-                    _ = ProbeAddressesSerializedAsync([address], currentGen, CancellationToken.None);
-                    StartProbeRetryLoop(currentGen);
+                    newlyReadyToProbe.Add(address);
                 }
             }
 
             if (!_readyAddresses.Contains(address)) LogRemoteShortcutConfiguration(device);
             EnsureHidReader(device);
+        }
+        if (newlyReadyToProbe.Count > 0)
+        {
+            int currentGen = Volatile.Read(ref _buttonSourceGeneration);
+            bool refreshProviderBeforeProbe = !hadReadyAddresses;
+            lock (_etwProbeLock)
+            {
+                if (refreshProviderBeforeProbe) _etwSessionRecoveryAttempted = false;
+                foreach (ulong address in newlyReadyToProbe)
+                {
+                    _unboundEtwAddresses.Add(address);
+                    _confirmedBleTrafficAddresses.Remove(address);
+                }
+                _probeRetryCompletedGeneration = 0;
+            }
+            _ = ProbeAddressesSerializedAsync(newlyReadyToProbe.ToArray(), currentGen, CancellationToken.None, refreshProviderBeforeProbe);
+            StartProbeRetryLoop(currentGen);
         }
         _readyAddresses.Clear();
         _readyAddresses.UnionWith(addresses);
@@ -1046,7 +1075,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         return started;
     }
 
-    private async Task ConfigureAndProbeEtwAsync(Task<bool>? startup, EtwButtonSource[] sources, int generation, CancellationToken ct)
+    private async Task ConfigureAndProbeEtwAsync(
+        Task<bool>? startup,
+        EtwButtonSource[] sources,
+        int generation,
+        CancellationToken ct,
+        bool refreshProviderFirst = false)
     {
         bool updated;
         try
@@ -1079,13 +1113,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
             .ToArray();
         if (targetAddresses.Length > 0)
         {
-            _ = ProbeAddressesSerializedAsync(targetAddresses, generation, ct);
+            _ = ProbeAddressesSerializedAsync(targetAddresses, generation, ct, refreshProviderFirst);
         }
 
         StartProbeRetryLoop(generation);
     }
 
-    private async Task ProbeAddressesSerializedAsync(ulong[] targetAddresses, int generation, CancellationToken ct)
+    private async Task ProbeAddressesSerializedAsync(
+        ulong[] targetAddresses,
+        int generation,
+        CancellationToken ct,
+        bool refreshProviderFirst = false)
     {
         if (targetAddresses.Length == 0) return;
 
@@ -1100,6 +1138,24 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
+            if (refreshProviderFirst &&
+                !ct.IsCancellationRequested &&
+                generation == Volatile.Read(ref _buttonSourceGeneration) &&
+                IsEtwEffectivelyRunning)
+            {
+                try
+                {
+                    await (RefreshEtwProviderForTest?.Invoke() ?? _chromecastButtonReceiver.RefreshProviderAsync(ct)).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Warn($"Could not refresh BthPort ETW provider before probe: {ex.Message}", "MainViewModel");
+                }
+            }
             for (int i = 0; i < targetAddresses.Length; i++)
             {
                 ulong address = targetAddresses[i];
@@ -1167,6 +1223,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _ = Task.Run(async () =>
         {
             int[] delaysMs = ProbeRetryDelaysMsForTest;
+            int retryIndex = 0;
             foreach (int delayMs in delaysMs)
             {
                 try { await Task.Delay(delayMs, token).ConfigureAwait(false); }
@@ -1181,6 +1238,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
                 EtwButtonSource[] remaining;
                 var sourcesSnapshot = Volatile.Read(ref _etwSources);
+                bool shouldAttemptSessionRestart = false;
                 lock (_etwProbeLock)
                 {
                     if (_unboundEtwAddresses.Count == 0)
@@ -1191,6 +1249,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     remaining = sourcesSnapshot
                         .Where(s => _unboundEtwAddresses.Contains(s.Address) && _bluetoothManager.IsDeviceReady(s.Address))
                         .ToArray();
+                    if (remaining.Length > 0 &&
+                        retryIndex == 0 &&
+                        !_etwPacketEventSeen &&
+                        !_etwSessionRecoveryAttempted &&
+                        remaining.Any(s => _confirmedBleTrafficAddresses.Contains(s.Address)))
+                    {
+                        _etwSessionRecoveryAttempted = true;
+                        shouldAttemptSessionRestart = true;
+                    }
                 }
 
                 if (remaining.Length == 0)
@@ -1198,10 +1265,40 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     Volatile.Write(ref _probeRetryCompletedGeneration, generation);
                     return;
                 }
+
+                if (shouldAttemptSessionRestart)
+                {
+                    bool restarted = false;
+                    try
+                    {
+                        restarted = await (RestartEtwSessionForTest?.Invoke() ?? _chromecastButtonReceiver.RestartSessionAsync(token)).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLogger.Warn($"Automatic ETW session restart failed: {ex.Message}", "MainViewModel");
+                    }
+                    string outcomeLabel = _chromecastButtonReceiver.Status == EtwCaptureStatus.RunningElevatedWorker
+                        ? $"workerCommandSent={restarted}"
+                        : $"restarted={restarted}";
+                    AppLogger.Info($"ETW stream silent after confirmed BLE traffic; automatic session restart requested ({outcomeLabel}, mode={_chromecastButtonReceiver.Status})", "MainViewModel");
+
+                    if (token.IsCancellationRequested ||
+                        generation != Volatile.Read(ref _buttonSourceGeneration) ||
+                        !IsEtwEffectivelyRunning)
+                    {
+                        return;
+                    }
+                }
+
                 await ProbeAddressesSerializedAsync(
                     remaining.Select(s => s.Address).ToArray(),
                     generation,
                     token).ConfigureAwait(false);
+                retryIndex++;
             }
 
             if (token.IsCancellationRequested ||
@@ -1329,6 +1426,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             _unboundEtwAddresses.Clear();
             _boundEtwAddresses.Clear();
+            _confirmedBleTrafficAddresses.Clear();
+            _etwSessionRecoveryAttempted = true;
         }
     });
 

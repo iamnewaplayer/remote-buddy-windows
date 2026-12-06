@@ -27,6 +27,8 @@ public static class ChromecastWorkerHost
     public const byte CmdBeginProbe = 0x11;
     public const byte CmdEndProbe = 0x12;
     internal const byte CmdSetSources = 0x13;
+    internal const byte CmdRefreshProvider = 0x14;
+    internal const byte CmdRestartSession = 0x15;
     internal const int MaxSourceFrameBytes = 64 * 1024;
 
     public static void RunWorker(string pipeName, IReadOnlyList<EtwButtonSource> sources)
@@ -231,6 +233,21 @@ public static class ChromecastWorkerHost
                 ulong address = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(payload.AsSpan(0, 8));
                 ulong round = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(payload.AsSpan(8, 8));
                 receiver.EndProbe(address, round);
+            }
+            else if (cmd == CmdRefreshProvider)
+            {
+                receiver.ReenableBthPortProvider();
+            }
+            else if (cmd == CmdRestartSession)
+            {
+                bool wasRunning = receiver.IsRunning;
+                bool ok = receiver.RestartSession();
+                AppLogger.Info($"ChromecastWorkerHost: RestartSession() completed (wasRunning={wasRunning}, succeeded={ok})", "ChromecastWorkerHost");
+                if (wasRunning && !ok)
+                {
+                    AppLogger.Warn("ChromecastWorkerHost: RestartSession() failed; exiting worker", "ChromecastWorkerHost");
+                    break;
+                }
             }
             else
             {

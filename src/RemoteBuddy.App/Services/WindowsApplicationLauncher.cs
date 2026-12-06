@@ -6,6 +6,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Platform.Windows.Input;
 
@@ -201,10 +202,10 @@ internal static class WindowsApplicationLauncher
             return true;
         }
 
-        showFailure ??= reason => ActionFeedback.ReportFailure("打开应用", reason);
+        showFailure ??= reason => ActionFeedback.ReportFailure(AppLocalization.Get("Service_Launch_OpenApp"), reason);
         if (!PresetSpecs.TryGetValue(app, out var spec))
         {
-            showFailure("该应用的启动配置不可用，请重新选择按键动作。");
+            showFailure(AppLocalization.Get("Service_Launch_PresetConfigUnavailable"));
             return false;
         }
 
@@ -221,7 +222,7 @@ internal static class WindowsApplicationLauncher
                 return OpenUrl(spec.UriFallback, showFailure);
             }
             AppLogger.Warn($"Preset application not found: {app}", "WindowsApplicationLauncher");
-            showFailure($"找不到 {app}。请确认该应用已安装。");
+            showFailure(AppLocalization.Format("Service_Launch_PresetNotFound", app));
             return false;
         }
 
@@ -243,12 +244,12 @@ internal static class WindowsApplicationLauncher
         Func<string, Action<string>, bool> launch,
         Action<string>? showFailure = null)
     {
-        showFailure ??= reason => ActionFeedback.ReportFailure("打开自定义应用", reason);
+        showFailure ??= reason => ActionFeedback.ReportFailure(AppLocalization.Get("Service_Launch_OpenCustomApp"), reason);
         if (profile?.ApplicationUserModelId is { } appId)
         {
             if (!IsValidPackagedApplicationId(appId))
             {
-                showFailure("应用标识无效，请从已安装应用列表重新选择。");
+                showFailure(AppLocalization.Get("Service_Launch_InvalidAppId"));
                 return false;
             }
 
@@ -266,13 +267,13 @@ internal static class WindowsApplicationLauncher
 
         if (profile == null || string.IsNullOrWhiteSpace(profile.ExecutablePath))
         {
-            showFailure("请在按键映射中重新选择要打开的应用。");
+            showFailure(AppLocalization.Get("Service_Launch_ReselectApp"));
             return false;
         }
         if (!File.Exists(profile.ExecutablePath))
         {
             AppLogger.Warn($"Custom application executable missing: {profile.ExecutablePath}", "WindowsApplicationLauncher");
-            showFailure("找不到已配置的程序文件。请检查应用是否已移动或卸载。");
+            showFailure(AppLocalization.Get("Service_Launch_ExeNotFound"));
             return false;
         }
 
@@ -283,7 +284,7 @@ internal static class WindowsApplicationLauncher
         {
             if (!ActivateWindow(window))
             {
-                showFailure("无法将已运行的目标应用切换到前台。");
+                showFailure(AppLocalization.Get("Service_Launch_FocusAppFailed"));
                 return false;
             }
         }
@@ -314,22 +315,22 @@ internal static class WindowsApplicationLauncher
                 if (foreground.IsExactForegroundWindow())
                 {
                     if (!NativeInputSender.SendShortcutClick(shortcut))
-                        showFailure("无法向目标应用发送聚焦快捷键。");
+                        showFailure(AppLocalization.Get("Service_Launch_FocusShortcutFailed"));
                     return;
                 }
             }
             await Task.Delay(60).ConfigureAwait(false);
         }
 
-        showFailure("目标应用未进入前台，未发送聚焦快捷键。");
+        showFailure(AppLocalization.Get("Service_Launch_AppNotForeground"));
     }
 
     public static bool OpenUrl(string? rawUrl, Action<string>? showFailure = null)
     {
-        showFailure ??= reason => ActionFeedback.ReportFailure("打开网址", reason);
+        showFailure ??= reason => ActionFeedback.ReportFailure(AppLocalization.Get("Service_Launch_OpenUrl"), reason);
         if (!CustomActionUrlPolicy.TryValidateUrl(rawUrl, out var uri) || uri == null)
         {
-            showFailure("网址或 URL Scheme 无效。请检查输入后重试。");
+            showFailure(AppLocalization.Get("Service_Launch_InvalidUrl"));
             return false;
         }
 
@@ -338,7 +339,7 @@ internal static class WindowsApplicationLauncher
 
     private static bool OpenApplicationTarget(string filePath, Action<string>? showFailure = null) =>
         OpenShellTarget(filePath, $"launch '{filePath}'",
-            showFailure ?? (reason => ActionFeedback.ReportFailure("打开应用", reason)));
+            showFailure ?? (reason => ActionFeedback.ReportFailure(AppLocalization.Get("Service_Launch_OpenApp"), reason)));
 
     private static bool OpenShellTarget(string target, string operation, Action<string> showFailure) => TryOpenShellTarget(
         target,

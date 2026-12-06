@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Protocols;
 
 namespace RemoteBuddy.Core.Models;
@@ -24,7 +25,9 @@ public sealed record RemoteDeviceInformation(
     public string? HidVersionText => ProductVersion is { } ver ? $"0x{ver:X4}" : null;
     public string? VoiceProtocol => VoiceCapabilities is { } caps ? $"ATVV {caps.Version >> 8}.{caps.Version & 0xFF}" : null;
     public string? AudioFormat => VoiceCapabilities is { } caps ? $"{caps.SampleRate / 1000:g} kHz · IMA ADPCM" : null;
-    public string? AudioFrameSize => VoiceCapabilities?.ReportedFrameSize is { } size ? $"{size} 字节" : null;
+    public string? AudioFrameSize => VoiceCapabilities?.ReportedFrameSize is { } size
+        ? AppLocalization.Format("Common_BytesFormat", size)
+        : null;
 
     public static string? DecodeDeviceString(ReadOnlySpan<byte> data)
     {

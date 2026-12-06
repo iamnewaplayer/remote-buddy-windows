@@ -10,6 +10,7 @@ using RemoteBuddy.App.Resources;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using RemoteBuddy.App.ViewModels;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.App.Views.Controls;
@@ -237,7 +238,7 @@ public partial class RemoteMappingCanvasControl : UserControl
             {
                 Width = 7, Height = 7, Margin = new Thickness(5, 0, 2, 0),
                 Fill = AppOverrideBorder, VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "此按键的应用映射与默认映射不同"
+                ToolTip = AppLocalization.Get("Canvas_OverrideTip")
             };
             DockPanel.SetDock(marker, Dock.Right);
             header.Children.Add(marker);
@@ -262,15 +263,16 @@ public partial class RemoteMappingCanvasControl : UserControl
 
         var orderedTriggers = new[]
         {
-            (Trigger: ButtonTrigger.SingleClick, Title: "单击", Col: 0),
-            (Trigger: ButtonTrigger.DoubleClick, Title: "双击", Col: 2),
-            (Trigger: ButtonTrigger.LongPress, Title: "长按", Col: 4)
+            (Trigger: ButtonTrigger.SingleClick, Title: AppLocalization.Get("Trigger_Single"), Col: 0),
+            (Trigger: ButtonTrigger.DoubleClick, Title: AppLocalization.Get("Trigger_Double"), Col: 2),
+            (Trigger: ButtonTrigger.LongPress, Title: AppLocalization.Get("Trigger_Long"), Col: 4)
         };
 
+        string notSetText = AppLocalization.Get("Action_NotSet");
         foreach (var (trigger, title, col) in orderedTriggers)
         {
             bool isEditingThis = _vm?.EditingButton == button && _vm?.EditingTrigger == trigger;
-            string summary = _vm?.GetActionSummary(button, trigger) ?? "未设置";
+            string summary = _vm?.GetActionSummary(button, trigger) ?? notSetText;
             string detailed = _vm?.GetActionSummary(button, trigger, detailed: true) ?? summary;
 
             var chipBtn = new Button
@@ -281,7 +283,7 @@ public partial class RemoteMappingCanvasControl : UserControl
                 BorderThickness = new Thickness(isEditingThis ? 1 : 0),
                 Cursor = Cursors.Hand,
                 ToolTip = $"{MappingItemViewModel.GetButtonDisplayName(button)} · {title}\n{detailed}" +
-                    (changed.Contains(trigger) ? "\n与默认映射不同" : string.Empty)
+                    (changed.Contains(trigger) ? "\n" + AppLocalization.Get("Canvas_DiffersFromDefault") : string.Empty)
             };
             chipBtn.Click += (_, e) =>
             {
@@ -302,7 +304,7 @@ public partial class RemoteMappingCanvasControl : UserControl
                 Text = summary,
                 FontSize = 11,
                 FontWeight = trigger == ButtonTrigger.SingleClick ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = changed.Contains(trigger) ? AppOverrideBorder : summary == "未设置" ? SecondaryText : PrimaryText,
+                Foreground = changed.Contains(trigger) ? AppOverrideBorder : summary == notSetText ? SecondaryText : PrimaryText,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxWidth = Math.Max(40, (width - 36) / 3.0),
                 HorizontalAlignment = HorizontalAlignment.Center
@@ -341,7 +343,7 @@ public partial class RemoteMappingCanvasControl : UserControl
             Background = voiceActive ? VoiceBadgeActiveBg : VoiceBadgeBg,
             Child = new TextBlock
             {
-                Text = "语音触发键",
+                Text = AppLocalization.Get("Canvas_VoiceBadge"),
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = voiceActive ? AnchorActiveBrush : SecondaryText
@@ -360,7 +362,7 @@ public partial class RemoteMappingCanvasControl : UserControl
         });
         titleStack.Children.Add(new TextBlock
         {
-            Text = "语音键",
+            Text = AppLocalization.Get("Onboarding_Key_Voice"),
             FontSize = 12.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = PrimaryText,
@@ -371,7 +373,7 @@ public partial class RemoteMappingCanvasControl : UserControl
 
         root.Children.Add(new TextBlock
         {
-            Text = "请在输入法集成向导中设置语音热键和点按模式。",
+            Text = AppLocalization.Get("Canvas_VoiceDesc"),
             FontSize = 11,
             Foreground = SecondaryText,
             TextWrapping = TextWrapping.Wrap,

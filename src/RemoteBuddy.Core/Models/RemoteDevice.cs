@@ -3,6 +3,7 @@
 
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.Core.Models;
 
@@ -67,9 +68,15 @@ public partial class RemoteDevice : ObservableObject
     [property: JsonIgnore]
     private int _batteryLevel = -1;
 
+    private static readonly RemoteDeviceInformation EmptyHardwareInformation = new(0);
+
     [ObservableProperty]
     [property: JsonIgnore]
+    [NotifyPropertyChangedFor(nameof(DisplayHardwareInformation))]
     private RemoteDeviceInformation? _hardwareInformation;
+
+    [JsonIgnore]
+    public RemoteDeviceInformation DisplayHardwareInformation => HardwareInformation ?? EmptyHardwareInformation;
 
     public const float DefaultMicrophoneGain = 3.1622777f; // +10 dB (20 * log10(3.1622777) = 10.0 dB)
 
@@ -100,9 +107,40 @@ public partial class RemoteDevice : ObservableObject
     [NotifyPropertyChangedFor(nameof(HidSpecSummary))]
     private int _hidReportLength;
 
-    [ObservableProperty]
-    [property: JsonIgnore]
-    private string _hidCaptureStatus = "待匹配";
+    private const string ReadyHidCaptureToken = "__READY__";
+    private string? _hidCaptureStatusToken;
+
+    [JsonIgnore]
+    public string HidCaptureStatus
+    {
+        get => _hidCaptureStatusToken switch
+        {
+            null => AppLocalization.Get("Devices_HidStatus_Pending"),
+            ReadyHidCaptureToken => AppLocalization.Get("Devices_HidStatus_Ready"),
+            _ => _hidCaptureStatusToken
+        };
+        set
+        {
+            string? normalized = value;
+            if (string.IsNullOrEmpty(normalized) ||
+                string.Equals(normalized, AppLocalization.GetForLanguage(AppLocalization.ChineseCode, "Devices_HidStatus_Pending"), StringComparison.Ordinal) ||
+                string.Equals(normalized, AppLocalization.GetForLanguage(AppLocalization.EnglishCode, "Devices_HidStatus_Pending"), StringComparison.Ordinal))
+            {
+                normalized = null;
+            }
+            else if (string.Equals(normalized, AppLocalization.GetForLanguage(AppLocalization.ChineseCode, "Devices_HidStatus_Ready"), StringComparison.Ordinal) ||
+                     string.Equals(normalized, AppLocalization.GetForLanguage(AppLocalization.EnglishCode, "Devices_HidStatus_Ready"), StringComparison.Ordinal))
+            {
+                normalized = ReadyHidCaptureToken;
+            }
+
+            if (!string.Equals(_hidCaptureStatusToken, normalized, StringComparison.Ordinal))
+            {
+                _hidCaptureStatusToken = normalized;
+                OnPropertyChanged();
+            }
+        }
+    }
 
     [ObservableProperty]
     [property: JsonIgnore]
@@ -125,23 +163,19 @@ public partial class RemoteDevice : ObservableObject
         get
         {
             if (OrdinaryButtonCapture == OrdinaryButtonCaptureStatus.EtwStreamSilent)
-                return IsG9N9N
-                    ? "蓝牙 ETW 通道未收到事件，普通按键暂不可用（语音不受影响）。请重启电脑以恢复。"
-                    : "蓝牙 ETW 通道未收到事件，部分补充按键暂不可用（语音不受影响）。请重启电脑以恢复。";
+                return AppLocalization.Get(IsG9N9N ? "Device_Capture_SilentG9N9N" : "Device_Capture_SilentOther");
             if (OrdinaryButtonCapture == OrdinaryButtonCaptureStatus.MissingKeyCode)
-                return "ETW 检测到按键活动，Windows 未提供键码。";
+                return AppLocalization.Get("Device_Capture_MissingKeyCode");
             if (OrdinaryButtonCapture != OrdinaryButtonCaptureStatus.Decoded)
-                return "本次连接尚未验证。按一下方向键或确认键即可检测。";
+                return AppLocalization.Get("Device_Capture_Unverified");
 
             bool hid = (OrdinaryButtonCaptureSources &
                 (OrdinaryButtonCaptureSource.RawInput | OrdinaryButtonCaptureSource.DirectHid)) != 0;
             bool etw = OrdinaryButtonCaptureSources.HasFlag(OrdinaryButtonCaptureSource.Etw);
-            if (hid && etw) return "已通过标准输入和 ETW 收到普通按键。";
-            if (etw) return "已通过 ETW 收到普通按键。";
-            if (hid) return OrdinaryEtwReportTruncated
-                ? "已通过标准输入收到普通按键，ETW 报告不完整。"
-                : "已通过标准输入收到普通按键。";
-            return "本次连接已收到普通按键。";
+            if (hid && etw) return AppLocalization.Get("Device_Capture_HidAndEtw");
+            if (etw) return AppLocalization.Get("Device_Capture_Etw");
+            if (hid) return AppLocalization.Get(OrdinaryEtwReportTruncated ? "Device_Capture_HidTruncated" : "Device_Capture_Hid");
+            return AppLocalization.Get("Device_Capture_Other");
         }
     }
 
@@ -150,8 +184,8 @@ public partial class RemoteDevice : ObservableObject
 
     [JsonIgnore]
     public string HidSpecSummary => HidUsagePage != 0
-        ? $"Page 0x{HidUsagePage:X4} · Usage 0x{HidUsage:X4} · 报告 {HidReportLength} 字节"
-        : "标准 Consumer Control (待检测)";
+        ? AppLocalization.Format("Device_HidSpec_Format", HidUsagePage, HidUsage, HidReportLength)
+        : AppLocalization.Get("Device_HidSpec_Default");
 
     [JsonIgnore]
     public bool IsG9N9N => ModelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE;
@@ -179,7 +213,7 @@ public partial class RemoteDevice : ObservableObject
     {
         get
         {
-            if (BluetoothAddress == 0) return "未知地址";
+            if (BluetoothAddress == 0) return AppLocalization.Get("Device_Address_Unknown");
             byte[] bytes = BitConverter.GetBytes(BluetoothAddress);
             return $"{bytes[5]:X2}:{bytes[4]:X2}:{bytes[3]:X2}:{bytes[2]:X2}:{bytes[1]:X2}:{bytes[0]:X2}";
         }
@@ -190,11 +224,11 @@ public partial class RemoteDevice : ObservableObject
     {
         RemoteModelType.GoogleG9N9N => "Chromecast Voice Remote (G9N9N)",
         RemoteModelType.GoogleGY3LE => "Google TV Streamer Remote (GY3LE)",
-        RemoteModelType.T1Remote => "T1 智能飞鼠遥控器",
-        RemoteModelType.XiaomiRC001 => "小米蓝牙语音遥控器 (RC001)",
-        RemoteModelType.XiaomiRC003 => "小米蓝牙语音遥控器 (RC003)",
-        RemoteModelType.XiaomiARN9 => "小米电视语音遥控器 (ARN9)",
-        _ => "未知型号"
+        RemoteModelType.T1Remote => AppLocalization.Get("Device_Model_T1"),
+        RemoteModelType.XiaomiRC001 => AppLocalization.Get("Device_Model_XiaomiRC001"),
+        RemoteModelType.XiaomiRC003 => AppLocalization.Get("Device_Model_XiaomiRC003"),
+        RemoteModelType.XiaomiARN9 => AppLocalization.Get("Device_Model_XiaomiARN9"),
+        _ => AppLocalization.Get("Device_Model_Unknown")
     };
 
     [JsonIgnore]
@@ -206,8 +240,22 @@ public partial class RemoteDevice : ObservableObject
 
     [JsonIgnore]
     public string VoiceModeHelp => VoiceButtonMode == G9N9NVoiceButtonMode.SmartToggle
-        ? "短按并松开后保持免提收音，再按一次停止；若长按超过 0.7 秒则松手即停。"
-        : "按住 Google Assistant 语音键说话，松开后立即停止收音。";
+        ? AppLocalization.Get("Device_VoiceHelp_SmartToggle")
+        : AppLocalization.Get("Device_VoiceHelp_HoldToTalk");
+
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(HidCaptureStatus));
+        OnPropertyChanged(nameof(OrdinaryButtonCaptureSummary));
+        OnPropertyChanged(nameof(HidSpecSummary));
+        OnPropertyChanged(nameof(FormattedAddress));
+        OnPropertyChanged(nameof(ModelDisplayName));
+        OnPropertyChanged(nameof(VoiceModeHelp));
+        OnPropertyChanged(nameof(IsConnected));
+        OnPropertyChanged(nameof(BatteryLevel));
+        OnPropertyChanged(nameof(HardwareInformation));
+        OnPropertyChanged(nameof(DisplayHardwareInformation));
+    }
 
     [JsonIgnore]
     public bool IsSmartToggleMode

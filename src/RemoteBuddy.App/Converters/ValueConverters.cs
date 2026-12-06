@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 using RemoteBuddy.App.Resources;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.App.Converters;
@@ -49,7 +50,7 @@ public sealed class BoolToScanTextConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return value is true ? "⏹ 停止扫描" : "🔍 扫描设备";
+        return AppLocalization.Get(value is true ? "Common_ScanStop" : "Common_ScanStart");
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -153,7 +154,19 @@ public sealed class BatteryLevelDisplayConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return value is int level && level >= 0 ? $"{level.ToString(culture)}%" : "未读取";
+        return value is int level && level >= 0
+            ? $"{level.ToString(culture)}%"
+            : AppLocalization.Get("Common_NotRead");
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+public sealed class NotReadFallbackConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        return value is string s && !string.IsNullOrWhiteSpace(s) ? s : AppLocalization.Get("Common_NotRead");
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
@@ -165,22 +178,22 @@ public sealed class EnumToDisplayNameConverter : IValueConverter
     {
         return value switch
         {
-            MediaCommand.None => "无",
-            MediaCommand.PlayPause => "播放 / 暂停",
-            MediaCommand.VolumeUp => "音量加 (+)",
-            MediaCommand.VolumeDown => "音量减 (-)",
-            MediaCommand.Mute => "静音",
-            MediaCommand.NextTrack => "下一首",
-            MediaCommand.PreviousTrack => "上一首",
-            TargetInputTool.WeChatInput => "微信输入法",
-            TargetInputTool.DoubaoInput => "豆包输入法 / 客户端",
-            TargetInputTool.Chatterfly => "腾讯 Chatterfly",
-            TargetInputTool.Typeless => "Typeless 智能转写",
-            TargetInputTool.WisprFlow => "Wispr Flow",
-            TargetInputTool.WindowsDictation => "Windows 语音听写 (Win+H)",
-            TargetInputTool.Custom => "其他语音工具",
-            VoiceTriggerMode.HoldToTalk => "按住说话 (Hold to Talk)",
-            VoiceTriggerMode.ClickToToggle => "点按切换 (Click to Toggle)",
+            MediaCommand.None => AppLocalization.Get("Media_None"),
+            MediaCommand.PlayPause => AppLocalization.Get("Media_PlayPause"),
+            MediaCommand.VolumeUp => AppLocalization.Get("Media_VolumeUp"),
+            MediaCommand.VolumeDown => AppLocalization.Get("Media_VolumeDown"),
+            MediaCommand.Mute => AppLocalization.Get("Media_Mute"),
+            MediaCommand.NextTrack => AppLocalization.Get("Media_NextTrack"),
+            MediaCommand.PreviousTrack => AppLocalization.Get("Media_PreviousTrack"),
+            TargetInputTool.WeChatInput => AppLocalization.Get("Integrations_WeChat_Title"),
+            TargetInputTool.DoubaoInput => AppLocalization.Get("Integrations_Doubao_Title"),
+            TargetInputTool.Chatterfly => AppLocalization.Get("Integrations_Chatterfly_Title"),
+            TargetInputTool.Typeless => AppLocalization.Get("Integrations_Typeless_Title"),
+            TargetInputTool.WisprFlow => AppLocalization.Get("Integrations_WisprFlow_Title"),
+            TargetInputTool.WindowsDictation => AppLocalization.Get("Integrations_WinDictation_ShortTitle"),
+            TargetInputTool.Custom => AppLocalization.Get("Integrations_Custom_Title"),
+            VoiceTriggerMode.HoldToTalk => AppLocalization.Get("Devices_VoiceMode_HoldToTalk"),
+            VoiceTriggerMode.ClickToToggle => AppLocalization.Get("General_Integration_ModeTap"),
             _ => value?.ToString() ?? string.Empty
         };
     }
@@ -216,7 +229,7 @@ public sealed class BoolToConnectionTextConverter : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         bool isConnected = value is bool b && b;
-        return isConnected ? "已连接" : "未连接";
+        return AppLocalization.Get(isConnected ? "Common_Connected" : "Common_Disconnected");
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

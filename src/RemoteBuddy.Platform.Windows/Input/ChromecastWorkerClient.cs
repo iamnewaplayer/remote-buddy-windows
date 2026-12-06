@@ -8,6 +8,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.Platform.Windows.Input;
@@ -201,7 +202,7 @@ public sealed class ChromecastWorkerClient : IDisposable
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223 /* ERROR_CANCELLED (UAC declined) */)
         {
             WasElevationDeclined = true;
-            LastError = "用户取消了管理员权限提升 (UAC)";
+            LastError = AppLocalization.Get("Platform_UacCancelled");
             AppLogger.Warn("User declined UAC elevation prompt for Chromecast ETW button receiver", "ChromecastWorkerClient");
             DisposeResources(pipeServer, workerProcess, loopCts);
             return false;

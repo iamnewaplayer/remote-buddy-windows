@@ -4,6 +4,7 @@
 using System.Windows.Threading;
 using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Bluetooth;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Platform.Windows.Input;
 
@@ -18,8 +19,12 @@ public partial class MainViewModel
     private DispatcherTimer? _temporaryVoiceShortcutTimer;
 
     public string? TemporaryVoiceShortcutStatus => _pendingTemporaryVoiceShortcut is { } pending
-        ? pending.Shortcut is { } next ? $"录音结束后切换为 {next}" : "录音结束后恢复默认语音快捷键"
-        : _temporaryVoiceShortcut is { } active ? $"临时语音快捷键：{active}" : null;
+        ? pending.Shortcut is { } next
+            ? AppLocalization.Format("TempVoice_PendingSet", next)
+            : AppLocalization.Get("TempVoice_PendingRestore")
+        : _temporaryVoiceShortcut is { } active
+            ? AppLocalization.Format("TempVoice_Active", active)
+            : null;
 
     private void ToggleTemporaryVoiceShortcut(string? shortcut)
     {
@@ -27,7 +32,7 @@ public partial class MainViewModel
         string actionId = nameof(ButtonAction.TemporaryVoiceShortcut);
         if (string.IsNullOrWhiteSpace(shortcut) || !NativeInputSender.TryParseShortcut(shortcut, out _, out _))
         {
-            ActionFeedbackCenter.RecordFailure(actionId, action, "请先在按键映射中设置有效的备用语音快捷键。");
+            ActionFeedbackCenter.RecordFailure(actionId, action, AppLocalization.Get("TempVoice_MissingShortcut"));
             return;
         }
 
@@ -41,9 +46,9 @@ public partial class MainViewModel
             _temporaryVoiceShortcutTimer?.Stop();
             OnPropertyChanged(nameof(TemporaryVoiceShortcutStatus));
             if (cancelled)
-                ActionFeedbackCenter.RecordStatus(actionId, action, "已取消待切换的语音快捷键。");
+                ActionFeedbackCenter.RecordStatus(actionId, action, AppLocalization.Get("TempVoice_PendingCancelled"));
             else if (matchesDefault)
-                ActionFeedbackCenter.RecordFailure(actionId, action, "备用快捷键与默认语音快捷键相同。");
+                ActionFeedbackCenter.RecordFailure(actionId, action, AppLocalization.Get("TempVoice_SameAsDefault"));
             return;
         }
 
@@ -87,7 +92,7 @@ public partial class MainViewModel
         ActionFeedbackCenter.RecordStatus(
             nameof(ButtonAction.TemporaryVoiceShortcut),
             ButtonActionCatalog.GetDisplayName(ButtonAction.TemporaryVoiceShortcut),
-            TemporaryVoiceShortcutStatus ?? $"已恢复默认语音快捷键：{_configService.Current.InputTool.Shortcut}");
+            TemporaryVoiceShortcutStatus ?? AppLocalization.Format("TempVoice_Restored", _configService.Current.InputTool.Shortcut));
     }
 
     private void ClearTemporaryVoiceShortcut()

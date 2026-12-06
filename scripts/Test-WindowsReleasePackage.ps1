@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Remote Buddy Contributors
+﻿# Copyright (C) 2026 Remote Buddy Contributors
 # SPDX-License-Identifier: GPL-3.0-only
 
 param(
@@ -84,8 +84,14 @@ if (Test-Path -LiteralPath $profileDirectory) {
 }
 $firstRun = $background = $activation = $null
 try {
+    $uiCulture = [Globalization.CultureInfo]::CurrentUICulture
+    $expectedWizardTitle = if ($uiCulture.TwoLetterISOLanguageName -eq 'zh' -or $uiCulture.Name -like 'zh*') {
+        '设置向导 - Remote Buddy'
+    } else {
+        'Setup Wizard - Remote Buddy'
+    }
     $firstRun = Start-Process -FilePath $exe -WorkingDirectory $ExtractTo -PassThru
-    Wait-MainWindow $firstRun '设置向导 - Remote Buddy'
+    Wait-MainWindow $firstRun $expectedWizardTitle
     Close-Application $firstRun
 
     @{

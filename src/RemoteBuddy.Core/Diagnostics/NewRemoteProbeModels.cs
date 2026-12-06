@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Protocols;
 
 namespace RemoteBuddy.Core.Diagnostics;
@@ -21,12 +22,12 @@ public static class NewRemoteProbeStepExtensions
 {
     public static string GetTitle(this NewRemoteProbeStep step) => step switch
     {
-        NewRemoteProbeStep.SelectDevice => "选择设备",
-        NewRemoteProbeStep.ProbeBluetooth => "蓝牙探测",
-        NewRemoteProbeStep.CaptureStandardButtons => "标配按键",
-        NewRemoteProbeStep.CaptureCustomButtons => "其他按键",
-        NewRemoteProbeStep.CaptureVoice => "语音协议",
-        NewRemoteProbeStep.ReviewAndExport => "导出日志",
+        NewRemoteProbeStep.SelectDevice => AppLocalization.Get("Probe_Step_SelectDevice"),
+        NewRemoteProbeStep.ProbeBluetooth => AppLocalization.Get("Probe_Step_ProbeBluetooth"),
+        NewRemoteProbeStep.CaptureStandardButtons => AppLocalization.Get("Probe_Step_CaptureStandard"),
+        NewRemoteProbeStep.CaptureCustomButtons => AppLocalization.Get("Probe_Step_CaptureCustom"),
+        NewRemoteProbeStep.CaptureVoice => AppLocalization.Get("Probe_Step_CaptureVoice"),
+        NewRemoteProbeStep.ReviewAndExport => AppLocalization.Get("Probe_Step_ReviewExport"),
         _ => step.ToString()
     };
 }
@@ -68,18 +69,18 @@ public static class NewRemoteProbeButtonSlotExtensions
 
     public static string GetDisplayName(this NewRemoteProbeButtonSlot slot) => slot switch
     {
-        NewRemoteProbeButtonSlot.Ok => "确认 / OK",
-        NewRemoteProbeButtonSlot.Up => "上",
-        NewRemoteProbeButtonSlot.Down => "下",
-        NewRemoteProbeButtonSlot.Left => "左",
-        NewRemoteProbeButtonSlot.Right => "右",
-        NewRemoteProbeButtonSlot.Back => "返回",
-        NewRemoteProbeButtonSlot.Home => "主页",
-        NewRemoteProbeButtonSlot.Menu => "菜单",
-        NewRemoteProbeButtonSlot.VolumeUp => "音量 +",
-        NewRemoteProbeButtonSlot.VolumeDown => "音量 -",
-        NewRemoteProbeButtonSlot.Mute => "静音",
-        NewRemoteProbeButtonSlot.Power => "电源",
+        NewRemoteProbeButtonSlot.Ok => AppLocalization.Get("Probe_Slot_Ok"),
+        NewRemoteProbeButtonSlot.Up => AppLocalization.Get("Probe_Slot_Up"),
+        NewRemoteProbeButtonSlot.Down => AppLocalization.Get("Probe_Slot_Down"),
+        NewRemoteProbeButtonSlot.Left => AppLocalization.Get("Probe_Slot_Left"),
+        NewRemoteProbeButtonSlot.Right => AppLocalization.Get("Probe_Slot_Right"),
+        NewRemoteProbeButtonSlot.Back => AppLocalization.Get("Probe_Slot_Back"),
+        NewRemoteProbeButtonSlot.Home => AppLocalization.Get("Probe_Slot_Home"),
+        NewRemoteProbeButtonSlot.Menu => AppLocalization.Get("Probe_Slot_Menu"),
+        NewRemoteProbeButtonSlot.VolumeUp => AppLocalization.Get("Probe_Slot_VolumeUp"),
+        NewRemoteProbeButtonSlot.VolumeDown => AppLocalization.Get("Probe_Slot_VolumeDown"),
+        NewRemoteProbeButtonSlot.Mute => AppLocalization.Get("Probe_Slot_Mute"),
+        NewRemoteProbeButtonSlot.Power => AppLocalization.Get("Probe_Slot_Power"),
         _ => slot.ToString()
     };
 }

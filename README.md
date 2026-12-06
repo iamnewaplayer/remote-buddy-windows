@@ -1,5 +1,7 @@
 # Remote Buddy (Windows)
 
+**简体中文** | [English](README.en.md)
+
 Remote Buddy（遥控搭子）Windows 版把蓝牙电视遥控器变成 Windows 10 / 11 上的全局语音输入与快捷控制工具。拿起遥控器说话、松开结束，把语音直接送入微信输入法、豆包输入法、腾讯 Chatterfly、Typeless、Windows 系统听写或其他自定义全局快捷键语音工具，同时支持自定义普通按键快捷键、媒体控制与常用文本。
 
 [产品官网](https://remote.zfdang.com) · [官网下载](https://remote.zfdang.com/downloads/index.html#platform-windows) · [GitHub Releases](https://github.com/zfdang/remote-buddy-windows/releases/latest) · [设备选购指南](https://remote.zfdang.com/device.html) · [Windows 使用指南 (FAQ)](https://remote.zfdang.com/faq.html#windows-guide)
@@ -43,6 +45,7 @@ Remote Buddy（遥控搭子）Windows 版把蓝牙电视遥控器变成 Windows 
 - **适配主流中文与系统输入工具**：支持微信输入法、豆包输入法 / 客户端、腾讯 Chatterfly、Typeless、Windows 自带语音听写（`Win + H`）及其他自定义全局快捷键语音工具。豆包与 Chatterfly 会忽略 `SendInput` 模拟按键，改用签名 USB/IP 虚拟键盘；其余工具使用 Windows SendInput。
 - **多遥控器共存与按键自定义**：支持多只遥控器同时连接并按物理实体隔离配置（各自维护单击、双击、长按映射，可发送快捷键、媒体键或常用文本；语音通道按先行占用原则使用）。每只遥控器还可按前台应用覆盖按键行为，从已安装应用列表中选择目标程序（含 Microsoft Store 应用），为它单独设置动作。
 - **日间 / 夜间 / 跟随系统颜色模式**：在「通用 → 外观」切换，界面立即生效，无需重启。
+- **双语界面与即切即生效**：支持「跟随系统」「简体中文」与「English」，可在设置向导第 1 步或「通用 → 语言」随时切换，界面实时更新，无需重启。
 - **设备详情与实时电量**：显示蓝牙地址、VID / PID、HID 版本、硬件型号、固件与硬件版本、音频格式，并读取遥控器标准 GATT 电池服务显示实时电量（断开后回到未读取）。
 - **动作结果提示可配置**：按键动作执行后的成功或失败提示可整体关闭，也可只关闭成功提示；动作本身和诊断日志不受影响。
 - **8 步式新手向导与驱动辅助**：覆盖 VB-CABLE 驱动检测与一键安装、蓝牙扫描配对、按键实测、收音波形测试、输入工具选择及真实转写验收，减少初次排查成本。

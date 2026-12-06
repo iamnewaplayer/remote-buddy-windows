@@ -1,6 +1,7 @@
 <UserControl x:Class="RemoteBuddy.App.Views.Pages.EnvironmentPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:resources="clr-namespace:RemoteBuddy.App.Resources">
     <ScrollViewer Style="{DynamicResource PageScrollViewerStyle}" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,0,0,24">
             <!-- Header -->
@@ -10,10 +11,10 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="权限与驱动" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                    <TextBlock Text="查看各功能为何需要管理员权限，以及驱动和捕获的当前状态。" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                    <TextBlock Text="{resources:Loc Env_Title}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    <TextBlock Text="{resources:Loc Env_Subtitle}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
-                <Button Foreground="White" Grid.Column="1" Content="🔄 刷新状态" VerticalAlignment="Center" Padding="14,8" Background="{DynamicResource Palette_007ACC}"
+                <Button Foreground="White" Grid.Column="1" Content="{resources:Loc Env_Refresh}" VerticalAlignment="Center" Padding="14,8" Background="{DynamicResource Palette_007ACC}"
                         Command="{Binding RefreshStatusFromPageCommand}"/>
             </Grid>
 
@@ -21,7 +22,7 @@
             <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
                 <StackPanel>
                     <DockPanel LastChildFill="False" Margin="0,0,0,12">
-                        <TextBlock Text="VB-CABLE 虚拟麦克风音频驱动" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" DockPanel.Dock="Left"/>
+                        <TextBlock Text="{resources:Loc Env_Driver_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" DockPanel.Dock="Left"/>
                         <Border Background="{Binding DriverStatusBadgeBgColor, Converter={StaticResource ThemeBrushConverter}}" BorderBrush="{Binding DriverStatusBadgeBorderColor, Converter={StaticResource ThemeBrushConverter}}" BorderThickness="1" CornerRadius="10" Padding="10,3" DockPanel.Dock="Right">
                             <TextBlock Text="{Binding DriverStatusBadgeText}" Foreground="{Binding DriverStatusBadgeColor, Converter={StaticResource ThemeBrushConverter}}" FontSize="12" FontWeight="Medium"/>
                         </Border>
@@ -31,7 +32,7 @@
 
                     <Border Height="1" Background="{DynamicResource BorderColorBrush}" Margin="0,0,0,16"/>
 
-                    <Button Content="安装 VB-CABLE" Padding="14,8" HorizontalAlignment="Left"
+                    <Button Content="{resources:Loc Env_Driver_Install}" Padding="14,8" HorizontalAlignment="Left"
                             Command="{Binding InstallCableCommand}"
                             Visibility="{Binding CanInstallCable, Converter={StaticResource BoolToVisibilityConverter}}"/>
                     <TextBlock Text="{Binding CableInstallMessage}" Margin="0,10,0,0" TextWrapping="Wrap"
@@ -44,7 +45,7 @@
             <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,18,0,0">
                 <StackPanel>
                     <DockPanel LastChildFill="False" Margin="0,0,0,12">
-                        <TextBlock Text="Windows 管理员权限" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" DockPanel.Dock="Left"/>
+                        <TextBlock Text="{resources:Loc Env_Admin_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" DockPanel.Dock="Left"/>
                         <Border Background="{Binding AdminStatusBadgeBgColor, Converter={StaticResource ThemeBrushConverter}}" BorderBrush="{Binding AdminStatusBadgeBorderColor, Converter={StaticResource ThemeBrushConverter}}" BorderThickness="1" CornerRadius="10" Padding="10,3" DockPanel.Dock="Right">
                             <TextBlock Text="{Binding AdminStatusBadgeText}" Foreground="{Binding AdminStatusBadgeColor, Converter={StaticResource ThemeBrushConverter}}" FontSize="12" FontWeight="Medium"/>
                         </Border>
@@ -53,12 +54,12 @@
                     <TextBlock Text="{Binding AdminStatusDescription}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                     <StackPanel Margin="0,0,0,12" TextBlock.Foreground="{DynamicResource SecondaryTextBrush}" TextBlock.FontSize="13">
-                        <TextBlock Text="• 虚拟键盘：选择豆包或 Chatterfly 时，自动准备并启用虚拟键盘。" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                        <TextBlock Text="• ETW 按键捕获：应用启动时准备 ETW 和 BthPort。启动捕获、写入系统注册表和重启蓝牙适配器可能需要管理员权限。" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                        <TextBlock Text="• 虚拟麦克风：安装 VB-CABLE 由安装程序单独请求授权。" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                        <TextBlock Text="• 快捷键：向以管理员身份运行的窗口发送模拟按键时，Remote Buddy 也需要以管理员身份运行。" TextWrapping="Wrap"/>
+                        <TextBlock Text="{resources:Loc Env_Admin_Bullet_Usb}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock Text="{resources:Loc Env_Admin_Bullet_Etw}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock Text="{resources:Loc Env_Admin_Bullet_Mic}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock Text="{resources:Loc Env_Admin_Bullet_Uipi}" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <Button Content="以管理员身份重启" Padding="16,8" HorizontalAlignment="Left"
+                    <Button Content="{resources:Loc Env_Admin_Restart}" Padding="16,8" HorizontalAlignment="Left"
                             Command="{Binding RestartAsAdministratorCommand}"
                             Visibility="{Binding IsAdministrator, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
                 </StackPanel>
@@ -69,31 +70,31 @@
                     BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,18,0,0">
                 <StackPanel>
                     <DockPanel LastChildFill="False" Margin="0,0,0,12">
-                        <TextBlock Text="ETW 底层捕获服务" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" DockPanel.Dock="Left"/>
+                        <TextBlock Text="{resources:Loc Env_Etw_Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" DockPanel.Dock="Left"/>
                         <Border Background="{Binding EtwStatusBadgeBgColor, Converter={StaticResource ThemeBrushConverter}}" BorderBrush="{Binding EtwStatusBadgeBorderColor, Converter={StaticResource ThemeBrushConverter}}" BorderThickness="1" CornerRadius="10" Padding="10,3" DockPanel.Dock="Right">
                             <TextBlock Text="{Binding EtwStatusBadgeText}" Foreground="{Binding EtwStatusBadgeColor, Converter={StaticResource ThemeBrushConverter}}" FontSize="12" FontWeight="Medium"/>
                         </Border>
                     </DockPanel>
-                    <TextBlock Text="应用启动时准备 ETW，连接遥控器后补充标准 HID 未交付的按键。必要时可由独立的提权进程运行捕获。"
+                    <TextBlock Text="{resources:Loc Env_Etw_Intro}"
                                Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <TextBlock Text="{Binding EtwStatusDescription}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                     <Border Height="1" Background="{DynamicResource BorderColorBrush}" Margin="0,2,0,12"/>
                     <DockPanel LastChildFill="False" Margin="0,0,0,8">
-                        <TextBlock Text="BthPort 注册表设置" FontWeight="SemiBold"
+                        <TextBlock Text="{resources:Loc Env_BthPort_Title}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}" DockPanel.Dock="Left"/>
                         <TextBlock Text="{Binding BthPortRegistryStatus}" Foreground="{DynamicResource SecondaryTextBrush}"
                                    FontSize="13" VerticalAlignment="Center" DockPanel.Dock="Right"/>
                     </DockPanel>
-                    <TextBlock Text="BthPort 设置让 ETW 获得完整的按键报告。"
+                    <TextBlock Text="{resources:Loc Env_BthPort_Desc}"
                                Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                    <TextBlock Text="注册表尚未配置。请先在上方以管理员身份重启 Remote Buddy。"
+                    <TextBlock Text="{resources:Loc Env_BthPort_NeedAdmin}"
                                Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,8"
                                Visibility="{Binding BthPortRestartNeedsElevation, Converter={StaticResource BoolToVisibilityConverter}}"/>
                     <StackPanel Visibility="{Binding ShowRestartBluetooth, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <TextBlock Text="重启蓝牙可应用 BthPort 设置或尝试恢复完整的按键捕获。已连接的蓝牙设备会短暂断开。"
+                        <TextBlock Text="{resources:Loc Env_BthPort_RestartHint}"
                                    Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                        <Button Content="一键重启蓝牙" Padding="14,8" HorizontalAlignment="Left"
+                        <Button Content="{resources:Loc Env_BthPort_RestartBtn}" Padding="14,8" HorizontalAlignment="Left"
                                 Command="{Binding RestartBluetoothCommand}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding BluetoothRestartStatus}" Foreground="{DynamicResource SecondaryTextBrush}"

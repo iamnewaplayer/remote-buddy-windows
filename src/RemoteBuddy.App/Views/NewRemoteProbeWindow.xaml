@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:diag="clr-namespace:RemoteBuddy.Core.Diagnostics;assembly=RemoteBuddy.Core"
-        Title="检测新遥控器 - Remote Buddy"
+        xmlns:resources="clr-namespace:RemoteBuddy.App.Resources"
+        Title="{resources:Loc Probe_WindowTitle}"
         Width="820" Height="680" MinWidth="740" MinHeight="600"
         Icon="pack://application:,,,/RemoteBuddy.App;component/Resources/app.ico"
         WindowStartupLocation="CenterOwner"
@@ -21,12 +22,12 @@
         <!-- Header -->
         <Border Grid.Row="0" Padding="20,14" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="0,0,0,1">
             <DockPanel LastChildFill="True">
-                <Button DockPanel.Dock="Right" Content="关闭" Padding="12,6" VerticalAlignment="Center" Click="OnCloseClick"/>
+                <Button DockPanel.Dock="Right" Content="{resources:Loc Common_Close}" Padding="12,6" VerticalAlignment="Center" Click="OnCloseClick"/>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="📡" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center"/>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="检测新遥控器" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                        <TextBlock Text="按步骤采集遥控器信息并生成纯文本日志，以便远程适配。" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0"/>
+                        <TextBlock Text="{resources:Loc Probe_Title}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                        <TextBlock Text="{resources:Loc Probe_Subtitle}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0"/>
                     </StackPanel>
                 </StackPanel>
             </DockPanel>
@@ -61,27 +62,27 @@
             <StackPanel>
                 <!-- Step 1: Select Device -->
                 <StackPanel Visibility="{Binding IsSelectDeviceStep, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock Text="请先在 Windows「设置 → 蓝牙和其他设备」中将新遥控器配对并连接，然后点击“刷新设备”并在下方选中对应的蓝牙与 HID 设备。"
+                    <TextBlock Text="{resources:Loc Probe_Step1_Intro}"
                                Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                     <DockPanel Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                            <Button Content="打开蓝牙设置" Padding="10,5" Margin="0,0,8,0" Command="{Binding OpenBluetoothSettingsCommand}"/>
-                            <Button Content="🔄 刷新设备" Padding="12,5" Command="{Binding RefreshDevicesCommand}"/>
+                            <Button Content="{resources:Loc Probe_OpenBtSettings}" Padding="10,5" Margin="0,0,8,0" Command="{Binding OpenBluetoothSettingsCommand}"/>
+                            <Button Content="{resources:Loc Probe_RefreshDevices}" Padding="12,5" Command="{Binding RefreshDevicesCommand}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="12" Padding="10,4" Margin="0,0,8,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
                                              Fill="{Binding IsBluetoothAvailable, Converter={StaticResource BoolToBrushConverter}}"/>
-                                    <TextBlock Text="系统蓝牙" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                    <TextBlock Text="{resources:Loc Probe_Badge_SystemBt}" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"/>
                                 </StackPanel>
                             </Border>
                             <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="12" Padding="10,4">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
                                              Fill="{Binding IsAdministrator, Converter={StaticResource BoolToBrushConverter}}"/>
-                                    <TextBlock Text="管理员权限 (ETW)" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                    <TextBlock Text="{resources:Loc Probe_Badge_AdminEtw}" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -94,26 +95,26 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="遥控器品牌与名称（选填）" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{resources:Loc Probe_BrandLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
                             <TextBox Text="{Binding UserBrandName, UpdateSourceTrigger=PropertyChanged}" Padding="8,6"
-                                     ToolTip="例如：Google Chromecast 4K Remote / 小米电视遥控器"/>
+                                     ToolTip="{resources:Loc Probe_BrandTip}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="遥控器型号（选填，建议看电池仓铭牌）" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{resources:Loc Probe_ModelLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
                             <TextBox Text="{Binding UserModelLabel, UpdateSourceTrigger=PropertyChanged}" Padding="8,6"
-                                     ToolTip="例如：GY3LE / G9N9N"/>
+                                     ToolTip="{resources:Loc Probe_ModelTip}"/>
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Text="补充文字描述（选填）" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{resources:Loc Probe_NotesLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
                     <TextBox Text="{Binding UserNotes, UpdateSourceTrigger=PropertyChanged}" Padding="8,6" Height="52"
                              AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,14"
-                             ToolTip="可描述遥控器外观、特殊按键位置、原配电视上语音键操作方式等"/>
+                             ToolTip="{resources:Loc Probe_NotesTip}"/>
 
                     <Border Height="1" Background="{DynamicResource BorderColorBrush}" Margin="0,0,0,12"/>
 
-                    <TextBlock Text="已配对的蓝牙 BLE 设备" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
-                    <TextBlock Text="未发现已配对的 BLE 设备。请先在 Windows 蓝牙设置中完成配对，按一下任意键唤醒后再点击“刷新设备”。"
+                    <TextBlock Text="{resources:Loc Probe_BleListTitle}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                    <TextBlock Text="{resources:Loc Probe_BleListEmpty}"
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
                                Visibility="{Binding HasBleCandidates, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
                     <ListBox ItemsSource="{Binding BleCandidates}" SelectedItem="{Binding SelectedBleCandidate, Mode=TwoWay}"
@@ -157,8 +158,8 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <TextBlock Text="已连接的蓝牙 HID 按键设备" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
-                    <TextBlock Text="未发现蓝牙 HID 设备。请确认遥控器已在 Windows 中配对且处于唤醒状态。"
+                    <TextBlock Text="{resources:Loc Probe_HidListTitle}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                    <TextBlock Text="{resources:Loc Probe_HidListEmpty}"
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"
                                Visibility="{Binding HasHidCandidates, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
                     <ListBox ItemsSource="{Binding HidCandidates}" SelectedItem="{Binding SelectedHidCandidate, Mode=TwoWay}"
@@ -203,7 +204,7 @@
                 <!-- Step 2: Bluetooth Probe -->
                 <StackPanel Visibility="{Binding IsProbeBluetoothStep, Converter={StaticResource BoolToVisibilityConverter}}">
                     <DockPanel Margin="0,0,0,14">
-                        <Button DockPanel.Dock="Right" Content="重新探测" Command="{Binding RetryBleProbeCommand}" Padding="12,5"/>
+                        <Button DockPanel.Dock="Right" Content="{resources:Loc Probe_RetryBle}" Command="{Binding RetryBleProbeCommand}" Padding="12,5"/>
                         <TextBlock Text="{Binding BleStatusText}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Foreground="{Binding BleStatusColorHex, Converter={StaticResource ThemeBrushConverter}}"/>
                     </DockPanel>
@@ -211,7 +212,7 @@
                     <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="160"/>
+                                <ColumnDefinition Width="180"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
@@ -224,25 +225,25 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="BLE 名称" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{resources:Loc Probe_Ble_Name}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
                             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding BleSummaryName}" FontFamily="Consolas" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4"/>
 
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="蓝牙地址" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{resources:Loc Probe_Ble_Address}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BleSummaryAddress}" FontFamily="Consolas" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4"/>
 
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="PnP ID (2A50)" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{resources:Loc Probe_Ble_PnpId}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
                             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BleSummaryPnpId}" FontFamily="Consolas" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4"/>
 
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="固件版本 (2A26)" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="{resources:Loc Probe_Ble_Firmware}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
                             <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BleSummaryFirmware}" FontFamily="Consolas" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4"/>
 
-                            <TextBlock Grid.Row="4" Grid.Column="0" Text="制造商 (2A29)" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="{resources:Loc Probe_Ble_Manufacturer}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
                             <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding BleSummaryManufacturer}" FontFamily="Consolas" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4"/>
 
-                            <TextBlock Grid.Row="5" Grid.Column="0" Text="GATT 服务数" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="{resources:Loc Probe_Ble_ServiceCount}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
                             <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding BleSummaryServiceCount}" FontFamily="Consolas" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4"/>
 
-                            <TextBlock Grid.Row="6" Grid.Column="0" Text="ATVV 语音服务" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
+                            <TextBlock Grid.Row="6" Grid.Column="0" Text="{resources:Loc Probe_Ble_Atvv}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4"/>
                             <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding BleSummaryAtvv}" FontFamily="Consolas" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" Margin="0,4"/>
                         </Grid>
                     </Border>
@@ -250,7 +251,7 @@
 
                 <!-- Step 3: Standard Buttons -->
                 <StackPanel Visibility="{Binding IsStandardButtonsStep, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock Text="请对下方 12 颗普通标配按键逐一检测（按下实体键、标记“按了无反应”或“无此按钮”），全部有明确结果后才可继续。语音键将在后面的“语音协议”步骤中单独检测。"
+                    <TextBlock Text="{resources:Loc Probe_Std_Intro}"
                                Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
                     <TextBlock Text="{Binding HidCaptureError}" Foreground="{DynamicResource Palette_FFB347}" FontSize="12" Margin="0,0,0,8"
@@ -259,18 +260,18 @@
                     <DockPanel Margin="0,0,0,10">
                         <TextBlock DockPanel.Dock="Right" Text="{Binding StandardProgressText}" FontWeight="SemiBold"
                                    Foreground="{Binding AllStandardButtonsResolved, Converter={StaticResource BoolToBrushConverter}}"/>
-                        <TextBlock Text="标配按键（必检或标记无此按钮）" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                        <TextBlock Text="{resources:Loc Probe_Std_Header}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
                     </DockPanel>
 
                     <Border Background="{DynamicResource Palette_1B2B3F}" BorderBrush="{DynamicResource Palette_2F5987}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Button Content="按了无反应" Padding="10,5" Margin="0,0,6,0" Command="{Binding MarkActiveButtonNoResponseCommand}"/>
-                                <Button Content="无此按钮" Padding="10,5" Margin="0,0,6,0" Command="{Binding MarkActiveButtonNotPresentCommand}"/>
-                                <Button Content="清除" Padding="10,5" Command="{Binding ClearActiveButtonCommand}"/>
+                                <Button Content="{resources:Loc Probe_MarkNoResponse}" Padding="10,5" Margin="0,0,6,0" Command="{Binding MarkActiveButtonNoResponseCommand}"/>
+                                <Button Content="{resources:Loc Probe_MarkNotPresent}" Padding="10,5" Margin="0,0,6,0" Command="{Binding MarkActiveButtonNotPresentCommand}"/>
+                                <Button Content="{resources:Loc Common_Clear}" Padding="10,5" Command="{Binding ClearActiveButtonCommand}"/>
                             </StackPanel>
                             <TextBlock VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"
-                                       Text="{Binding ActiveButtonDisplayName, StringFormat='当前采集：{0}'}"/>
+                                       Text="{Binding ActiveButtonCaptureDisplay}"/>
                         </DockPanel>
                     </Border>
 
@@ -305,7 +306,7 @@
                     <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,12"
                             Visibility="{Binding HasRecentEvents, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
-                            <TextBlock Text="最近捕获的键码与 HID 报文" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{resources:Loc Probe_RecentEvents}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4"/>
                             <ItemsControl ItemsSource="{Binding RecentCapturedEventLines}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -324,25 +325,25 @@
                             </Button>
 
                             <StackPanel Margin="0,10,0,0" Visibility="{Binding IsEtwRecoveryExpanded, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <TextBlock Text="部分蓝牙遥控器（如 Google G9N9N 0x011B 或带私有短报文的遥控器）发出的按键报文会被 Windows HID 驱动截断。开启下方开关后，将通过 BthPort ETW 捕获原始 ATT 报文（需管理员权限，退出向导自动停止）。"
+                                <TextBlock Text="{resources:Loc Probe_Etw_Body}"
                                            FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-                                <CheckBox Content="启用 BthPort ETW 蓝牙底层捕获" IsChecked="{Binding EtwCaptureEnabled, Mode=TwoWay}"
+                                <CheckBox Content="{resources:Loc Probe_Etw_Toggle}" IsChecked="{Binding EtwCaptureEnabled, Mode=TwoWay}"
                                           Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="SemiBold" Margin="0,0,0,6"/>
 
-                                <TextBlock Text="{Binding EtwStatusText, StringFormat='ETW 状态：{0}'}" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
-                                <TextBlock Text="检测到部分 ETW 报文被 Windows 截断（redacted）。请点击下方“配置 BthPort 注册表”并重启蓝牙适配器或重启 Windows。"
+                                <TextBlock Text="{Binding EtwStatusDisplay}" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="{resources:Loc Probe_Etw_Redacted}"
                                            FontSize="12" Foreground="{DynamicResource Palette_FFB347}" TextWrapping="Wrap" Margin="0,0,0,6"
                                            Visibility="{Binding EtwRedactedObserved, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <TextBlock Text="{Binding EtwActionStatusMessage}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
                                            Visibility="{Binding EtwActionStatusMessage, Converter={StaticResource StringToVisibilityConverter}}"/>
 
                                 <WrapPanel>
-                                    <Button Content="配置 BthPort 注册表" Padding="10,4" Margin="0,0,8,4" Command="{Binding ConfigureBthPortRegistryCommand}"/>
-                                    <Button Content="重启蓝牙适配器" Padding="10,4" Margin="0,0,8,4" Command="{Binding RestartBluetoothAdapterCommand}"/>
-                                    <Button Content="以管理员重启" Padding="10,4" Margin="0,0,8,4" Command="{Binding RestartAsAdministratorCommand}"
+                                    <Button Content="{resources:Loc Probe_Etw_ConfigRegistry}" Padding="10,4" Margin="0,0,8,4" Command="{Binding ConfigureBthPortRegistryCommand}"/>
+                                    <Button Content="{resources:Loc Probe_Etw_RestartBt}" Padding="10,4" Margin="0,0,8,4" Command="{Binding RestartBluetoothAdapterCommand}"/>
+                                    <Button Content="{resources:Loc Probe_Etw_RestartAdmin}" Padding="10,4" Margin="0,0,8,4" Command="{Binding RestartAsAdministratorCommand}"
                                             Visibility="{Binding IsAdministrator, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
-                                    <Button Content="重新检测状态" Padding="10,4" Margin="0,0,0,4" Command="{Binding RefreshEtwStatusCommand}"/>
+                                    <Button Content="{resources:Loc Probe_Etw_Refresh}" Padding="10,4" Margin="0,0,0,4" Command="{Binding RefreshEtwStatusCommand}"/>
                                 </WrapPanel>
                             </StackPanel>
                         </StackPanel>
@@ -352,7 +353,7 @@
                 <!-- Step 4: Custom Buttons -->
                 <StackPanel Visibility="{Binding IsCustomButtonsStep, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel Visibility="{Binding HasCustomButtonItems, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,12">
-                        <TextBlock Text="已录入的其他按键" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                        <TextBlock Text="{resources:Loc Probe_Custom_Recorded}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
                         <ItemsControl ItemsSource="{Binding CustomButtonItems}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -382,11 +383,11 @@
                     </StackPanel>
 
                     <DockPanel Margin="0,0,0,10">
-                        <Button DockPanel.Dock="Right" Content="录入按钮" Padding="12,6" Command="{Binding BeginFreeformCaptureCommand}"
+                        <Button DockPanel.Dock="Right" Content="{resources:Loc Probe_Custom_Begin}" Padding="12,6" Command="{Binding BeginFreeformCaptureCommand}"
                                 Visibility="{Binding IsCapturingFreeformButton, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
                         <StackPanel>
-                            <TextBlock Text="自由录入其他按键" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <TextBlock Text="点击“录入按钮”，按下实体遥控器上的任意额外按键（如星号键、YouTube、Netflix、信源键）并输入名称描述后点“保存”。"
+                            <TextBlock Text="{resources:Loc Probe_Custom_Title}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <TextBlock Text="{resources:Loc Probe_Custom_Desc}"
                                        FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
                     </DockPanel>
@@ -395,17 +396,17 @@
                             Visibility="{Binding IsCapturingFreeformButton, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
-                                <Button DockPanel.Dock="Right" Content="清除" Padding="10,4" Command="{Binding ClearFreeformCaptureCommand}"/>
-                                <TextBlock Text="● 请直接按下遥控器上的该按键，再在下方输入文字描述：" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" Content="{resources:Loc Common_Clear}" Padding="10,4" Command="{Binding ClearFreeformCaptureCommand}"/>
+                                <TextBlock Text="{resources:Loc Probe_Custom_Prompt}" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" VerticalAlignment="Center"/>
                             </DockPanel>
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
-                                    <Button Content="保存" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="14,6" Margin="0,0,6,0"
+                                    <Button Content="{resources:Loc Common_Save}" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="14,6" Margin="0,0,6,0"
                                             Command="{Binding CommitFreeformButtonCommand}" IsEnabled="{Binding CanSaveFreeformButton}"/>
-                                    <Button Content="取消" Padding="12,6" Command="{Binding CancelFreeformCaptureCommand}"/>
+                                    <Button Content="{resources:Loc Common_Cancel}" Padding="12,6" Command="{Binding CancelFreeformCaptureCommand}"/>
                                 </StackPanel>
                                 <TextBox Text="{Binding FreeformButtonLabel, UpdateSourceTrigger=PropertyChanged}" Padding="8,6"
-                                         ToolTip="例如：星号自定义键 / YouTube / 信源键"/>
+                                         ToolTip="{resources:Loc Probe_Custom_NameTip}"/>
                             </DockPanel>
                         </StackPanel>
                     </Border>
@@ -413,7 +414,7 @@
                     <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="6" Padding="10"
                             Visibility="{Binding HasRecentEvents, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
-                            <TextBlock Text="最近捕获的键码与 HID 报文" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{resources:Loc Probe_RecentEvents}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4"/>
                             <ItemsControl ItemsSource="{Binding RecentCapturedEventLines}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -427,9 +428,9 @@
 
                 <!-- Step 5: Voice Protocol -->
                 <StackPanel Visibility="{Binding IsCaptureVoiceStep, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock Text="请依次完成下方三项测试，帮助我们判断该遥控器是否支持点按模式、长按模式以及由电脑软件端主动开麦。"
+                    <TextBlock Text="{resources:Loc Probe_Voice_Intro}"
                                Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                    <TextBlock Text="🔒 隐私说明：仅记录控制指令与音频包数量/长度/时长等协议统计，不保存任何录音或转写文本。"
+                    <TextBlock Text="{resources:Loc Probe_Voice_Privacy}"
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                     <!-- Test 1: Tap Mode -->
@@ -437,20 +438,20 @@
                         <StackPanel>
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <Button Content="开始测试" Padding="12,5" Command="{Binding StartVoiceTestCommand}" CommandParameter="{x:Static diag:NewRemoteProbeVoiceTestMode.TapMode}"
+                                    <Button Content="{resources:Loc Probe_Voice_StartTest}" Padding="12,5" Command="{Binding StartVoiceTestCommand}" CommandParameter="{x:Static diag:NewRemoteProbeVoiceTestMode.TapMode}"
                                             Visibility="{Binding IsTapVoiceActive, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
-                                    <Button Content="停止测试" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="12,5" Command="{Binding StopVoiceTestCommand}"
+                                    <Button Content="{resources:Loc Probe_Voice_StopTest}" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="12,5" Command="{Binding StopVoiceTestCommand}"
                                             Visibility="{Binding IsTapVoiceActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Text="测试 1：点按模式（短按松开）" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                    <TextBlock Text="点击“开始测试”，短按一下语音键并立刻松开，等待 2–3 秒观察音频是否持续传输；如果仍在传输，请再短按一下语音键停止，最后点击“停止测试”。"
+                                    <TextBlock Text="{resources:Loc Probe_Voice_TapTitle}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                    <TextBlock Text="{resources:Loc Probe_Voice_TapDesc}"
                                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </DockPanel>
                             <DockPanel Margin="0,8,0,0">
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding TapVoiceStatsText}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="正在监听遥控器语音键与蓝牙通知…" FontSize="12" Foreground="{DynamicResource Palette_4DA6FF}"
+                                <TextBlock Text="{resources:Loc Probe_Voice_Listening}" FontSize="12" Foreground="{DynamicResource Palette_4DA6FF}"
                                            Visibility="{Binding IsTapVoiceActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <TextBlock Text="{Binding TapVoiceResultText}" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{Binding TapVoiceResultColorHex, Converter={StaticResource ThemeBrushConverter}}"
@@ -464,20 +465,20 @@
                         <StackPanel>
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <Button Content="开始测试" Padding="12,5" Command="{Binding StartVoiceTestCommand}" CommandParameter="{x:Static diag:NewRemoteProbeVoiceTestMode.HoldMode}"
+                                    <Button Content="{resources:Loc Probe_Voice_StartTest}" Padding="12,5" Command="{Binding StartVoiceTestCommand}" CommandParameter="{x:Static diag:NewRemoteProbeVoiceTestMode.HoldMode}"
                                             Visibility="{Binding IsHoldVoiceActive, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
-                                    <Button Content="停止测试" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="12,5" Command="{Binding StopVoiceTestCommand}"
+                                    <Button Content="{resources:Loc Probe_Voice_StopTest}" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="12,5" Command="{Binding StopVoiceTestCommand}"
                                             Visibility="{Binding IsHoldVoiceActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Text="测试 2：长按模式（按住说话）" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                    <TextBlock Text="点击“开始测试”，按住语音键保持 2–3 秒再松开，然后点击“停止测试”。"
+                                    <TextBlock Text="{resources:Loc Probe_Voice_HoldTitle}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                    <TextBlock Text="{resources:Loc Probe_Voice_HoldDesc}"
                                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </DockPanel>
                             <DockPanel Margin="0,8,0,0">
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding HoldVoiceStatsText}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="正在监听遥控器语音键与蓝牙通知…" FontSize="12" Foreground="{DynamicResource Palette_4DA6FF}"
+                                <TextBlock Text="{resources:Loc Probe_Voice_Listening}" FontSize="12" Foreground="{DynamicResource Palette_4DA6FF}"
                                            Visibility="{Binding IsHoldVoiceActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <TextBlock Text="{Binding HoldVoiceResultText}" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{Binding HoldVoiceResultColorHex, Converter={StaticResource ThemeBrushConverter}}"
@@ -491,20 +492,20 @@
                         <StackPanel>
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <Button Content="开始测试" Padding="12,5" Command="{Binding StartVoiceTestCommand}" CommandParameter="{x:Static diag:NewRemoteProbeVoiceTestMode.HostInitiatedMicOpen}"
+                                    <Button Content="{resources:Loc Probe_Voice_StartTest}" Padding="12,5" Command="{Binding StartVoiceTestCommand}" CommandParameter="{x:Static diag:NewRemoteProbeVoiceTestMode.HostInitiatedMicOpen}"
                                             Visibility="{Binding IsHostOpenVoiceActive, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
-                                    <Button Content="停止测试" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="12,5" Command="{Binding StopVoiceTestCommand}"
+                                    <Button Content="{resources:Loc Probe_Voice_StopTest}" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="12,5" Command="{Binding StopVoiceTestCommand}"
                                             Visibility="{Binding IsHostOpenVoiceActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Text="测试 3：软件端主动开麦（Host MIC_OPEN）" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                    <TextBlock Text="不要按遥控器任何键，直接点击“开始测试”由电脑发送开麦指令，等待 2 秒观察是否收到音频流或错误码，再点击“停止测试”。"
+                                    <TextBlock Text="{resources:Loc Probe_Voice_HostOpenTitle}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                    <TextBlock Text="{resources:Loc Probe_Voice_HostOpenDesc}"
                                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </DockPanel>
                             <DockPanel Margin="0,8,0,0">
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding HostOpenVoiceStatsText}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Text="正在监听蓝牙控制帧与音频流…" FontSize="12" Foreground="{DynamicResource Palette_4DA6FF}"
+                                <TextBlock Text="{resources:Loc Probe_Voice_ListeningHost}" FontSize="12" Foreground="{DynamicResource Palette_4DA6FF}"
                                            Visibility="{Binding IsHostOpenVoiceActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <TextBlock Text="{Binding HostOpenVoiceResultText}" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{Binding HostOpenVoiceResultColorHex, Converter={StaticResource ThemeBrushConverter}}"
@@ -516,15 +517,15 @@
 
                 <!-- Step 6: Review & Export -->
                 <StackPanel Visibility="{Binding IsReviewAndExportStep, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock Text="检测完成。请复制下方完整文本日志，或保存为 .log 文件后粘贴/上传到 GitHub Issue 中。"
+                    <TextBlock Text="{resources:Loc Probe_Export_Intro}"
                                Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Button Content="📋 复制日志" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="14,7" Margin="0,0,8,0"
+                        <Button Content="{resources:Loc Probe_Export_Copy}" Background="{DynamicResource Palette_007ACC}" Foreground="White" Padding="14,7" Margin="0,0,8,0"
                                 Command="{Binding CopyLogCommand}"/>
-                        <Button Content="💾 保存 .log 文件…" Padding="14,7" Margin="0,0,8,0"
+                        <Button Content="{resources:Loc Probe_Export_Save}" Padding="14,7" Margin="0,0,8,0"
                                 Command="{Binding SaveLogFileCommand}"/>
-                        <Button Content="🌐 前往 GitHub 提交 Issue" Padding="14,7"
+                        <Button Content="{resources:Loc Probe_Export_OpenIssue}" Padding="14,7"
                                 Command="{Binding OpenGitHubIssueCommand}"/>
                     </StackPanel>
 
@@ -541,9 +542,9 @@
         <!-- Footer -->
         <Border Grid.Row="3" Padding="20,12" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="0,1,0,0">
             <DockPanel LastChildFill="False">
-                <Button DockPanel.Dock="Left" Content="上一步" Width="100" Command="{Binding PreviousStepCommand}"
+                <Button DockPanel.Dock="Left" Content="{resources:Loc Common_Previous}" MinWidth="100" Padding="14,6" Command="{Binding PreviousStepCommand}"
                         Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                <Button DockPanel.Dock="Right" Content="{Binding NextButtonLabel}" MinWidth="120" Background="{DynamicResource Palette_007ACC}" Foreground="White"
+                <Button DockPanel.Dock="Right" Content="{Binding NextButtonLabel}" MinWidth="120" Padding="14,6" Background="{DynamicResource Palette_007ACC}" Foreground="White"
                         Command="{Binding NextStepCommand}" IsEnabled="{Binding CanProceed}"/>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding RemainingStandardHintText}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
                            VerticalAlignment="Center" Margin="0,0,12,0"

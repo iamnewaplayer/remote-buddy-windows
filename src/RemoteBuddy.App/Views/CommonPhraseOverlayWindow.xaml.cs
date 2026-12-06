@@ -9,6 +9,7 @@ using System.Windows.Media;
 using RemoteBuddy.App.Resources;
 using RemoteBuddy.App.ViewModels;
 using RemoteBuddy.Core.Config;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.App.Views;
@@ -88,11 +89,12 @@ public partial class CommonPhraseOverlayWindow : Window
         BtnRight.Tag = RemoteButton.Right;
         BtnOk.Tag = RemoteButton.Ok;
 
-        LabelUp.Text = store.GetPhrase(RemoteButton.Up)?.Label ?? "未分配";
-        LabelDown.Text = store.GetPhrase(RemoteButton.Down)?.Label ?? "未分配";
-        LabelLeft.Text = store.GetPhrase(RemoteButton.Left)?.Label ?? "未分配";
-        LabelRight.Text = store.GetPhrase(RemoteButton.Right)?.Label ?? "未分配";
-        LabelOk.Text = store.GetPhrase(RemoteButton.Ok)?.Label ?? "未分配";
+        string unassigned = AppLocalization.Get("CommonPhrases_Unassigned");
+        LabelUp.Text = store.GetPhrase(RemoteButton.Up)?.Label ?? unassigned;
+        LabelDown.Text = store.GetPhrase(RemoteButton.Down)?.Label ?? unassigned;
+        LabelLeft.Text = store.GetPhrase(RemoteButton.Left)?.Label ?? unassigned;
+        LabelRight.Text = store.GetPhrase(RemoteButton.Right)?.Label ?? unassigned;
+        LabelOk.Text = store.GetPhrase(RemoteButton.Ok)?.Label ?? unassigned;
 
         ExtraRowsPanel.Children.Clear();
         foreach (var row in CommonPhraseStore.GetExtraButtonRows(model))
@@ -125,7 +127,7 @@ public partial class CommonPhraseOverlayWindow : Window
                 });
                 stack.Children.Add(new TextBlock
                 {
-                    Text = store.GetPhrase(btn)?.Label ?? "未分配",
+                    Text = store.GetPhrase(btn)?.Label ?? unassigned,
                     FontSize = 11.5,
                     Foreground = UiTheme.Brush("#D0D5DF"),
                     TextTrimming = TextTrimming.CharacterEllipsis,

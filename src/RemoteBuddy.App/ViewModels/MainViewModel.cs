@@ -9,6 +9,7 @@ using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
 using RemoteBuddy.Platform.Windows.Bluetooth;
@@ -316,7 +317,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private bool _isConnected = false;
 
     [ObservableProperty]
-    private string _connectedDeviceName = "未连接设备";
+    private string _connectedDeviceName = AppLocalization.Get("Sidebar_NoDevice");
 
     [ObservableProperty]
     private float _currentAudioLevel = 0f;
@@ -340,18 +341,26 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private EtwCaptureStatus _etwCaptureStatus = EtwCaptureStatus.Idle;
 
     private enum WarningKind { None, Audio, Etw, UsbKeyboard, TruncatedInput, EtwSilent }
+    private enum TruncatedBannerVariant { Pending, Admin, NeedAdmin, BtRestartFailed }
     private WarningKind _activeWarningKind;
+    private bool _truncatedBannerActionIsElevation;
+    private string? _activeWarningAudioReason;
+    private string? _activeWarningUsbMessageKey;
+    private string? _activeWarningUsbRecoveryKey;
+    private bool _activeWarningEtwSilentPrimary;
+    private TruncatedBannerVariant _activeTruncatedVariant;
+    private string? _activeBtRestartError;
     private bool _isRestartingBluetoothAdapter;
 
     public string EtwIndicatorText => EtwCaptureStatus switch
     {
-        EtwCaptureStatus.RunningInProcess or EtwCaptureStatus.RunningElevatedWorker when _isEtwStreamSilent => "ETW 按键捕获：未收到事件",
-        EtwCaptureStatus.RunningInProcess or EtwCaptureStatus.RunningElevatedWorker => "ETW 按键捕获：运行中",
-        EtwCaptureStatus.Starting => "ETW 按键捕获：启动中…",
-        EtwCaptureStatus.ElevationDeclined => "ETW 按键捕获：已拒绝提权",
-        EtwCaptureStatus.Disconnected => "ETW 按键捕获：已断开",
-        EtwCaptureStatus.Failed => "ETW 按键捕获：启动失败",
-        _ => "ETW 按键捕获：待机"
+        EtwCaptureStatus.RunningInProcess or EtwCaptureStatus.RunningElevatedWorker when _isEtwStreamSilent => AppLocalization.Get("Etw_Indicator_Silent"),
+        EtwCaptureStatus.RunningInProcess or EtwCaptureStatus.RunningElevatedWorker => AppLocalization.Get("Etw_Indicator_Running"),
+        EtwCaptureStatus.Starting => AppLocalization.Get("Etw_Indicator_Starting"),
+        EtwCaptureStatus.ElevationDeclined => AppLocalization.Get("Etw_Indicator_Declined"),
+        EtwCaptureStatus.Disconnected => AppLocalization.Get("Etw_Indicator_Disconnected"),
+        EtwCaptureStatus.Failed => AppLocalization.Get("Etw_Indicator_Failed"),
+        _ => AppLocalization.Get("Etw_Indicator_Idle")
     };
 
     public string EtwIndicatorColor => EtwCaptureStatus switch
@@ -448,8 +457,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
 
         _activeWarningKind = WarningKind.UsbKeyboard;
-        WarningBannerMessage = "当前以普通用户权限运行。使用豆包或 Chatterfly 语音前，请以管理员身份重启，应用会自动加载虚拟键盘驱动。其他遥控器功能仍可使用。";
-        WarningBannerActionText = "以管理员身份重启";
+        _activeWarningUsbMessageKey = "Warning_UsbKeyboardAdmin";
+        _activeWarningUsbRecoveryKey = "Warning_Action_RestartAdmin";
+        ApplyActiveWarningLocalization();
     }
 
     public bool IsMainWindowActive { get; set; }
@@ -544,6 +554,81 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _chromecastButtonReceiver.UnexpectedDisconnect += OnEtwUnexpectedDisconnect;
         _chromecastButtonReceiver.StatusChanged += OnEtwStatusChanged;
         _configService.SaveFailureChanged += OnSettingsSaveFailureChanged;
+        AppLocalization.LanguageChanged += OnAppLocalizationChanged;
+    }
+
+    private void OnAppLocalizationChanged() => RunOnUi(RefreshLocalization);
+
+    internal void RefreshLocalization()
+    {
+        UpdateConnectedDeviceName(false, string.Empty);
+        OnPropertyChanged(nameof(EtwIndicatorText));
+        OnPropertyChanged(nameof(TemporaryVoiceShortcutStatus));
+        if (_activeWarningKind != WarningKind.None)
+        {
+            if (_activeWarningKind == WarningKind.TruncatedInput && _isRestartingBluetoothAdapter)
+                WarningBannerMessage = AppLocalization.Get("Warning_Bt_Restarting");
+            else
+                ApplyActiveWarningLocalization();
+        }
+
+        GeneralVm.RefreshLocalization();
+        DevicesVm.RefreshLocalization();
+        MappingVm.RefreshLocalization();
+        CommonPhrasesVm.RefreshLocalization();
+        IntegrationsVm.RefreshLocalization();
+        EnvironmentVm.RefreshLocalization();
+        AppIntegrationVm.RefreshLocalization();
+        AboutVm.RefreshLocalization();
+        SettingsVm.RefreshLocalization();
+        _usbKeyboardDriver.RefreshLocalization();
+    }
+
+    private void ApplyActiveWarningLocalization()
+    {
+        switch (_activeWarningKind)
+        {
+            case WarningKind.UsbKeyboard:
+                WarningBannerMessage = AppLocalization.Get(_activeWarningUsbMessageKey ?? "Warning_UsbKeyboardAdmin");
+                WarningBannerActionText = AppLocalization.Get(_activeWarningUsbRecoveryKey ?? "Warning_Action_RestartAdmin");
+                break;
+            case WarningKind.Audio:
+                WarningBannerMessage = string.IsNullOrWhiteSpace(_activeWarningAudioReason)
+                    ? AppLocalization.Get("Warning_AudioOutput_NotReady")
+                    : AppLocalization.Format("Warning_AudioOutput_Failed", _activeWarningAudioReason);
+                WarningBannerActionText = AppLocalization.Get("Warning_Action_ViewDriver");
+                break;
+            case WarningKind.Etw:
+                WarningBannerMessage = EtwCaptureStatus switch
+                {
+                    EtwCaptureStatus.ElevationDeclined => AppLocalization.Get("Warning_Etw_Declined"),
+                    EtwCaptureStatus.Disconnected => AppLocalization.Get("Warning_Etw_Disconnected"),
+                    _ => AppLocalization.Get("Warning_Etw_Failed")
+                };
+                WarningBannerActionText = EtwCaptureStatus switch
+                {
+                    EtwCaptureStatus.ElevationDeclined => AppLocalization.Get("Warning_Action_Reelevate"),
+                    EtwCaptureStatus.Disconnected => AppLocalization.Get("Warning_Action_RestartService"),
+                    _ => AppLocalization.Get("Warning_Action_RetryStart")
+                };
+                break;
+            case WarningKind.EtwSilent:
+                WarningBannerMessage = AppLocalization.Get(_activeWarningEtwSilentPrimary
+                    ? "Warning_EtwSilent_Primary"
+                    : "Warning_EtwSilent_Supplementary");
+                WarningBannerActionText = string.Empty;
+                break;
+            case WarningKind.TruncatedInput:
+                (WarningBannerMessage, WarningBannerActionText) = _activeTruncatedVariant switch
+                {
+                    TruncatedBannerVariant.Pending => (AppLocalization.Get("Warning_Truncated_Pending"), AppLocalization.Get("Warning_Action_RestartBluetooth")),
+                    TruncatedBannerVariant.Admin => (AppLocalization.Get("Warning_Truncated_Admin"), AppLocalization.Get("Warning_Action_RestartBluetooth")),
+                    TruncatedBannerVariant.NeedAdmin => (AppLocalization.Get("Warning_Truncated_NeedAdmin"), AppLocalization.Get("Warning_Action_RestartAdmin")),
+                    TruncatedBannerVariant.BtRestartFailed => (AppLocalization.Format("Warning_Bt_RestartFailed", _activeBtRestartError ?? string.Empty), AppLocalization.Get("Warning_Action_RestartBluetooth")),
+                    _ => (string.Empty, string.Empty)
+                };
+                break;
+        }
     }
 
     private void OnSettingsSaveFailureChanged() => RunOnUi(() => OnPropertyChanged(nameof(HasSettingsSaveFailure)));
@@ -561,10 +646,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void OnAudioOutputFailed(ulong address, string reason) => RunOnUi(() =>
     {
         _activeWarningKind = WarningKind.Audio;
-        WarningBannerMessage = string.IsNullOrWhiteSpace(reason)
-            ? "虚拟音频输出未就绪，请检查 VB-CABLE 驱动是否已安装并启用。"
-            : $"语音音频输出失败：{reason}";
-        WarningBannerActionText = "查看驱动";
+        _activeWarningAudioReason = reason;
+        ApplyActiveWarningLocalization();
         EnvironmentVm.RefreshStatus();
     });
 
@@ -576,31 +659,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
         switch (status)
         {
             case EtwCaptureStatus.ElevationDeclined:
-                ClearEtwStreamSilentState(dismissWarningBanner: false);
-                _activeWarningKind = WarningKind.Etw;
-                WarningBannerMessage = "未授予管理员权限，ETW 按键捕获未启动。";
-                WarningBannerActionText = "重新提权";
-                break;
             case EtwCaptureStatus.Disconnected:
-                ClearEtwStreamSilentState(dismissWarningBanner: false);
-                _activeWarningKind = WarningKind.Etw;
-                WarningBannerMessage = "ETW 按键捕获服务已意外断开，部分遥控器实体按键可能暂时无响应。";
-                WarningBannerActionText = "重新启动";
-                break;
             case EtwCaptureStatus.Failed:
                 ClearEtwStreamSilentState(dismissWarningBanner: false);
                 _activeWarningKind = WarningKind.Etw;
-                WarningBannerMessage = "ETW 按键捕获服务启动失败，请重试或检查安全权限设置。";
-                WarningBannerActionText = "重试启动";
+                ApplyActiveWarningLocalization();
                 break;
             case EtwCaptureStatus.RunningInProcess:
             case EtwCaptureStatus.RunningElevatedWorker:
             case EtwCaptureStatus.Idle:
                 if (_activeWarningKind == WarningKind.Etw)
                 {
-                    _activeWarningKind = WarningKind.None;
-                    WarningBannerMessage = string.Empty;
-                    WarningBannerActionText = string.Empty;
+                    DismissWarningBanner();
                 }
                 break;
         }
@@ -613,6 +683,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public void DismissWarningBanner()
     {
         _activeWarningKind = WarningKind.None;
+        _truncatedBannerActionIsElevation = false;
         WarningBannerMessage = string.Empty;
         WarningBannerActionText = string.Empty;
     }
@@ -633,7 +704,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 RetryEtwCapture();
                 break;
             case WarningKind.TruncatedInput:
-                if (WarningBannerActionText == "以管理员身份重启")
+                if (_truncatedBannerActionIsElevation)
                     RestartAsAdministrator();
                 else
                     _ = RestartBluetoothAdapterFromBannerAsync();
@@ -646,7 +717,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (_isRestartingBluetoothAdapter) return;
         _isRestartingBluetoothAdapter = true;
         _activeWarningKind = WarningKind.TruncatedInput;
-        WarningBannerMessage = "正在重启系统蓝牙适配器以使 BthPort 设置生效，请稍候…";
+        _truncatedBannerActionIsElevation = false;
+        WarningBannerMessage = AppLocalization.Get("Warning_Bt_Restarting");
         WarningBannerActionText = string.Empty;
 
         try
@@ -655,15 +727,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (_activeWarningKind != WarningKind.TruncatedInput) return;
             WarningBannerMessage = message;
             bool configured = IsBthPortConfiguredForTest?.Invoke() ?? BthPortRegistryHelper.IsConfigured();
-            WarningBannerActionText = !success && !IsAdministratorForTest() && !configured
-                ? "以管理员身份重启"
+            _truncatedBannerActionIsElevation = !success && !IsAdministratorForTest() && !configured;
+            WarningBannerActionText = _truncatedBannerActionIsElevation
+                ? AppLocalization.Get("Warning_Action_RestartAdmin")
                 : string.Empty;
         }
         catch (Exception ex)
         {
             if (_activeWarningKind != WarningKind.TruncatedInput) return;
-            WarningBannerMessage = $"重启蓝牙适配器失败：{ex.Message}";
-            WarningBannerActionText = "重启蓝牙适配器";
+            _activeTruncatedVariant = TruncatedBannerVariant.BtRestartFailed;
+            _activeBtRestartError = ex.Message;
+            _truncatedBannerActionIsElevation = false;
+            ApplyActiveWarningLocalization();
         }
         finally
         {
@@ -692,7 +767,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var draft = onboarding.CreateElevationDraft();
         if (!draft.TrySave(_configService.ConfigFilePath, resumeId))
         {
-            onboarding.ValidationError = "无法暂存向导进度，请检查配置目录后重试。";
+            onboarding.ValidationError = AppLocalization.Get("Onboarding_Err_SaveElevationDraft");
             return false;
         }
 
@@ -1193,10 +1268,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             bool affectsPrimaryButtons = KnownRemotes().Any(d => liveAffected.Contains(d.BluetoothAddress) && d.IsG9N9N);
             _activeWarningKind = WarningKind.EtwSilent;
-            WarningBannerMessage = affectsPrimaryButtons
-                ? "Windows 蓝牙按键捕获通道（BthPort ETW）未收到事件，遥控器普通按键暂不可用（语音键不受影响）。请重启电脑以重新加载蓝牙驱动。"
-                : "Windows 蓝牙按键捕获通道（BthPort ETW）未收到事件，返回或音量等补充按键暂不可用（语音键不受影响）。请重启电脑以重新加载蓝牙驱动。";
-            WarningBannerActionText = string.Empty;
+            _activeWarningEtwSilentPrimary = affectsPrimaryButtons;
+            ApplyActiveWarningLocalization();
         });
     }
 
@@ -1292,19 +1365,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 _activeWarningKind = WarningKind.TruncatedInput;
                 if (justConfigured || configured)
                 {
-                    WarningBannerMessage = "检测到遥控器普通按键活动，但 Windows 未提供键码。请重启蓝牙适配器或重启电脑以使 BthPort 设置生效。";
-                    WarningBannerActionText = "重启蓝牙适配器";
+                    _activeTruncatedVariant = TruncatedBannerVariant.Pending;
+                    _truncatedBannerActionIsElevation = false;
                 }
                 else if (isAdmin)
                 {
-                    WarningBannerMessage = "检测到遥控器普通按键活动，但 Windows 省略了键码。请重启蓝牙适配器以写入并应用 BthPort 注册表设置。";
-                    WarningBannerActionText = "重启蓝牙适配器";
+                    _activeTruncatedVariant = TruncatedBannerVariant.Admin;
+                    _truncatedBannerActionIsElevation = false;
                 }
                 else
                 {
-                    WarningBannerMessage = "检测到遥控器普通按键活动，但 Windows 省略了键码。需要以管理员身份运行以写入 BthPort 注册表设置后重启蓝牙适配器。";
-                    WarningBannerActionText = "以管理员身份重启";
+                    _activeTruncatedVariant = TruncatedBannerVariant.NeedAdmin;
+                    _truncatedBannerActionIsElevation = true;
                 }
+                ApplyActiveWarningLocalization();
             }
         });
     }
@@ -1347,25 +1421,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnConnectionStatusChanged(ulong address, bool connected, string name) => RunOnUi(() =>
     {
-        bool anyConnected = _bluetoothManager.IsConnected;
-        IsConnected = anyConnected;
-        var connectedAddresses = _bluetoothManager.ConnectedDeviceAddresses;
-        if (!anyConnected)
-        {
-            ConnectedDeviceName = "未连接设备";
-        }
-        else if (connectedAddresses.Count > 1)
-        {
-            ConnectedDeviceName = $"已连接 {connectedAddresses.Count} 台遥控器";
-        }
-        else
-        {
-            ulong activeAddr = connectedAddresses.FirstOrDefault();
-            var activeDev = activeAddr != 0 ? KnownRemotes().FirstOrDefault(d => d.BluetoothAddress == activeAddr) : null;
-            ConnectedDeviceName = !string.IsNullOrEmpty(activeDev?.Name) ? activeDev.Name :
-                (!string.IsNullOrEmpty(_bluetoothManager.ConnectedDeviceName) ? _bluetoothManager.ConnectedDeviceName :
-                (connected && !string.IsNullOrEmpty(name) ? name : "已连接遥控器"));
-        }
+        var (anyConnected, connectedAddresses) = UpdateConnectedDeviceName(connected, name);
 
         if (!connected)
         {
@@ -2246,7 +2302,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (result == AppFocusResult.ForegroundChanged)
         {
             if (StopUndispatchedVoiceSession(session))
-                ActionFeedbackCenter.RecordFailure("voice_shortcut", "语音输入", "前台应用已切换，请在目标应用中重试。");
+                ActionFeedbackCenter.RecordFailure("voice_shortcut", AppLocalization.Get("Feedback_VoiceInput"), AppLocalization.Get("Feedback_Voice_ForegroundChanged"));
         }
         else if (IsVoiceLive())
             await StartVoiceShortcutAsync(session);
@@ -2331,24 +2387,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return (true, null);
         }
 
-        string message = session.UsesUsbIp
+        string messageKey = session.UsesUsbIp
             ? !administrator
-                ? "虚拟键盘需要管理员权限，请以管理员身份重新启动 Remote Buddy。"
+                ? "Feedback_Voice_UsbNeedAdmin"
                 : usbKeyboard == null
-                    ? "虚拟键盘未能自动激活，请查看「权限与驱动」中的状态后重试。"
-                    : "虚拟键盘未能发送语音快捷键，请检查驱动状态后重试。"
-            : "Windows 未能发送语音快捷键，请检查目标窗口权限与快捷键设置。";
-        string? recoveryText = session.UsesUsbIp ? administrator ? "打开权限与驱动" : "以管理员身份重启" : null;
+                    ? "Feedback_Voice_UsbNotReady"
+                    : "Feedback_Voice_UsbSendFailed"
+            : "Feedback_Voice_SendInputFailed";
+        string message = AppLocalization.Get(messageKey);
+        string? recoveryKey = session.UsesUsbIp ? (administrator ? "Warning_Action_OpenPermissions" : "Warning_Action_RestartAdmin") : null;
+        string? recoveryText = recoveryKey != null ? AppLocalization.Get(recoveryKey) : null;
         if (session.UsesUsbIp)
         {
             _usbKeyboardDriver.RefreshReadiness();
             _activeWarningKind = WarningKind.UsbKeyboard;
-            WarningBannerMessage = message;
-            WarningBannerActionText = recoveryText ?? string.Empty;
+            _activeWarningUsbMessageKey = messageKey;
+            _activeWarningUsbRecoveryKey = recoveryKey;
+            ApplyActiveWarningLocalization();
         }
         ActionFeedbackCenter.RecordFailure(
             actionId: "voice_shortcut",
-            actionName: "语音输入",
+            actionName: AppLocalization.Get("Feedback_VoiceInput"),
             reason: message,
             recoveryActionText: recoveryText,
             recoveryAction: session.UsesUsbIp ? ExecuteWarningBannerAction : null);
@@ -2369,8 +2428,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             ActionFeedbackCenter.RecordFailure(
                 actionId: "voice_shortcut_end",
-                actionName: "结束语音输入",
-                reason: $"{backend} 未能释放语音快捷键，请检查键盘状态后重试。");
+                actionName: AppLocalization.Get("Feedback_VoiceInputEnd"),
+                reason: AppLocalization.Format("Feedback_Voice_EndFailed", backend));
             if (session.UsesUsbIp) _usbKeyboardDriver.RefreshReadiness();
         }
     }
@@ -2608,7 +2667,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             case ButtonAction.CustomShortcut:
                 if (string.IsNullOrWhiteSpace(assignment.Shortcut))
                 {
-                    ActionFeedbackCenter.RecordFailure(feedbackActionId, feedbackActionName, "未设置快捷键，请在按键映射中重新配置。");
+                    ActionFeedbackCenter.RecordFailure(feedbackActionId, feedbackActionName, AppLocalization.Get("Feedback_Shortcut_Unconfigured"));
                 }
                 else
                 {
@@ -2661,7 +2720,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             case ButtonAction.TextSnippet:
                 if (string.IsNullOrEmpty(assignment.Text))
                 {
-                    ActionFeedbackCenter.RecordFailure(feedbackActionId, feedbackActionName, "未设置短语内容，请在按键映射中重新配置。");
+                    ActionFeedbackCenter.RecordFailure(feedbackActionId, feedbackActionName, AppLocalization.Get("Feedback_Snippet_Empty"));
                 }
                 else
                 {
@@ -2725,14 +2784,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (failureReported) return;
 
             bool isAdmin = IsAdministratorForTest();
-            string reason = isAdmin
-                ? "Windows 未接受此操作。请确认目标应用仍处于前台，或查看应用日志。"
-                : "操作失败，Windows 未接受此操作。如目标窗口以管理员身份运行，请以管理员身份运行 Remote Buddy 后重试。";
+            string reason = AppLocalization.Get(isAdmin ? "Feedback_Action_AdminRejected" : "Feedback_Action_NeedAdminRejected");
             ActionFeedbackCenter.RecordFailure(
                 feedbackActionId,
                 feedbackActionName,
                 reason,
-                isAdmin ? null : "以管理员身份重启",
+                isAdmin ? null : AppLocalization.Get("Warning_Action_RestartAdmin"),
                 isAdmin ? null : RestartAsAdministrator);
         }
     }
@@ -2742,7 +2799,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var target = AppComposerFocusForTest.CaptureForegroundForExplicitFocus();
         if (target == null)
         {
-            ActionFeedbackCenter.RecordFailure(nameof(ButtonAction.FocusInput), actionName, "当前前台窗口不支持自动聚焦输入框。");
+            ActionFeedbackCenter.RecordFailure(nameof(ButtonAction.FocusInput), actionName, AppLocalization.Get("Feedback_Focus_Unsupported"));
             return;
         }
         try
@@ -2754,12 +2811,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
             else if (result != AppFocusResult.ForegroundChanged)
             {
-                ActionFeedbackCenter.RecordFailure(nameof(ButtonAction.FocusInput), actionName, "未能定位到可输入的光标位置，请确认目标窗口处于前台后重试。");
+                ActionFeedbackCenter.RecordFailure(nameof(ButtonAction.FocusInput), actionName, AppLocalization.Get("Feedback_Focus_CaretNotFound"));
             }
         }
         catch
         {
-            ActionFeedbackCenter.RecordFailure(nameof(ButtonAction.FocusInput), actionName, "聚焦输入框失败，请确认目标窗口仍处于前台后重试。");
+            ActionFeedbackCenter.RecordFailure(nameof(ButtonAction.FocusInput), actionName, AppLocalization.Get("Feedback_Focus_Failed"));
         }
     }
 
@@ -2818,10 +2875,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (phrase != null && !string.IsNullOrEmpty(phrase.InsertionText))
         {
             bool inserted = CommonPhraseInserterForTest.InsertText(phrase.InsertionText, target);
+            string phraseActionName = AppLocalization.Get("Feedback_CommonPhrase_Action");
             if (inserted)
-                ActionFeedbackCenter.RecordSuccess("common_phrase", "输入常用语");
+                ActionFeedbackCenter.RecordSuccess("common_phrase", phraseActionName);
             else
-                ActionFeedbackCenter.RecordFailure("common_phrase", "输入常用语", "未能插入常用语，请确认目标输入框仍处于焦点状态。");
+                ActionFeedbackCenter.RecordFailure("common_phrase", phraseActionName, AppLocalization.Get("Feedback_CommonPhrase_Failed"));
         }
     }
 
@@ -2831,8 +2889,33 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ActivePageName = pageName;
     }
 
+    private (bool AnyConnected, IReadOnlyCollection<ulong> ConnectedAddresses) UpdateConnectedDeviceName(bool connected, string name)
+    {
+        bool anyConnected = _bluetoothManager.IsConnected;
+        IsConnected = anyConnected;
+        var connectedAddresses = _bluetoothManager.ConnectedDeviceAddresses;
+        if (!anyConnected)
+        {
+            ConnectedDeviceName = AppLocalization.Get("Sidebar_NoDevice");
+        }
+        else if (connectedAddresses.Count > 1)
+        {
+            ConnectedDeviceName = AppLocalization.Format("Sidebar_MultiDevices", connectedAddresses.Count);
+        }
+        else
+        {
+            ulong activeAddr = connectedAddresses.FirstOrDefault();
+            var activeDev = activeAddr != 0 ? KnownRemotes().FirstOrDefault(d => d.BluetoothAddress == activeAddr) : null;
+            ConnectedDeviceName = !string.IsNullOrEmpty(activeDev?.Name) ? activeDev.Name :
+                (!string.IsNullOrEmpty(_bluetoothManager.ConnectedDeviceName) ? _bluetoothManager.ConnectedDeviceName :
+                (connected && !string.IsNullOrEmpty(name) ? name : AppLocalization.Get("Sidebar_ConnectedFallback")));
+        }
+        return (anyConnected, connectedAddresses);
+    }
+
     public void Dispose()
     {
+        AppLocalization.LanguageChanged -= OnAppLocalizationChanged;
         _configService.SaveFailureChanged -= OnSettingsSaveFailureChanged;
         _bluetoothManager.ConnectionStatusChanged -= OnConnectionStatusChanged;
         _bluetoothManager.AudioLevelChanged -= OnAudioLevelChanged;

@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.Platform.Windows.Audio;
 
@@ -35,14 +36,14 @@ public static class VbCableInstaller
     public static async Task<string> InstallAsync(IProgress<string> progress)
     {
         if (!await InstallGate.WaitAsync(0))
-            return "VB-CABLE 安装正在进行。";
+            return AppLocalization.Get("Platform_VbCable_InProgress");
 
         DirectoryInfo? work = null;
         try
         {
             var beforeStatus = VirtualAudioAuditor.AuditCableInputDevice(forceRefresh: true);
             if (beforeStatus != DriverReadinessStatus.NotInstalled)
-                return "检测到已有 VB-CABLE，请查看驱动状态。";
+                return AppLocalization.Get("Platform_VbCable_AlreadyPresent");
 
             work = Directory.CreateTempSubdirectory("remote-buddy-vbcable-");
             byte[] package = await DownloadVerifiedAsync(Client, [Mirror, Official], Sha256, progress)
@@ -54,13 +55,13 @@ public static class VbCableInstaller
             {
                 Architecture.X64 => Path.Combine(work.FullName, "VBCABLE_Setup_x64.exe"),
                 Architecture.X86 => Path.Combine(work.FullName, "VBCABLE_Setup.exe"),
-                Architecture.Arm64 => throw new PlatformNotSupportedException("ARM64 Windows 暂不支持自动安装 x64 VB-CABLE 内核驱动，请前往 VB-Audio 官网确认兼容版本。"),
+                Architecture.Arm64 => throw new PlatformNotSupportedException(AppLocalization.Get("Platform_VbCable_Arm64Unsupported")),
                 _ => throw new PlatformNotSupportedException("This Windows architecture is unsupported.")
             };
             if (!File.Exists(installer))
                 throw new InvalidDataException("The package has no matching VB-CABLE installer.");
 
-            progress.Report("请确认 Windows 授权，并在 VB-CABLE 安装程序中选择 Install Driver。");
+            progress.Report(AppLocalization.Get("Platform_VbCable_Prompt"));
             using var process = Process.Start(new ProcessStartInfo(installer)
             {
                 UseShellExecute = true,
@@ -71,16 +72,16 @@ public static class VbCableInstaller
             if (process.ExitCode is not (0 or 1641 or 3010))
             {
                 AppLogger.Warn($"VB-CABLE installer exit code {process.ExitCode}.", nameof(VbCableInstaller));
-                return "VB-CABLE 安装程序未成功结束。请查看其提示后重试。";
+                return AppLocalization.Get("Platform_VbCable_InstallerFailed");
             }
 
             VirtualAudioAuditor.ResetDeviceCache();
             var afterStatus = VirtualAudioAuditor.AuditCableInputDevice(forceRefresh: true);
             if (afterStatus == DriverReadinessStatus.Ready)
-                return "已检测到 VB-CABLE。请按官方安装说明重启 Windows。";
+                return AppLocalization.Get("Platform_VbCable_InstalledReboot");
             if (afterStatus == DriverReadinessStatus.NotInstalled)
-                return "安装程序已退出，未检测到 VB-CABLE 驱动变化（如已取消安装请重试，若刚完成安装请重启 Windows）。";
-            return "安装程序已退出。若已完成安装，请重启 Windows，然后重新检测。";
+                return AppLocalization.Get("Platform_VbCable_NoChange");
+            return AppLocalization.Get("Platform_VbCable_FinishedReboot");
         }
         catch (PlatformNotSupportedException error)
         {
@@ -89,12 +90,12 @@ public static class VbCableInstaller
         }
         catch (Win32Exception error) when (error.NativeErrorCode == 1223)
         {
-            return "已取消管理员授权。";
+            return AppLocalization.Get("Platform_VbCable_ElevationCancelled");
         }
         catch (Exception error)
         {
             AppLogger.Error("VB-CABLE installation failed", error, nameof(VbCableInstaller));
-            return "无法下载或启动 VB-CABLE 安装程序。请检查网络后重试。";
+            return AppLocalization.Get("Platform_VbCable_DownloadFailed");
         }
         finally
         {
@@ -114,7 +115,7 @@ public static class VbCableInstaller
         Exception? lastError = null;
         foreach (var source in sources)
         {
-            progress?.Report($"正在从 {source.Host} 下载 VB-CABLE…");
+            progress?.Report(AppLocalization.Format("Platform_VbCable_Downloading", source.Host));
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));

@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using RemoteBuddy.App.Resources;
 using RemoteBuddy.App.ViewModels;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Platform.Windows.Input;
 
 namespace RemoteBuddy.App.Views;
@@ -231,12 +232,12 @@ public partial class ShortcutPickerWindow : Window
 
         string? candidate = BuildCurrentCandidate();
         bool valid = !string.IsNullOrWhiteSpace(candidate) && NativeInputSender.TryParseShortcut(candidate, out _, out _);
-        PreviewText.Text = candidate ?? "请选择按键组合";
+        PreviewText.Text = candidate ?? AppLocalization.Get("ShortcutPicker_Placeholder");
         ConfirmButton.IsEnabled = valid;
 
         if (!string.IsNullOrWhiteSpace(candidate) && !valid)
         {
-            ValidationHintText.Text = "请选择有效的快捷键组合。";
+            ValidationHintText.Text = AppLocalization.Get("ShortcutPicker_Invalid");
             ValidationHintText.Visibility = Visibility.Visible;
         }
         else

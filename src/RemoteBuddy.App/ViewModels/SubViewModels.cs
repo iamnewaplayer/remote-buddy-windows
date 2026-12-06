@@ -10,6 +10,7 @@ using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Platform.Windows.Audio;
 using RemoteBuddy.Platform.Windows.Bluetooth;
@@ -71,7 +72,7 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
                     dev.HidUsagePage = info.UsagePage;
                     dev.HidUsage = info.Usage;
                     dev.HidReportLength = info.InputReportByteLength;
-                    dev.HidCaptureStatus = "已就绪 (RawInput & Direct Stream)";
+                    dev.HidCaptureStatus = AppLocalization.Get("Devices_HidStatus_Ready");
                 }
             }
 
@@ -173,7 +174,7 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
                         dev.HidUsagePage = info.UsagePage;
                         dev.HidUsage = info.Usage;
                         dev.HidReportLength = info.InputReportByteLength;
-                        dev.HidCaptureStatus = "已就绪 (RawInput & Direct Stream)";
+                        dev.HidCaptureStatus = AppLocalization.Get("Devices_HidStatus_Ready");
                     }
                 }
 
@@ -319,6 +320,15 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
 
     internal Action<string> OpenUrlAction { get; set; } = AppLinks.OpenExternalUrl;
 
+    public string DevicesFaqUrl => AppLinks.DevicesFaqUrl;
+
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(DevicesFaqUrl));
+        foreach (var dev in DiscoveredDevices)
+            dev.RefreshLocalization();
+    }
+
     [RelayCommand]
     public void AddDevice()
     {
@@ -377,8 +387,8 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
         else
         {
             ConnectionFeedbackMessage = string.IsNullOrWhiteSpace(errorMessage)
-                ? $"无法连接「{device.Name}」的蓝牙语音服务。请确保遥控器已配对、电量充足，且未被其他应用或设备独占连接。"
-                : $"连接「{device.Name}」失败：{errorMessage}";
+                ? AppLocalization.Format("Devices_ConnectFailed_Default", device.Name)
+                : AppLocalization.Format("Devices_ConnectFailed_Error", device.Name, errorMessage);
             AppLogger.Warn($"DevicesViewModel connect failed for '{device.Name}' (0x{device.BluetoothAddress:X12}): {ConnectionFeedbackMessage}", "DevicesViewModel");
         }
     }
@@ -419,8 +429,8 @@ public partial class DevicesViewModel : ObservableObject, IDisposable
         else
         {
             var result = System.Windows.MessageBox.Show(
-                $"确定要删除设备 “{device.Name}” 吗？\n\n将删除该设备及其在遥控搭子中的按键设置和音量增益，并停止自动连接。\n此操作不会删除 Windows 蓝牙配对；使用“添加设备”时，之前删除的设备仍可再次被发现并添加。",
-                "删除此设备？",
+                AppLocalization.Format("Devices_RemoveConfirm_Message", device.Name),
+                AppLocalization.Get("Devices_RemoveConfirm_Title"),
                 System.Windows.MessageBoxButton.YesNo,
                 System.Windows.MessageBoxImage.Question);
             confirmed = result == System.Windows.MessageBoxResult.Yes;
@@ -512,20 +522,24 @@ public partial class IntegrationsViewModel : ObservableObject
 
     public string CurrentToolDisplayName => SelectedTool switch
     {
-        TargetInputTool.WeChatInput => "微信输入法",
-        TargetInputTool.DoubaoInput => "豆包输入法 / 客户端",
-        TargetInputTool.Chatterfly => "腾讯 Chatterfly",
-        TargetInputTool.Typeless => "Typeless 智能转写",
-        TargetInputTool.WisprFlow => "Wispr Flow",
-        TargetInputTool.WindowsDictation => "Windows 语音听写 (Win+H)",
-        TargetInputTool.Custom => "其他语音工具",
-        _ => "其他语音工具"
+        TargetInputTool.WeChatInput => AppLocalization.Get("Integrations_WeChat_Title"),
+        TargetInputTool.DoubaoInput => AppLocalization.Get("Integrations_Doubao_Title"),
+        TargetInputTool.Chatterfly => AppLocalization.Get("Integrations_Chatterfly_Title"),
+        TargetInputTool.Typeless => AppLocalization.Get("Integrations_Typeless_Title"),
+        TargetInputTool.WisprFlow => AppLocalization.Get("Integrations_WisprFlow_Title"),
+        TargetInputTool.WindowsDictation => AppLocalization.Get("Integrations_WinDictation_ShortTitle"),
+        TargetInputTool.Custom => AppLocalization.Get("Integrations_Custom_Title"),
+        _ => AppLocalization.Get("Integrations_Custom_Title")
     };
 
-    public string CurrentShortcutDisplay => string.IsNullOrWhiteSpace(_config.Current.InputTool.Shortcut) ? "未配置" : _config.Current.InputTool.Shortcut;
+    public string CurrentShortcutDisplay => string.IsNullOrWhiteSpace(_config.Current.InputTool.Shortcut)
+        ? AppLocalization.Get("Common_Unconfigured")
+        : _config.Current.InputTool.Shortcut;
 
     public string CurrentTriggerModeDisplay => _config.Current.InputTool.TriggerMode == VoiceTriggerMode.HoldToTalk
         ? OnboardingViewModel.HoldShortcutLabel : OnboardingViewModel.TapShortcutLabel;
+
+    public string InputMethodsFaqUrl => AppLinks.InputMethodsFaqUrl;
 
     private readonly Action<WizardMode>? _openWizard;
 
@@ -550,7 +564,10 @@ public partial class IntegrationsViewModel : ObservableObject
         OnPropertyChanged(nameof(CurrentToolDisplayName));
         OnPropertyChanged(nameof(CurrentShortcutDisplay));
         OnPropertyChanged(nameof(CurrentTriggerModeDisplay));
+        OnPropertyChanged(nameof(InputMethodsFaqUrl));
     }
+
+    internal void RefreshLocalization() => Reload();
 }
 
 public partial class EnvironmentViewModel : ObservableObject
@@ -587,13 +604,13 @@ public partial class EnvironmentViewModel : ObservableObject
 
     public string DriverStatusBadgeText => DriverStatus switch
     {
-        DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Disabled => "录音端已禁用",
-        DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Missing => "录音端缺失",
-        DriverReadinessStatus.Ready => "已就绪",
-        DriverReadinessStatus.NotInstalled => "未安装",
-        DriverReadinessStatus.Disabled => "已禁用",
-        DriverReadinessStatus.RebootRequired => "需重启",
-        _ => "初始化失败"
+        DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Disabled => AppLocalization.Get("Env_Badge_OutputDisabled"),
+        DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Missing => AppLocalization.Get("Env_Badge_OutputMissing"),
+        DriverReadinessStatus.Ready => AppLocalization.Get("Env_Badge_Ready"),
+        DriverReadinessStatus.NotInstalled => AppLocalization.Get("Env_Badge_NotInstalled"),
+        DriverReadinessStatus.Disabled => AppLocalization.Get("Env_Badge_Disabled"),
+        DriverReadinessStatus.RebootRequired => AppLocalization.Get("Env_Badge_RebootRequired"),
+        _ => AppLocalization.Get("Env_Badge_InitFailed")
     };
 
     public string DriverStatusBadgeColor => DriverStatus switch
@@ -642,16 +659,18 @@ public partial class EnvironmentViewModel : ObservableObject
     private bool IsEtwRunningSilent => IsEtwStreamSilent &&
         EtwStatus is EtwCaptureStatus.RunningInProcess or EtwCaptureStatus.RunningElevatedWorker;
 
-    public string EtwStatusBadgeText => IsEtwRunningSilent ? "已启动 · 未收到事件" : EtwStatus switch
-    {
-        EtwCaptureStatus.RunningInProcess => "就绪 · 主进程",
-        EtwCaptureStatus.RunningElevatedWorker => "就绪 · 提权进程",
-        EtwCaptureStatus.Starting => "正在启动",
-        EtwCaptureStatus.ElevationDeclined => "已拒绝提权",
-        EtwCaptureStatus.Disconnected => "已意外断开",
-        EtwCaptureStatus.Failed => "启动失败",
-        _ => "待机"
-    };
+    public string EtwStatusBadgeText => IsEtwRunningSilent
+        ? AppLocalization.Get("Env_Etw_Badge_Silent")
+        : EtwStatus switch
+        {
+            EtwCaptureStatus.RunningInProcess => AppLocalization.Get("Env_Etw_Badge_InProcess"),
+            EtwCaptureStatus.RunningElevatedWorker => AppLocalization.Get("Env_Etw_Badge_Worker"),
+            EtwCaptureStatus.Starting => AppLocalization.Get("Env_Etw_Badge_Starting"),
+            EtwCaptureStatus.ElevationDeclined => AppLocalization.Get("Env_Etw_Badge_Declined"),
+            EtwCaptureStatus.Disconnected => AppLocalization.Get("Env_Etw_Badge_Disconnected"),
+            EtwCaptureStatus.Failed => AppLocalization.Get("Env_Etw_Badge_Failed"),
+            _ => AppLocalization.Get("Env_Etw_Badge_Idle")
+        };
 
     public string EtwStatusBadgeColor => IsEtwRunningSilent ? "#FFB347" : EtwStatus switch
     {
@@ -681,16 +700,16 @@ public partial class EnvironmentViewModel : ObservableObject
     };
 
     public string EtwStatusDescription => IsEtwRunningSilent
-        ? "ETW 会话已启动，但在遥控器已连接且发生通信后仍未收到任何 BthPort 402 事件。常见于系统长时间运行或休眠唤醒后蓝牙驱动事件流停滞，请重启电脑以重新加载蓝牙驱动并恢复按键捕获。"
+        ? AppLocalization.Get("Env_Etw_Desc_Silent")
         : EtwStatus switch
         {
-            EtwCaptureStatus.RunningInProcess => "ETW 正在主进程中捕获遥控器按键。",
-            EtwCaptureStatus.RunningElevatedWorker => "ETW 正在独立的提权进程中捕获遥控器按键。",
-            EtwCaptureStatus.Starting => "正在启动 ETW 提权捕获工作进程，如弹出 UAC 权限确认请点击“是”。",
-            EtwCaptureStatus.ElevationDeclined => "Windows 授权已取消或被拒绝。可以在上方以管理员身份重启，否则部分按键可能无法使用。",
-            EtwCaptureStatus.Disconnected => "按键补充捕获已断开。点击「刷新状态」重试。",
-            EtwCaptureStatus.Failed => "按键补充捕获未就绪。点击「刷新状态」重试。",
-            _ => "ETW 按键捕获尚未启动。"
+            EtwCaptureStatus.RunningInProcess => AppLocalization.Get("Env_Etw_Desc_InProcess"),
+            EtwCaptureStatus.RunningElevatedWorker => AppLocalization.Get("Env_Etw_Desc_Worker"),
+            EtwCaptureStatus.Starting => AppLocalization.Get("Env_Etw_Desc_Starting"),
+            EtwCaptureStatus.ElevationDeclined => AppLocalization.Get("Env_Etw_Desc_Declined"),
+            EtwCaptureStatus.Disconnected => AppLocalization.Get("Env_Etw_Desc_Disconnected"),
+            EtwCaptureStatus.Failed => AppLocalization.Get("Env_Etw_Desc_Failed"),
+            _ => AppLocalization.Get("Env_Etw_Desc_Idle")
         };
 
     public bool IsEtwReady =>
@@ -702,7 +721,7 @@ public partial class EnvironmentViewModel : ObservableObject
 
     public bool IsAdministrator => _isAdministrator();
 
-    public string AdminStatusBadgeText => IsAdministrator ? "管理员" : "普通用户";
+    public string AdminStatusBadgeText => AppLocalization.Get(IsAdministrator ? "Env_Admin_Badge_Admin" : "Env_Admin_Badge_User");
 
     public string AdminStatusBadgeColor => IsAdministrator ? "#44FF88" : "#FFB347";
 
@@ -710,9 +729,7 @@ public partial class EnvironmentViewModel : ObservableObject
 
     public string AdminStatusBadgeBorderColor => IsAdministrator ? "#2D6A42" : "#8A5A1A";
 
-    public string AdminStatusDescription => IsAdministrator
-        ? "Remote Buddy 当前以管理员身份运行。各项功能的状态见下方。"
-        : "Remote Buddy 当前以普通用户身份运行。以下操作在需要时使用管理员权限。";
+    public string AdminStatusDescription => AppLocalization.Get(IsAdministrator ? "Env_Admin_Desc_Admin" : "Env_Admin_Desc_User");
 
     private readonly Func<bool> _isAdministrator;
     private readonly Func<bool> _readBthPortRegistry;
@@ -749,11 +766,12 @@ public partial class EnvironmentViewModel : ObservableObject
     [ObservableProperty]
     private string _bluetoothRestartStatus = string.Empty;
 
-    public string BthPortRegistryStatus => !IsBthPortRegistryConfigured ? "未配置" :
-        BthPortRestartPending ? "待生效" :
-        HasIncompleteSupplementaryCapture ? "已配置，补充捕获不完整" :
-        IsEtwStreamSilent ? "已配置，未收到事件" :
-        IsBthPortCaptureVerified ? "已生效" : "已配置，尚未验证";
+    public string BthPortRegistryStatus => AppLocalization.Get(
+        !IsBthPortRegistryConfigured ? "Env_BthPort_Unconfigured" :
+        BthPortRestartPending ? "Env_BthPort_Pending" :
+        HasIncompleteSupplementaryCapture ? "Env_BthPort_Incomplete" :
+        IsEtwStreamSilent ? "Env_BthPort_Silent" :
+        IsBthPortCaptureVerified ? "Env_BthPort_Verified" : "Env_BthPort_Unverified");
     public bool BthPortRestartNeedsElevation => !IsBthPortRegistryConfigured && !IsAdministrator;
     public bool ShowRestartBluetooth => !IsBthPortRegistryConfigured
         ? IsAdministrator : BthPortRestartPending || HasIncompleteSupplementaryCapture;
@@ -867,7 +885,7 @@ public partial class EnvironmentViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(ShowRestartBluetooth))]
     private async Task RestartBluetoothAsync()
     {
-        BluetoothRestartStatus = "正在重启蓝牙适配器…";
+        BluetoothRestartStatus = AppLocalization.Get("Env_Bt_Restarting");
         try
         {
             var result = await RestartBthPortAsync();
@@ -876,7 +894,7 @@ public partial class EnvironmentViewModel : ObservableObject
         catch (Exception ex)
         {
             AppLogger.Error("Bluetooth adapter restart failed", ex, nameof(EnvironmentViewModel));
-            BluetoothRestartStatus = "重启蓝牙适配器失败。";
+            BluetoothRestartStatus = AppLocalization.Get("Env_Bt_RestartFailed");
             RefreshBthPortRegistryStatus();
         }
     }
@@ -970,15 +988,19 @@ public partial class EnvironmentViewModel : ObservableObject
         StatusDescription = DriverStatus switch
         {
             DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Disabled =>
-                "CABLE Input 已就绪，但录音端 CABLE Output 已被禁用。请在 Windows 声音设置中启用“CABLE Output”。",
+                AppLocalization.Get("Env_Driver_Desc_OutputDisabled"),
             DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Missing =>
-                "CABLE Input 已就绪，但未检测到录音端 CABLE Output。请检查 Windows 声音设置或重新安装 VB-CABLE。",
-            DriverReadinessStatus.Ready => "VB-CABLE 虚拟麦克风已就绪，音频服务工作正常。",
-            DriverReadinessStatus.NotInstalled => "未检测到 VB-CABLE。可在这里下载并安装。",
-            DriverReadinessStatus.Disabled => "检测到 CABLE Input 虚拟扬声器设备已被禁用。请打开 Windows 声音设置启用 “CABLE Input”。",
-            DriverReadinessStatus.RebootRequired => "检测到虚拟声卡安装未完全生效，请重启电脑完成系统音频服务初始化。",
-            _ => "虚拟麦克风初始化失败，请在设备管理器中检查设备状态。"
+                AppLocalization.Get("Env_Driver_Desc_OutputMissing"),
+            DriverReadinessStatus.Ready => AppLocalization.Get("Env_Driver_Desc_Ready"),
+            DriverReadinessStatus.NotInstalled => AppLocalization.Get("Env_Driver_Desc_NotInstalled"),
+            DriverReadinessStatus.Disabled => AppLocalization.Get("Env_Driver_Desc_Disabled"),
+            DriverReadinessStatus.RebootRequired => AppLocalization.Get("Env_Driver_Desc_RebootRequired"),
+            _ => AppLocalization.Get("Env_Driver_Desc_Error")
         };
+        OnPropertyChanged(nameof(DriverStatusBadgeText));
+        OnPropertyChanged(nameof(EtwStatusBadgeText));
+        OnPropertyChanged(nameof(EtwStatusDescription));
+        OnPropertyChanged(nameof(BthPortRegistryStatus));
         OnPropertyChanged(nameof(IsAdministrator));
         OnPropertyChanged(nameof(AdminStatusBadgeText));
         OnPropertyChanged(nameof(AdminStatusBadgeColor));
@@ -989,6 +1011,8 @@ public partial class EnvironmentViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowRestartBluetooth));
         RestartBluetoothCommand.NotifyCanExecuteChanged();
     }
+
+    internal void RefreshLocalization() => ApplyDriverStatus();
 }
 
 public partial class SettingsViewModel : ObservableObject
@@ -1072,10 +1096,15 @@ public partial class SettingsViewModel : ObservableObject
     public bool IsSuccessActionFeedbackToggleEnabled => !HideAllActionFeedback;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AppVersionDisplay))]
     private string _appVersion;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LogDirectoryDisplay))]
     private string _logDirectoryPath;
+
+    public string AppVersionDisplay => AppLocalization.Format("Settings_CurrentVersionFormat", AppVersion);
+    public string LogDirectoryDisplay => AppLocalization.Format("About_DiagPathFormat", LogDirectoryPath);
 
     public SettingsViewModel(ConfigService config, Action<WizardMode>? openWizard = null)
     {
@@ -1122,18 +1151,26 @@ public partial class SettingsViewModel : ObservableObject
         OpenLogFolderWithPrompt();
     }
 
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(AppVersionDisplay));
+        OnPropertyChanged(nameof(LogDirectoryDisplay));
+    }
+
     internal static void OpenLogFolderWithPrompt()
     {
         if (!AppLogger.OpenLogFolder() && System.Windows.Application.Current != null)
         {
             System.Windows.MessageBox.Show(
-                "当前已关闭排错日志，尚未生成日志文件。\n如需记录，请先勾选“启用排错日志”。",
-                "暂无日志文件",
+                AppLocalization.Get("Settings_NoLogMessage"),
+                AppLocalization.Get("Settings_NoLogTitle"),
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Information);
         }
     }
 }
+
+public sealed record VoiceAutoStopChoice(int Minutes, string Label);
 
 public partial class GeneralViewModel : ObservableObject, IDisposable
 {
@@ -1142,6 +1179,19 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
     private readonly Action<WizardMode> _openWizard;
     private readonly Action<string> _navigate;
     private readonly Action<ulong, bool, string> _connectionChangedHandler;
+
+    public string AppLanguage
+    {
+        get => AppLocalization.NormalizeLanguageCode(_config.Current.Language);
+        set
+        {
+            string normalized = AppLocalization.NormalizeLanguageCode(value);
+            if (string.Equals(normalized, AppLanguage, StringComparison.Ordinal)) return;
+            _config.Update(config => config.Language = normalized);
+            AppLocalization.SetLanguage(normalized);
+            OnPropertyChanged();
+        }
+    }
 
     public ColorMode ColorMode
     {
@@ -1283,15 +1333,19 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
     private bool RegistryNeedsAttention => _permissionDetails is { IsBthPortRegistryConfigured: false } or { BthPortRestartPending: true };
 
     public bool PermissionsReady => AudioPermissionsReady && !KeyboardNeedsAttention && !EtwNeedsAttention && !RegistryNeedsAttention;
-    public string PermissionsStatusText => PermissionsReady ? "已就绪" : AudioPermissionsReady ? "待处理" : DriverStatus switch
-    {
-        DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Disabled => "录音端已禁用",
-        DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Missing => "录音端缺失",
-        DriverReadinessStatus.Ready => "驱动就绪",
-        DriverReadinessStatus.Disabled => "设备已禁用",
-        DriverReadinessStatus.RebootRequired => "需重启",
-        _ => "缺少驱动"
-    };
+    public string PermissionsStatusText => PermissionsReady
+        ? AppLocalization.Get("General_Perm_Ready")
+        : AudioPermissionsReady
+            ? AppLocalization.Get("General_Perm_Pending")
+            : DriverStatus switch
+            {
+                DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Disabled => AppLocalization.Get("Env_Badge_OutputDisabled"),
+                DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Missing => AppLocalization.Get("Env_Badge_OutputMissing"),
+                DriverReadinessStatus.Ready => AppLocalization.Get("General_Perm_DriverReady"),
+                DriverReadinessStatus.Disabled => AppLocalization.Get("General_Perm_DeviceDisabled"),
+                DriverReadinessStatus.RebootRequired => AppLocalization.Get("Env_Badge_RebootRequired"),
+                _ => AppLocalization.Get("General_Perm_MissingDriver")
+            };
     public string PermissionsStatusBrush => PermissionsReady ? "#44FF88" : "#FFAA33";
     public string PermissionsBadgeBackground => PermissionsReady ? "#1C3827" : "#332200";
     public string PermissionsBorderBrush => PermissionsReady ? "#2D6A42" : "#664400";
@@ -1300,32 +1354,34 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (PermissionsReady) return "按键捕获及当前输入工具所需的权限与驱动均已就绪。";
+            if (PermissionsReady) return AppLocalization.Get("General_Perm_Summary_Ready");
             if (!AudioPermissionsReady) return AudioPermissionsSummary;
 
             List<string> pending = [];
             if (KeyboardNeedsAttention)
-                pending.Add("当前输入工具需要管理员权限");
-            if (EtwNeedsAttention) pending.Add(_permissionDetails?.IsEtwStreamSilent == true ? "BthPort ETW 未收到事件" : "ETW 捕获未就绪");
-            if (RegistryNeedsAttention) pending.Add(_permissionDetails?.IsBthPortRegistryConfigured == true ? "BthPort 设置待生效" : "BthPort 注册表未配置");
-            return string.Join("、", pending) + "。";
+                pending.Add(AppLocalization.Get("General_Perm_NeedAdmin"));
+            if (EtwNeedsAttention)
+                pending.Add(AppLocalization.Get(_permissionDetails?.IsEtwStreamSilent == true ? "General_Perm_EtwSilent" : "General_Perm_EtwNotReady"));
+            if (RegistryNeedsAttention)
+                pending.Add(AppLocalization.Get(_permissionDetails?.IsBthPortRegistryConfigured == true ? "General_Perm_BthPortPending" : "General_Perm_BthPortUnconfigured"));
+            return string.Join(AppLocalization.Get("General_Perm_ListSeparator"), pending) + AppLocalization.Get("General_Perm_SentenceEnd");
         }
     }
 
     private string AudioPermissionsSummary => DriverStatus switch
     {
         DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Disabled =>
-            "CABLE Input 已就绪，但录音端 CABLE Output 已被禁用，请在 Windows 声音设置中启用",
+            AppLocalization.Get("General_Perm_AudioDisabledOutput"),
         DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Missing =>
-            "CABLE Input 已就绪，但未检测到录音端 CABLE Output，请检查系统录音设备或重新安装 VB-CABLE",
-        DriverReadinessStatus.Ready => "VB-CABLE 虚拟麦克风已就绪，音频服务工作正常",
-        DriverReadinessStatus.Disabled => "CABLE Input 音频设备已被禁用，请在 Windows 声音设置中启用",
-        DriverReadinessStatus.RebootRequired => "VB-CABLE 安装尚未完成，请重启系统完成初始化",
-        _ => "未检测到 VB-CABLE 虚拟音频驱动，请进入检查并安装"
+            AppLocalization.Get("General_Perm_AudioMissingOutput"),
+        DriverReadinessStatus.Ready => AppLocalization.Get("General_Perm_AudioReady"),
+        DriverReadinessStatus.Disabled => AppLocalization.Get("General_Perm_AudioDisabled"),
+        DriverReadinessStatus.RebootRequired => AppLocalization.Get("General_Perm_AudioReboot"),
+        _ => AppLocalization.Get("General_Perm_AudioMissing")
     };
 
     public bool RemoteReady => _bt.IsConnected;
-    public string RemoteStatusText => RemoteReady ? "已连接" : "未连接";
+    public string RemoteStatusText => AppLocalization.Get(RemoteReady ? "Common_Connected" : "Common_Disconnected");
     public string RemoteStatusBrush => RemoteReady ? "#44FF88" : "#FFAA33";
     public string RemoteBadgeBackground => RemoteReady ? "#1C3827" : "#332200";
     public string RemoteBorderBrush => RemoteReady ? "#2D6A42" : "#664400";
@@ -1334,15 +1390,17 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (!_bt.IsConnected) return "未连接遥控器";
+            if (!_bt.IsConnected) return AppLocalization.Get("General_Remote_None");
             int count = _bt.ConnectedDeviceAddresses.Count;
-            if (count > 1) return $"已连接 {count} 台遥控器，语音服务就绪";
-            return !string.IsNullOrEmpty(_bt.ConnectedDeviceName) ? $"已连接 {_bt.ConnectedDeviceName}，语音服务就绪" : "已连接蓝牙遥控器";
+            if (count > 1) return AppLocalization.Format("General_Remote_Multi", count);
+            return !string.IsNullOrEmpty(_bt.ConnectedDeviceName)
+                ? AppLocalization.Format("General_Remote_SingleNamed", _bt.ConnectedDeviceName)
+                : AppLocalization.Get("General_Remote_SingleUnnamed");
         }
     }
 
     public bool IntegrationReady => !string.IsNullOrEmpty(_config.Current.InputTool.Shortcut);
-    public string IntegrationStatusText => IntegrationReady ? "已配置" : "未配置";
+    public string IntegrationStatusText => AppLocalization.Get(IntegrationReady ? "Common_Configured" : "Common_Unconfigured");
     public string IntegrationStatusBrush => IntegrationReady ? "#44FF88" : "#FFAA33";
     public string IntegrationBadgeBackground => IntegrationReady ? "#1C3827" : "#332200";
     public string IntegrationBorderBrush => IntegrationReady ? "#2D6A42" : "#664400";
@@ -1354,16 +1412,15 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
             var tool = _config.Current.InputTool;
             string toolName = tool.Tool switch
             {
-                TargetInputTool.WeChatInput => "微信输入法",
-                TargetInputTool.DoubaoInput => "豆包输入法",
-                TargetInputTool.Chatterfly => "腾讯 Chatterfly",
+                TargetInputTool.WeChatInput => AppLocalization.Get("Integrations_WeChat_Title"),
+                TargetInputTool.DoubaoInput => AppLocalization.Get("Integrations_Doubao_Short"),
+                TargetInputTool.Chatterfly => AppLocalization.Get("Integrations_Chatterfly_Title"),
                 TargetInputTool.Typeless => "Typeless",
                 TargetInputTool.WisprFlow => "Wispr Flow",
-                TargetInputTool.WindowsDictation => "Windows 听写",
-                TargetInputTool.Custom => "其他语音工具",
-                _ => "其他语音工具"
+                TargetInputTool.WindowsDictation => AppLocalization.Get("Integrations_WinDictation_Compact"),
+                _ => AppLocalization.Get("Integrations_Custom_Title")
             };
-            string mode = tool.TriggerMode == VoiceTriggerMode.HoldToTalk ? "长按说话" : "点按切换";
+            string mode = AppLocalization.Get(tool.TriggerMode == VoiceTriggerMode.HoldToTalk ? "General_Integration_ModeHold" : "General_Integration_ModeTap");
             return $"{toolName} ({mode} · {tool.Shortcut})";
         }
     }
@@ -1403,6 +1460,11 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<int> VoiceAutoStopOptions => AppConfig.VoiceAutoStopOptions;
 
+    public IReadOnlyList<VoiceAutoStopChoice> VoiceAutoStopChoices =>
+        AppConfig.VoiceAutoStopOptions
+            .Select(minutes => new VoiceAutoStopChoice(minutes, AppLocalization.Format("Common_MinutesFormat", minutes)))
+            .ToArray();
+
     public int VoiceAutoStopMinutes
     {
         get => _config.Current.VoiceAutoStopMinutes;
@@ -1438,6 +1500,18 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IntegrationBadgeBackground));
         OnPropertyChanged(nameof(IntegrationBorderBrush));
         OnPropertyChanged(nameof(IntegrationIcon));
+        OnPropertyChanged(nameof(IntegrationSummary));
+    }
+
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(AppLanguage));
+        OnPropertyChanged(nameof(VoiceAutoStopChoices));
+        OnPropertyChanged(nameof(VoiceAutoStopMinutes));
+        NotifyPermissionsSummaryChanged();
+        OnPropertyChanged(nameof(RemoteStatusText));
+        OnPropertyChanged(nameof(RemoteSummary));
+        OnPropertyChanged(nameof(IntegrationStatusText));
         OnPropertyChanged(nameof(IntegrationSummary));
     }
 
@@ -1483,6 +1557,7 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsSuccessActionFeedbackToggleEnabled));
         }
         SetProperty(ref _hideSuccessActionFeedback, _config.Current.HideSuccessActionFeedback, nameof(HideSuccessActionFeedback));
+        OnPropertyChanged(nameof(AppLanguage));
     }
 
     public void Dispose()
@@ -1513,8 +1588,12 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
 public partial class AppIntegrationItemViewModel : ObservableObject
 {
     public string Id { get; init; } = string.Empty;
-    public string Name { get; init; } = string.Empty;
-    public string Detail { get; init; } = string.Empty;
+
+    [ObservableProperty]
+    private string _name = string.Empty;
+
+    [ObservableProperty]
+    private string _detail = string.Empty;
 
     [ObservableProperty]
     private bool _isEnabled;
@@ -1524,8 +1603,8 @@ public partial class AppIntegrationItemViewModel : ObservableObject
     public AppIntegrationItemViewModel(string id, string name, string detail, bool isEnabled, Action onChanged)
     {
         Id = id;
-        Name = name;
-        Detail = detail;
+        _name = name;
+        _detail = detail;
         _isEnabled = isEnabled;
         _onChanged = onChanged;
     }
@@ -1545,6 +1624,8 @@ public partial class AppIntegrationViewModel : ObservableObject
 
     internal Action<string> OpenUrlAction { get; set; } = AppLinks.OpenExternalUrl;
 
+    public string ApplicationIntegrationFaqUrl => AppLinks.ApplicationIntegrationFaqUrl;
+
     public AppIntegrationViewModel(ConfigService config)
     {
         _config = config;
@@ -1554,25 +1635,39 @@ public partial class AppIntegrationViewModel : ObservableObject
     [RelayCommand]
     public void OpenFaq() => OpenUrlAction(AppLinks.ApplicationIntegrationFaqUrl);
 
+    private static (string Id, string Name, string Detail)[] GetLocalizedPresets() =>
+    [
+        ("wechat", AppLocalization.Get("AppIntegration_WeChat_Name"), AppLocalization.Get("AppIntegration_WeChat_Detail")),
+        ("antigravity", "Antigravity", AppLocalization.Get("AppIntegration_Antigravity_Detail")),
+        ("chatgpt", "ChatGPT", AppLocalization.Get("AppIntegration_ChatGPT_Detail")),
+        ("claude", "Claude", AppLocalization.Get("AppIntegration_Claude_Detail")),
+        ("deepseek", "DeepSeek", AppLocalization.Get("AppIntegration_DeepSeek_Detail")),
+        ("workbuddy", "WorkBuddy", AppLocalization.Get("AppIntegration_WorkBuddy_Detail"))
+    ];
+
     public void LoadIntegrations()
     {
         Applications.Clear();
         var map = _config.Current.AppIntegrations ?? new();
 
-        var presets = new (string Id, string Name, string Detail)[]
-        {
-            ("wechat", "微信 (WeChat)", "打开会话后，尝试聚焦消息输入框"),
-            ("antigravity", "Antigravity", "优先聚焦 Antigravity 对话输入框，无缝输入提示词与指令"),
-            ("chatgpt", "ChatGPT", "优先聚焦 ChatGPT 桌面客户端对话输入框"),
-            ("claude", "Claude", "优先聚焦 Claude 桌面客户端对话输入框"),
-            ("deepseek", "DeepSeek", "优先聚焦 DeepSeek 桌面客户端对话输入框"),
-            ("workbuddy", "WorkBuddy", "优先聚焦 WorkBuddy 输入框，辅助快速录入与日常沟通")
-        };
-
-        foreach (var (id, name, detail) in presets)
+        foreach (var (id, name, detail) in GetLocalizedPresets())
         {
             bool enabled = map.TryGetValue(id, out var val) && val;
             Applications.Add(new AppIntegrationItemViewModel(id, name, detail, enabled, Save));
+        }
+    }
+
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(ApplicationIntegrationFaqUrl));
+        var presets = GetLocalizedPresets().ToDictionary(p => p.Id, p => (p.Name, p.Detail));
+        foreach (var app in Applications)
+        {
+            if (presets.TryGetValue(app.Id, out var localized))
+            {
+                app.Name = localized.Name;
+                app.Detail = localized.Detail;
+            }
         }
     }
 
@@ -1633,11 +1728,15 @@ public partial class AboutViewModel : ObservableObject
     [ObservableProperty]
     private string _appVersion;
 
-    [ObservableProperty]
-    private string _architecture = Environment.Is64BitProcess ? "x64 (64位)" : "x86 (32位)";
+    public string Architecture => Environment.Is64BitProcess
+        ? AppLocalization.Get("About_Arch_X64")
+        : AppLocalization.Get("About_Arch_X86");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LogDirectoryDisplay))]
     private string _logDirectoryPath;
+
+    public string LogDirectoryDisplay => AppLocalization.Format("About_DiagPathFormat", LogDirectoryPath);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDiagnosticCopyStatus))]
@@ -1645,6 +1744,9 @@ public partial class AboutViewModel : ObservableObject
 
     [ObservableProperty]
     private string _diagnosticCopyStatusColor = "#44FF88";
+
+    private bool? _lastDiagnosticCopySucceeded;
+    private string? _lastDiagnosticCopyError;
 
     public bool HasDiagnosticCopyStatus => !string.IsNullOrEmpty(DiagnosticCopyStatus);
 
@@ -1702,6 +1804,20 @@ public partial class AboutViewModel : ObservableObject
         return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.0.0";
     }
 
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(Architecture));
+        OnPropertyChanged(nameof(LogDirectoryDisplay));
+        OnPropertyChanged(nameof(UpdateBadgeDescription));
+        OnPropertyChanged(nameof(AvailableVersionText));
+        if (_updateCheckState != UpdateCheckState.None)
+            UpdateStatus = FormatUpdateState(_updateCheckState);
+        if (_lastDiagnosticCopySucceeded == true)
+            DiagnosticCopyStatus = AppLocalization.Get("About_CopySuccess");
+        else if (_lastDiagnosticCopySucceeded == false && _lastDiagnosticCopyError != null)
+            DiagnosticCopyStatus = AppLocalization.Format("About_CopyFailed", _lastDiagnosticCopyError);
+    }
+
     [RelayCommand]
     public void OpenLogFolder()
     {
@@ -1717,14 +1833,18 @@ public partial class AboutViewModel : ObservableObject
             string payload = snapshot.BuildClipboardText();
             _clipboardWriter(payload);
             AppLogger.Info(snapshot.BuildAuditLog(), "AboutViewModel");
+            _lastDiagnosticCopySucceeded = true;
+            _lastDiagnosticCopyError = null;
             DiagnosticCopyStatusColor = "#44FF88";
-            DiagnosticCopyStatus = "✓ 已复制诊断信息到剪贴板，可直接粘贴发送反馈。";
+            DiagnosticCopyStatus = AppLocalization.Get("About_CopySuccess");
         }
         catch (Exception ex)
         {
             AppLogger.Warn($"Failed to copy diagnostic summary to clipboard: {ex.Message}", "AboutViewModel");
+            _lastDiagnosticCopySucceeded = false;
+            _lastDiagnosticCopyError = ex.Message;
             DiagnosticCopyStatusColor = "#FF6666";
-            DiagnosticCopyStatus = $"复制诊断信息失败：{ex.Message}";
+            DiagnosticCopyStatus = AppLocalization.Format("About_CopyFailed", ex.Message);
         }
     }
 
@@ -1771,7 +1891,7 @@ public partial class AboutViewModel : ObservableObject
                 Thread.Sleep(20);
             }
         }
-        throw lastError ?? new InvalidOperationException("无法访问系统剪贴板");
+        throw lastError ?? new InvalidOperationException(AppLocalization.Get("About_ClipboardUnavailable"));
     }
 
     [RelayCommand]

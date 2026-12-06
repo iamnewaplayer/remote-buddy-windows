@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
 using RemoteBuddy.Platform.Windows.Input;
@@ -234,7 +235,7 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
             if (device == null)
             {
                 log("BLE open failed: BluetoothLEDevice null");
-                return new NewRemoteProbeBleResult(false, "无法打开选中的蓝牙设备对象", metadata, gattServices, atvvSummary, null, null, null);
+                return new NewRemoteProbeBleResult(false, AppLocalization.Get("Platform_Probe_CannotOpenBle"), metadata, gattServices, atvvSummary, null, null, null);
             }
 
             _probeBleDevice = device;
@@ -386,14 +387,14 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             log("BLE probe cancelled");
-            return new NewRemoteProbeBleResult(false, "探测已取消", metadata, gattServices, atvvSummary, _parsedCapabilities, atvvAudioHandle, reportDescriptorHex);
+            return new NewRemoteProbeBleResult(false, AppLocalization.Get("Platform_Probe_Cancelled"), metadata, gattServices, atvvSummary, _parsedCapabilities, atvvAudioHandle, reportDescriptorHex);
         }
         catch (OperationCanceledException)
         {
             log("BLE probe finished via timeout");
             if (atvvSummary.ServiceDetected && string.IsNullOrEmpty(atvvSummary.GetCapsResponseHex))
                 atvvSummary.ErrorDescription = "get_caps_timeout";
-            return new NewRemoteProbeBleResult(true, "蓝牙探测超时，已保留已读取信息", metadata, gattServices, atvvSummary, _parsedCapabilities, atvvAudioHandle, reportDescriptorHex);
+            return new NewRemoteProbeBleResult(true, AppLocalization.Get("Platform_Probe_Timeout"), metadata, gattServices, atvvSummary, _parsedCapabilities, atvvAudioHandle, reportDescriptorHex);
         }
         catch (Exception ex)
         {
@@ -649,7 +650,7 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
         if (!IsAdministrator)
         {
             log("ETW capture requires Administrator privileges");
-            return new NewRemoteProbeEtwStartResult(false, null, "需要管理员权限才能启动 BthPort ETW 捕获。");
+            return new NewRemoteProbeEtwStartResult(false, null, AppLocalization.Get("Platform_Probe_EtwNeedAdmin"));
         }
 
         Guid marker = Guid.NewGuid();
@@ -671,7 +672,7 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
         {
             uint? err = capture.LastStartError;
             capture.Dispose();
-            string msg = $"启动 ETW 会话失败 (Win32Error={err?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
+            string msg = AppLocalization.Format("Platform_Probe_EtwStartFailed", err?.ToString(CultureInfo.InvariantCulture) ?? "unknown");
             log(msg);
             return new NewRemoteProbeEtwStartResult(false, null, msg);
         }

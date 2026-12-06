@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
+using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.App.Services;
 
@@ -31,7 +32,7 @@ internal static class ExplorerShellLauncher
     {
         // Mapping actions and their test buttons run on the WPF STA thread.
         if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
-            throw new InvalidOperationException("当前线程无法使用桌面 Explorer 打开目标。请重试。");
+            throw new InvalidOperationException(AppLocalization.Get("Service_Explorer_ThreadError"));
 
         // Get the desktop view's Shell application so the launch runs inside Explorer.
         // https://learn.microsoft.com/windows/win32/shell/samples-execinexplorer
@@ -48,7 +49,7 @@ internal static class ExplorerShellLauncher
             desktop = ((IShellWindows)shellWindows).FindWindowSW(
                 ref location, ref root, DesktopWindowClass, out int window, NeedDispatch);
             if (desktop == null || window == 0)
-                throw new InvalidOperationException("找不到当前桌面的 Explorer。请确认 Windows 资源管理器正在运行后重试。");
+                throw new InvalidOperationException(AppLocalization.Get("Service_Explorer_NotFound"));
 
             EnsureDesktopIsUnelevated(new IntPtr(window));
 
@@ -85,7 +86,7 @@ internal static class ExplorerShellLauncher
         using (token)
         {
             if (IsElevated(token))
-                throw new InvalidOperationException("桌面 Explorer 正在以管理员权限运行，无法代为以普通权限启动。");
+                throw new InvalidOperationException(AppLocalization.Get("Service_Explorer_Elevated"));
         }
     }
 

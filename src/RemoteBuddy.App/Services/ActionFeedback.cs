@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.App.Services;
 
@@ -156,10 +157,10 @@ internal sealed class ActionFeedbackCenter
                         var (mergedCount, multipleActions) = MergeSuccessLocked(evt, timestamp);
                         count = mergedCount;
                         string title = multipleActions
-                            ? $"已执行 {count} 个动作"
+                            ? AppLocalization.Format("Feedback_Success_Multiple", count)
                             : count > 1
-                                ? $"已执行「{evt.ActionName}」×{count}"
-                                : $"已执行「{evt.ActionName}」";
+                                ? AppLocalization.Format("Feedback_Success_Repeat", evt.ActionName, count)
+                                : AppLocalization.Format("Feedback_Success_Single", evt.ActionName);
                         presented = new ActionFeedbackPresentation(
                             Guid.NewGuid(),
                             ActionFeedbackKind.Success,
@@ -210,8 +211,9 @@ internal sealed class ActionFeedbackCenter
                     case ActionFeedbackKind.Failure:
                     {
                         count = MergeFailureLocked(evt, timestamp);
-                        string baseTitle = $"「{evt.ActionName}」未执行";
-                        string title = count > 1 ? $"{baseTitle} ×{count}" : baseTitle;
+                        string title = count > 1
+                            ? AppLocalization.Format("Feedback_Failure_Repeat", evt.ActionName, count)
+                            : AppLocalization.Format("Feedback_Failure_Single", evt.ActionName);
                         presented = new ActionFeedbackPresentation(
                             Guid.NewGuid(),
                             ActionFeedbackKind.Failure,

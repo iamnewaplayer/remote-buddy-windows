@@ -9,6 +9,7 @@ using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
 using RemoteBuddy.Platform.Windows.Audio;
@@ -40,44 +41,60 @@ public sealed record VoiceShortcutOption(string Label, string Value, bool IsCust
 
 public partial class OnboardingViewModel : ObservableObject, IDisposable
 {
-    public const string IntegrationSettingsTitle = "集成设置";
-    public const string VoiceTriggerModeLabel = "输入工具激活方式";
-    public const string VoiceShortcutLabel = "输入工具快捷键";
-    public const string HoldShortcutLabel = "长按快捷键";
-    public const string TapShortcutLabel = "点按快捷键切换";
+    public static string IntegrationSettingsTitle => AppLocalization.Get("Integrations_SettingsTitle");
+    public static string VoiceTriggerModeLabel => AppLocalization.Get("Integrations_TriggerModeLabel");
+    public static string VoiceShortcutLabel => AppLocalization.Get("Integrations_ShortcutLabel");
+    public static string HoldShortcutLabel => AppLocalization.Get("Integrations_HoldShortcut");
+    public static string TapShortcutLabel => AppLocalization.Get("Integrations_TapShortcut");
 
-    public const string MicrophoneSetup = "如果输入工具支持自动检测或自动选择麦克风，可以优先试用该选项，保留电脑麦克风的日常用法。如果自动模式没有收到遥控器语音，请手动选择虚拟麦克风 CABLE Output (VB-Audio Virtual Cable)。";
+    public static string MicrophoneSetup => AppLocalization.Get("Integrations_MicSetup");
 
-    private const string WindowsDictationMicrophoneSetup = "使用遥控器听写时，在 Windows「设置 → 系统 → 声音 → 输入」中选择 CABLE Output (VB-Audio Virtual Cable)。";
+    private static string WindowsDictationMicrophoneSetup => AppLocalization.Get("Onboarding_Setup_WinDictationMic");
 
-    public const string WeChatVoiceSetup = "在微信输入法的「语音输入」设置中，开启「快捷键全局生效」和「按住说话」。在 Remote Buddy 中选择「长按快捷键」，并使用相同的快捷键。";
+    public static string WeChatVoiceSetup => AppLocalization.Get("Integrations_WeChat_Setup");
 
-    public const string DoubaoVoiceSetup = "在豆包的「语音输入」设置中，将「全局唤起语音」设为「持续模式」，并让长按快捷键与 Remote Buddy 一致，包括左右修饰键。在 Remote Buddy 中选择「长按快捷键」。此工具需要虚拟键盘。请在「权限与驱动」查看权限和状态。";
+    public static string DoubaoVoiceSetup => AppLocalization.Get("Integrations_Doubao_Setup");
 
-    public const string ChatterflyVoiceSetup = "在腾讯 Chatterfly 的「设置 → 语音设置」中，开启「快捷键全局可用」并设置语音快捷键。在 Remote Buddy 中选择「长按快捷键」，并使用相同的快捷键。此工具需要虚拟键盘。请在「权限与驱动」查看权限和状态。";
+    public static string ChatterflyVoiceSetup => AppLocalization.Get("Integrations_Chatterfly_Setup");
 
-    public const string TypelessVoiceSetup = "在 Typeless 的快捷键设置中，将听写快捷键设为与 Remote Buddy 一致。Remote Buddy 的 Typeless 预设使用 Ctrl+Alt+V，默认采用「点按快捷键切换」。";
+    public static string TypelessVoiceSetup => AppLocalization.Get("Integrations_Typeless_Setup");
 
-    public const string WisprFlowVoiceSetup = "在 Wispr Flow 中完成设置。麦克风可在「设置 → General → Microphone」中调整。保持两边的快捷键一致（Windows 默认 Ctrl+Win），并在 Remote Buddy 中选择「长按快捷键」。";
+    public static string WisprFlowVoiceSetup => AppLocalization.Get("Integrations_WisprFlow_Setup");
 
-    private const string WizardMicrophoneSetup = "如果工具支持「自动检测」，平时可用键盘热键配合电脑或耳机麦克风听写。用遥控器时，确认自动模式能收到遥控器语音。也可手动选 CABLE Output (VB-Audio Virtual Cable)，固定使用遥控器麦克风。";
+    private static string WizardMicrophoneSetup => AppLocalization.Get("Onboarding_Setup_WizardMic");
 
-    public static IReadOnlyList<VoiceShortcutOption> VoiceShortcutOptions { get; } =
+    public static IReadOnlyList<VoiceShortcutOption> VoiceShortcutOptions =>
     [
-        new("右 Alt (RAlt) — 豆包输入法默认", "RAlt"),
-        new("Ctrl+F5 — 微信输入法默认", "Ctrl+F5"),
-        new("Win+H — Windows 语音听写", "Win+H"),
-        new("Ctrl+Alt+V — Typeless 预设", "Ctrl+Alt+V"),
-        new("Ctrl+Win — Wispr Flow 默认", "Ctrl+Win"),
-        new("右 Ctrl (RCtrl)", "RCtrl"),
-        new("右 Shift (RShift)", "RShift"),
-        new("左 Alt (LAlt)", "LAlt"),
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_RAlt"), "RAlt"),
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_CtrlF5"), "Ctrl+F5"),
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_WinH"), "Win+H"),
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_CtrlAltV"), "Ctrl+Alt+V"),
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_CtrlWin"), "Ctrl+Win"),
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_RCtrl"), "RCtrl"),
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_RShift"), "RShift"),
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_LAlt"), "LAlt"),
         new("F1", "F1"),
         new("F2", "F2"),
         new("Alt+Space", "Alt+Space"),
         new("Ctrl+Shift+V", "Ctrl+Shift+V"),
-        new("自定义快捷键...", string.Empty, true)
+        new(AppLocalization.Get("Onboarding_ShortcutOpt_Custom"), string.Empty, true)
     ];
+
+    public IReadOnlyList<VoiceShortcutOption> AvailableVoiceShortcutOptions => VoiceShortcutOptions;
+
+    public string AppLanguage
+    {
+        get => AppLocalization.NormalizeLanguageCode(_config.Current.Language);
+        set
+        {
+            string normalized = AppLocalization.NormalizeLanguageCode(value);
+            if (string.Equals(normalized, AppLanguage, StringComparison.Ordinal))
+                return;
+            _config.Update(cfg => cfg.Language = normalized);
+            AppLocalization.SetLanguage(normalized);
+            OnPropertyChanged();
+        }
+    }
 
     private readonly ConfigService _config;
     private readonly IBluetoothManager _bt;
@@ -96,41 +113,44 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
 
     public string WindowTitle => Mode switch
     {
-        WizardMode.DeviceOnly => "添加遥控器向导 - Remote Buddy",
-        WizardMode.Integration => "输入法集成向导 - Remote Buddy",
-        _ => "设置向导 - Remote Buddy"
+        WizardMode.DeviceOnly => AppLocalization.Get("Onboarding_Title_DeviceOnly"),
+        WizardMode.Integration => AppLocalization.Get("Onboarding_Title_Integration"),
+        _ => AppLocalization.Get("Onboarding_Title_Full")
     };
 
-    public string StepProgressText => $"第 {CurrentStep} / {TotalSteps} 步";
+    public string StepProgressText => AppLocalization.Format("Onboarding_Progress", CurrentStep, TotalSteps);
 
     public bool IsCompleted { get; private set; } = false;
 
     public string CompleteSummaryTitle => Mode switch
     {
-        WizardMode.DeviceOnly => "🎉 遥控器添加完成！",
-        WizardMode.Integration => "🎉 输入法集成配置完成！",
-        _ => "🎉 配置全部完成！"
+        WizardMode.DeviceOnly => AppLocalization.Get("Onboarding_Complete_Device"),
+        WizardMode.Integration => AppLocalization.Get("Onboarding_Complete_Integration"),
+        _ => AppLocalization.Get("Onboarding_Complete_Full")
     };
 
     public string CompleteSummaryDescription => Mode switch
     {
         WizardMode.DeviceOnly => SelectedDevice != null
-            ? $"遥控器「{SelectedDevice.Name}」已成功连接并完成测试。点击“完成”即可保存至您的遥控器列表并开始使用。"
-            : "遥控器已成功连接并完成测试。点击“完成”即可保存至您的遥控器列表并开始使用。",
-        WizardMode.Integration => $"已成功配置「{GetToolDisplayName(SelectedTool)}」语音输入法（快捷键 {ShortcutText}）。输入工具激活方式为「{(IsHoldToTalk ? HoldShortcutLabel : TapShortcutLabel)}」。",
-        _ => "所有音频链路与输入法快捷键已就绪。在任意应用程序或文档中，按遥控器支持的方式开始和结束收音。"
+            ? AppLocalization.Format("Onboarding_CompleteDesc_DeviceNamed", SelectedDevice.Name)
+            : AppLocalization.Get("Onboarding_CompleteDesc_Device"),
+        WizardMode.Integration => AppLocalization.Format(
+            "Onboarding_CompleteDesc_Integration",
+            GetToolDisplayName(SelectedTool),
+            ShortcutText,
+            IsHoldToTalk ? HoldShortcutLabel : TapShortcutLabel),
+        _ => AppLocalization.Get("Onboarding_CompleteDesc_Full")
     };
 
     private static string GetToolDisplayName(TargetInputTool tool) => tool switch
     {
-        TargetInputTool.WeChatInput => "微信输入法",
-        TargetInputTool.DoubaoInput => "豆包输入法 / 客户端",
-        TargetInputTool.Chatterfly => "腾讯 Chatterfly",
-        TargetInputTool.Typeless => "Typeless 智能转写",
-        TargetInputTool.WisprFlow => "Wispr Flow",
-        TargetInputTool.WindowsDictation => "Windows 语音听写",
-        TargetInputTool.Custom => "其他语音工具",
-        _ => "其他语音工具"
+        TargetInputTool.WeChatInput => AppLocalization.Get("Integrations_WeChat_Title"),
+        TargetInputTool.DoubaoInput => AppLocalization.Get("Integrations_Doubao_Title"),
+        TargetInputTool.Chatterfly => AppLocalization.Get("Integrations_Chatterfly_Title"),
+        TargetInputTool.Typeless => AppLocalization.Get("Integrations_Typeless_Title"),
+        TargetInputTool.WisprFlow => AppLocalization.Get("Integrations_WisprFlow_Title"),
+        TargetInputTool.WindowsDictation => AppLocalization.Get("Integrations_WinDictation_Title"),
+        _ => AppLocalization.Get("Integrations_Custom_Title")
     };
 
     [ObservableProperty]
@@ -141,7 +161,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     private int _totalSteps = 8;
 
     [ObservableProperty]
-    private string _stepTitle = "欢迎使用 Remote Buddy";
+    private string _stepTitle = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DriverStatusMessage))]
@@ -166,15 +186,33 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     public string DriverStatusMessage => DriverStatus switch
     {
         DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Disabled =>
-            "⚠️ 检测到 CABLE Input 已就绪，但录音端 CABLE Output 已被禁用，请在 Windows 声音设置中启用后再继续。",
+            AppLocalization.Get("Onboarding_Driver_OutputDisabled"),
         DriverReadinessStatus.Ready when CableOutputStatus == CableOutputReadiness.Missing =>
-            "⚠️ 检测到 CABLE Input 已就绪，但未检测到录音端 CABLE Output，请检查系统录音设备或重新安装 VB-CABLE。",
-        DriverReadinessStatus.Ready => "✅ VB-CABLE 虚拟麦克风已就绪，音频服务工作正常。",
-        DriverReadinessStatus.NotInstalled => "未检测到 VB-CABLE。可在这里下载并安装。",
-        DriverReadinessStatus.Disabled => "⚠️ 检测到 CABLE Input 音频设备已被禁用，请在 Windows 声音设置中启用后再继续。",
-        DriverReadinessStatus.RebootRequired => "⚠️ 检测到虚拟声卡安装未完全生效，请重启电脑完成系统音频服务初始化。",
-        _ => "❌ 虚拟麦克风初始化失败，请在设备管理器中检查设备状态。"
+            AppLocalization.Get("Onboarding_Driver_OutputMissing"),
+        DriverReadinessStatus.Ready => AppLocalization.Get("Onboarding_Driver_Ready"),
+        DriverReadinessStatus.NotInstalled => AppLocalization.Get("Onboarding_Driver_NotInstalled"),
+        DriverReadinessStatus.Disabled => AppLocalization.Get("Onboarding_Driver_Disabled"),
+        DriverReadinessStatus.RebootRequired => AppLocalization.Get("Onboarding_Driver_RebootRequired"),
+        _ => AppLocalization.Get("Onboarding_Driver_Error")
     };
+
+    private enum ConnectionStatusState
+    {
+        Default,
+        DeviceOnlyInit,
+        ReadyInit,
+        Connecting,
+        ReadyNamed,
+        NotReadyNamed,
+        ConnectFailed,
+        ConnectException
+    }
+
+    private ConnectionStatusState _connectionStatusState = ConnectionStatusState.Default;
+    private string? _connectionStatusDeviceName;
+    private RemoteButton? _lastPressedRemoteButton;
+    private bool _voiceDetectedBeforeButtonTest;
+    private bool _truncatedActivityDetected;
 
     [ObservableProperty]
     private bool _isScanning = false;
@@ -190,10 +228,10 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     private bool _isDeviceConnected = false;
 
     [ObservableProperty]
-    private string _deviceConnectionStatus = "尚未连接语音服务。Windows 显示已配对或已连接后，仍需点击下方设备的“连接”。";
+    private string _deviceConnectionStatus = AppLocalization.Get("Onboarding_Status_Default");
 
     [ObservableProperty]
-    private string _lastPressedButtonName = "尚未检测到按键";
+    private string _lastPressedButtonName = AppLocalization.Get("Onboarding_Button_Waiting");
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SkipOrdinaryButtonTestCommand))]
@@ -223,8 +261,10 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         if (CurrentWizardStep != WizardStep.ButtonTest || !IsDeviceConnected ||
             !IsTestingChromecast || HasButtonTested || TruncationWarningMessage.Length > 0) return;
 
-        LastPressedButtonName = "检测到普通按键活动";
-        TruncationWarningMessage = "已确认选中的遥控器发来了普通按键报文。Windows 未提供键码，暂时无法显示键名或执行该键的映射。如果刚启用蓝牙详细日志，请重启 Windows，重新连接遥控器后再测试。";
+        _truncatedActivityDetected = true;
+        _voiceDetectedBeforeButtonTest = false;
+        UpdateLastPressedButtonName();
+        TruncationWarningMessage = AppLocalization.Get("Onboarding_Button_TruncatedWarning");
         OnPropertyChanged(nameof(TruncationWarningVisibility));
     }
 
@@ -234,7 +274,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         if (IsRestartingBluetooth) return;
 
         IsRestartingBluetooth = true;
-        RestartBluetoothStatusText = "正在重启系统蓝牙适配器，请稍候...";
+        RestartBluetoothStatusText = AppLocalization.Get("Onboarding_BtRestarting");
         OnPropertyChanged(nameof(RestartBluetoothStatusVisibility));
 
         try
@@ -245,7 +285,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            RestartBluetoothStatusText = $"重启发生异常: {ex.Message}";
+            RestartBluetoothStatusText = AppLocalization.Format("Onboarding_BtRestartException", ex.Message);
             OnPropertyChanged(nameof(RestartBluetoothStatusVisibility));
         }
         finally
@@ -278,44 +318,45 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
             var (mode, shortcut, global, microphone) = SelectedTool switch
             {
                 TargetInputTool.WeChatInput => (
-                    "在微信输入法的「语音输入」设置中选择「按住说话」。",
-                    "将语音输入快捷键改为上方设置的热键。",
-                    "开启「快捷键全局生效」，使用其他输入法时也能唤起微信语音。",
+                    AppLocalization.Get("Onboarding_Setup_WeChat_1"),
+                    AppLocalization.Get("Onboarding_Setup_WeChat_2"),
+                    AppLocalization.Get("Onboarding_Setup_WeChat_3"),
                     WizardMicrophoneSetup),
                 TargetInputTool.DoubaoInput => (
-                    "在豆包的「语音输入」设置中使用「长按模式」。",
-                    "将「长按模式」的快捷键改为上方设置的热键，左、右修饰键也要一致。",
-                    "将「全局唤起语音」设为「持续模式」，在其他应用或输入法中也能唤起豆包语音。",
+                    AppLocalization.Get("Onboarding_Setup_Doubao_1"),
+                    AppLocalization.Get("Onboarding_Setup_Doubao_2"),
+                    AppLocalization.Get("Onboarding_Setup_Doubao_3"),
                     WizardMicrophoneSetup),
                 TargetInputTool.Chatterfly => (
-                    IsHoldToTalk
-                        ? "Chatterfly 的「语音输入」支持按住快捷键。上方选择「长按快捷键」时，Remote Buddy 会在收音期间保持该快捷键按下。"
-                        : "Chatterfly 的「语音输入」支持短按快捷键。上方选择「点按快捷键切换」时，Remote Buddy 会在开始和结束收音时各发送一次快捷键。",
-                    "将「语音输入」的快捷键改为上方设置的热键，且不要与「指令模式」「翻译」的快捷键重复。",
-                    "开启「快捷键全局可用」，在其他应用或输入法中也能唤起 Chatterfly。",
-                    "打开「设置 → 语音设置 → 麦克风」。保持「自动检测」时走 Windows 默认输入；用遥控器时先确认能收到遥控器语音，收不到就手动选 CABLE Output (VB-Audio Virtual Cable)，固定使用遥控器麦克风。"),
+                    AppLocalization.Get(IsHoldToTalk ? "Onboarding_Setup_Chatterfly_1_Hold" : "Onboarding_Setup_Chatterfly_1_Tap"),
+                    AppLocalization.Get("Onboarding_Setup_Chatterfly_2"),
+                    AppLocalization.Get("Onboarding_Setup_Chatterfly_3"),
+                    AppLocalization.Get("Onboarding_Setup_Chatterfly_4")),
                 TargetInputTool.Typeless => (
-                    "Typeless 听写按一次开始、再按一次结束，预设会选中「点按快捷键切换」。",
-                    "在 Typeless 的「快捷键」设置中，将听写快捷键改为上方设置的热键。",
-                    "启动 Typeless 并保持运行，听写快捷键可以从当前输入框唤起听写。",
-                    "打开 Typeless 的「音频 → 麦克风」。「自动检测」跟随 Windows 默认输入。" + WizardMicrophoneSetup),
+                    AppLocalization.Get("Onboarding_Setup_Typeless_1"),
+                    AppLocalization.Get("Onboarding_Setup_Typeless_2"),
+                    AppLocalization.Get("Onboarding_Setup_Typeless_3"),
+                    AppLocalization.Get("Onboarding_Setup_Typeless_4Prefix") + WizardMicrophoneSetup),
                 TargetInputTool.WisprFlow => (
-                    "推荐使用 Flow 的按住说话。若上方选择「点按快捷键切换」，请使用 Flow 的免提快捷键。",
-                    "打开 Flow 的「Shortcuts」，把所用模式的快捷键改为上方设置的热键。",
-                    "登录 Flow 并保持它运行，即可在其他应用中用快捷键唤起听写。",
-                    "打开「设置 → General → Microphone」。「自动检测」跟随 Windows 默认输入。" + WizardMicrophoneSetup),
+                    AppLocalization.Get("Onboarding_Setup_Wispr_1"),
+                    AppLocalization.Get("Onboarding_Setup_Wispr_2"),
+                    AppLocalization.Get("Onboarding_Setup_Wispr_3"),
+                    AppLocalization.Get("Onboarding_Setup_Wispr_4Prefix") + WizardMicrophoneSetup),
                 TargetInputTool.WindowsDictation => (
-                    "Windows 听写使用单击唤起，预设会选中「点按快捷键切换」。",
-                    "使用 Windows 系统热键 Win+H，上方热键也设为 Win+H。",
-                    "将光标放在任意可编辑文本框，系统热键即可唤起听写。",
-                    WindowsDictationMicrophoneSetup + "用键盘听写时，可在同一位置切回电脑或耳机麦克风。"),
+                    AppLocalization.Get("Onboarding_Setup_WinDict_1"),
+                    AppLocalization.Get("Onboarding_Setup_WinDict_2"),
+                    AppLocalization.Get("Onboarding_Setup_WinDict_3"),
+                    string.Concat(
+                        WindowsDictationMicrophoneSetup,
+                        AppLocalization.IsChinese ? string.Empty : " ",
+                        AppLocalization.Get("Onboarding_Setup_WinDictationMicExtra"))),
                 _ => (
-                    "按输入工具的快捷键行为设置上方选项。支持长按时，选择「长按快捷键」。使用点按开始和结束时，选择「点按快捷键切换」。",
-                    "将目标工具的语音热键改为上方设置的热键。",
-                    "如果工具提供全局热键或全局唤起开关，请打开，使它在其他应用前台时也能听写。",
+                    AppLocalization.Get("Onboarding_Setup_Custom_1"),
+                    AppLocalization.Get("Onboarding_Setup_Custom_2"),
+                    AppLocalization.Get("Onboarding_Setup_Custom_3"),
                     WizardMicrophoneSetup)
             };
-            return $"1. 快捷键激活方式　{mode}\n2. 热键　{shortcut}\n3. 全局唤起　{global}\n4. 麦克风　{microphone}";
+            return AppLocalization.Format("Onboarding_Setup_Format", mode, shortcut, global, microphone);
         }
     }
 
@@ -343,11 +384,13 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         {
             if (SelectedTool == TargetInputTool.Custom)
             {
-                string shortcut = string.IsNullOrWhiteSpace(ShortcutText) ? "已配置的快捷键" : ShortcutText;
-                return $"请先确认第三方语音工具已在监听快捷键（{shortcut}）。按遥控器的语音键设置开始和结束收音，再核对转写。工具只在自己的窗口显示结果时，可在该工具内核对。";
+                string shortcut = string.IsNullOrWhiteSpace(ShortcutText)
+                    ? AppLocalization.Get("Onboarding_Trans_ConfiguredFallback")
+                    : ShortcutText;
+                return AppLocalization.Format("Onboarding_Trans_Custom", shortcut);
             }
 
-            return "点击下方输入框，按遥控器的语音键设置开始收音，说一句话并结束收音，再核对转写结果。";
+            return AppLocalization.Get("Onboarding_Trans_Default");
         }
     }
 
@@ -472,7 +515,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         else
         {
             _lastShortcutDispatchError = string.IsNullOrWhiteSpace(failureReason)
-                ? "语音快捷键发送失败，请核对快捷键和语音工具状态。"
+                ? AppLocalization.Get("Onboarding_Err_ShortcutSendFailed")
                 : failureReason;
             ValidationError = _lastShortcutDispatchError;
         }
@@ -515,7 +558,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
                 WizardStep.AudioTest,
                 WizardStep.Complete
             ];
-            DeviceConnectionStatus = "点击“扫描设备”查找遥控器，然后点击“连接”。";
+            SetConnectionStatus(ConnectionStatusState.DeviceOnlyInit);
         }
         else if (Mode == WizardMode.Integration)
         {
@@ -551,7 +594,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
             SelectedDevice = _config.Current.Devices.FirstOrDefault(d => d.Id == _config.Current.SelectedDeviceId);
             foreach (var device in _config.Current.Devices)
                 DiscoveredDevices.Add(device);
-            if (IsDeviceConnected) DeviceConnectionStatus = "语音服务已就绪，可以继续。";
+            if (IsDeviceConnected) SetConnectionStatus(ConnectionStatusState.ReadyInit);
         }
 
         TotalSteps = _activeSteps.Length;
@@ -576,7 +619,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
                     ? (_bt.IsDeviceReady(device.BluetoothAddress) || (connected && (addr == 0 || addr == device.BluetoothAddress)))
                     : connected;
                 IsDeviceConnected = targetReady;
-                DeviceConnectionStatus = targetReady ? $"语音服务已就绪：{name}" : $"语音服务未就绪：{name}";
+                SetConnectionStatus(targetReady ? ConnectionStatusState.ReadyNamed : ConnectionStatusState.NotReadyNamed, name);
                 if (!targetReady)
                 {
                     HasButtonTested = false;
@@ -684,9 +727,77 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         _bt.AudioLevelChanged += _onAudioLevelChanged;
         _bt.VoiceSessionEnded += _onVoiceSessionEnded;
         _bt.VoiceSessionStarted += _onVoiceSessionStarted;
+        AppLocalization.LanguageChanged += OnAppLanguageChanged;
 
         RefreshDriverStatus();
         UpdateStepMetadata();
+    }
+
+    private void OnAppLanguageChanged()
+    {
+        var dispatcher = App.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                if (!_isDisposed) RefreshLocalization();
+            });
+            return;
+        }
+        if (!_isDisposed) RefreshLocalization();
+    }
+
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(AppLanguage));
+        OnPropertyChanged(nameof(WindowTitle));
+        OnPropertyChanged(nameof(DriverStatusMessage));
+        OnPropertyChanged(nameof(VoiceVerificationReadiness));
+        OnPropertyChanged(nameof(InputToolSetupInstructions));
+        OnPropertyChanged(nameof(TranscriptionInstructions));
+        OnPropertyChanged(nameof(AvailableVoiceShortcutOptions));
+        SyncShortcutOptionFromText(ShortcutText);
+        UpdateConnectionStatusText();
+        UpdateLastPressedButtonName();
+        if (TruncationWarningMessage.Length > 0)
+            TruncationWarningMessage = AppLocalization.Get("Onboarding_Button_TruncatedWarning");
+        foreach (var dev in DiscoveredDevices)
+            dev.RefreshLocalization();
+        UpdateStepMetadata();
+    }
+
+    private void SetConnectionStatus(ConnectionStatusState state, string? deviceName = null)
+    {
+        _connectionStatusState = state;
+        _connectionStatusDeviceName = deviceName;
+        UpdateConnectionStatusText();
+    }
+
+    private void UpdateConnectionStatusText()
+    {
+        DeviceConnectionStatus = _connectionStatusState switch
+        {
+            ConnectionStatusState.DeviceOnlyInit => AppLocalization.Get("Onboarding_Status_DeviceOnlyInit"),
+            ConnectionStatusState.ReadyInit => AppLocalization.Get("Onboarding_Status_ReadyInit"),
+            ConnectionStatusState.Connecting => AppLocalization.Format("Onboarding_Status_Connecting", _connectionStatusDeviceName ?? string.Empty),
+            ConnectionStatusState.ReadyNamed => AppLocalization.Format("Onboarding_Status_ReadyNamed", _connectionStatusDeviceName ?? string.Empty),
+            ConnectionStatusState.NotReadyNamed => AppLocalization.Format("Onboarding_Status_NotReadyNamed", _connectionStatusDeviceName ?? string.Empty),
+            ConnectionStatusState.ConnectFailed => AppLocalization.Format("Onboarding_Status_ConnectFailed", _connectionStatusDeviceName ?? string.Empty),
+            ConnectionStatusState.ConnectException => AppLocalization.Format("Onboarding_Status_ConnectException", _connectionStatusDeviceName ?? string.Empty),
+            _ => AppLocalization.Get("Onboarding_Status_Default")
+        };
+    }
+
+    private void UpdateLastPressedButtonName()
+    {
+        if (_lastPressedRemoteButton is { } button)
+            LastPressedButtonName = AppLocalization.Format("Onboarding_Button_Pressed", GetButtonFriendlyName(button));
+        else if (_truncatedActivityDetected)
+            LastPressedButtonName = AppLocalization.Get("Onboarding_Button_ActivityNoKeyCode");
+        else if (_voiceDetectedBeforeButtonTest)
+            LastPressedButtonName = AppLocalization.Get("Onboarding_Button_VoiceDetected");
+        else
+            LastPressedButtonName = AppLocalization.Get("Onboarding_Button_Waiting");
     }
 
     internal OnboardingElevationDraft CreateElevationDraft() =>
@@ -728,6 +839,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         _bt.AudioLevelChanged -= _onAudioLevelChanged;
         _bt.VoiceSessionEnded -= _onVoiceSessionEnded;
         _bt.VoiceSessionStarted -= _onVoiceSessionStarted;
+        AppLocalization.LanguageChanged -= OnAppLanguageChanged;
 
         if (!IsCompleted && Mode is WizardMode.Full or WizardMode.DeviceOnly)
         {
@@ -764,18 +876,18 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanTestCableLoopback))]
     private async Task TestCableLoopbackAsync(CancellationToken cancellationToken)
     {
-        CableLoopbackMessage = "正在通过 VB-CABLE 播放并检测测试音…";
+        CableLoopbackMessage = AppLocalization.Get("Onboarding_Loopback_Running");
         try
         {
             var result = await VbCableLoopbackProbe.RunAsync(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             CableLoopbackMessage = result switch
             {
-                CableLoopbackResult.Passed => "环回通过，CABLE Output 收到了测试音。如果自动选择麦克风时仍听不到遥控器语音，请改为手动选择 CABLE Output。",
-                CableLoopbackResult.NoSignal => "CABLE Output 未检测到测试音。请在音量混音器里检查 CABLE Input 和 Remote Buddy 的静音及音量，再到 Windows 声音设置的录制设备里检查 CABLE Output。",
-                CableLoopbackResult.EndpointUnavailable => "未找到可用的 CABLE Input 和 CABLE Output。请在 Windows 声音设置中启用这两个设备并重新检测。",
-                CableLoopbackResult.VoiceBusy => "正在使用遥控器语音。请结束语音后再测。",
-                _ => "测试音播放或录音失败。请确认 VB-CABLE 可用，详细信息见应用日志。"
+                CableLoopbackResult.Passed => AppLocalization.Get("Onboarding_Loopback_Passed"),
+                CableLoopbackResult.NoSignal => AppLocalization.Get("Onboarding_Loopback_NoSignal"),
+                CableLoopbackResult.EndpointUnavailable => AppLocalization.Get("Onboarding_Loopback_Unavailable"),
+                CableLoopbackResult.VoiceBusy => AppLocalization.Get("Onboarding_Loopback_VoiceBusy"),
+                _ => AppLocalization.Get("Onboarding_Loopback_Failed")
             };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
@@ -810,7 +922,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         int attemptId = Interlocked.Increment(ref _connectAttemptId);
         ValidationError = string.Empty;
         IsDeviceConnected = false;
-        DeviceConnectionStatus = $"正在连接 {device.Name} 并协商语音服务，请稍候……";
+        SetConnectionStatus(ConnectionStatusState.Connecting, device.Name);
         AppLogger.Info($"Wizard connect requested: '{device.Name}' (0x{device.BluetoothAddress:X12})", "OnboardingViewModel");
         SelectedDevice = device;
         if (device.BluetoothAddress != 0) _attemptedDeviceAddresses.Add(device.BluetoothAddress);
@@ -829,12 +941,12 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
                 {
                     device.Mappings = RemoteDevice.CreateDefaultMappings(device.ModelType);
                 }
-                DeviceConnectionStatus = $"语音服务已就绪：{device.Name}";
+                SetConnectionStatus(ConnectionStatusState.ReadyNamed, device.Name);
             }
             else
             {
-                DeviceConnectionStatus = $"与 {device.Name} 连接失败。";
-                ValidationError = $"无法与 {device.Name} 建立语音服务。请确保遥控器处于配对状态、电量充足且未被其他设备独占连接。";
+                SetConnectionStatus(ConnectionStatusState.ConnectFailed, device.Name);
+                ValidationError = AppLocalization.Format("Onboarding_Status_ConnectError", device.Name);
                 AppLogger.Warn($"Wizard connection failed: {ValidationError}", "OnboardingViewModel");
             }
         }
@@ -842,8 +954,8 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         {
             if (attemptId != Volatile.Read(ref _connectAttemptId) || _isDisposed) return;
             AppLogger.Error($"Wizard connection exception for '{device.Name}' (0x{device.BluetoothAddress:X12})", ex, "OnboardingViewModel");
-            DeviceConnectionStatus = $"与 {device.Name} 连接异常。";
-            ValidationError = $"连接 {device.Name} 时出现异常：{ex.Message}";
+            SetConnectionStatus(ConnectionStatusState.ConnectException, device.Name);
+            ValidationError = AppLocalization.Format("Onboarding_Status_ConnectExceptionDetail", device.Name, ex.Message);
         }
     }
 
@@ -854,13 +966,21 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
 
         if (button == RemoteButton.Voice)
         {
-            if (!HasButtonTested) LastPressedButtonName = "已识别语音键，等待普通按键";
+            if (!HasButtonTested)
+            {
+                _voiceDetectedBeforeButtonTest = true;
+                _truncatedActivityDetected = false;
+                UpdateLastPressedButtonName();
+            }
             return;
         }
 
         if (!IsDeviceConnected) return;
 
-        LastPressedButtonName = $"已按下: {GetButtonFriendlyName(button)}";
+        _truncatedActivityDetected = false;
+        _voiceDetectedBeforeButtonTest = false;
+        _lastPressedRemoteButton = button;
+        UpdateLastPressedButtonName();
         HasButtonTested = true;
         ValidationError = string.Empty;
 
@@ -872,23 +992,23 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
 
     private static string GetButtonFriendlyName(RemoteButton button) => button switch
     {
-        RemoteButton.Up => "方向上键",
-        RemoteButton.Down => "方向下键",
-        RemoteButton.Left => "方向左键",
-        RemoteButton.Right => "方向右键",
-        RemoteButton.Ok => "确认键 (OK)",
-        RemoteButton.Back => "返回键",
-        RemoteButton.Home => "主页键 (Home)",
-        RemoteButton.Voice => "语音键",
-        RemoteButton.VolumeUp => "音量加 (+)",
-        RemoteButton.VolumeDown => "音量减 (-)",
-        RemoteButton.Mute => "静音键",
-        RemoteButton.Power => "电源键",
-        RemoteButton.LiveTv => "电视直播键",
-        RemoteButton.Menu => "菜单键",
-        RemoteButton.YouTube => "YouTube 键",
-        RemoteButton.Netflix => "Netflix 键",
-        RemoteButton.Input => "输入源切换键 (Input)",
+        RemoteButton.Up => AppLocalization.Get("Onboarding_Key_Up"),
+        RemoteButton.Down => AppLocalization.Get("Onboarding_Key_Down"),
+        RemoteButton.Left => AppLocalization.Get("Onboarding_Key_Left"),
+        RemoteButton.Right => AppLocalization.Get("Onboarding_Key_Right"),
+        RemoteButton.Ok => AppLocalization.Get("Onboarding_Key_Ok"),
+        RemoteButton.Back => AppLocalization.Get("Onboarding_Key_Back"),
+        RemoteButton.Home => AppLocalization.Get("Onboarding_Key_Home"),
+        RemoteButton.Voice => AppLocalization.Get("Onboarding_Key_Voice"),
+        RemoteButton.VolumeUp => AppLocalization.Get("Onboarding_Key_VolumeUp"),
+        RemoteButton.VolumeDown => AppLocalization.Get("Onboarding_Key_VolumeDown"),
+        RemoteButton.Mute => AppLocalization.Get("Onboarding_Key_Mute"),
+        RemoteButton.Power => AppLocalization.Get("Onboarding_Key_Power"),
+        RemoteButton.LiveTv => AppLocalization.Get("Onboarding_Key_LiveTv"),
+        RemoteButton.Menu => AppLocalization.Get("Onboarding_Key_Menu"),
+        RemoteButton.YouTube => AppLocalization.Get("Onboarding_Key_YouTube"),
+        RemoteButton.Netflix => AppLocalization.Get("Onboarding_Key_Netflix"),
+        RemoteButton.Input => AppLocalization.Get("Onboarding_Key_Input"),
         _ => button.ToString()
     };
 
@@ -902,7 +1022,10 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         if (CurrentWizardStep == WizardStep.ButtonTest)
         {
             HasButtonTested = false;
-            LastPressedButtonName = "尚未检测到按键";
+            _lastPressedRemoteButton = null;
+            _voiceDetectedBeforeButtonTest = false;
+            _truncatedActivityDetected = false;
+            UpdateLastPressedButtonName();
             TruncationWarningMessage = string.Empty;
             RestartBluetoothStatusText = string.Empty;
             OnPropertyChanged(nameof(TruncationWarningVisibility));
@@ -960,19 +1083,19 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
     {
         if (UsesUsbKeyboard && UsbKeyboardDriver?.NeedsElevation == true)
         {
-            ValidationError = "当前语音输入工具需要管理员权限。请在「权限与驱动」完成授权后继续。";
+            ValidationError = AppLocalization.Get("Onboarding_Err_UsbNeedAdmin");
             return false;
         }
         if (!NativeInputSender.TryParseShortcut(ShortcutText, out _, out _))
         {
-            ValidationError = "请输入或录制有效的语音快捷键（如 RAlt、Ctrl+F5、Win+H）；快捷键不能为空。";
+            ValidationError = AppLocalization.Get("Onboarding_Err_InvalidShortcut");
             return false;
         }
         ValidationError = string.Empty;
         return true;
     }
 
-    public string NextButtonText => CurrentStep == TotalSteps ? "完成" : "下一步";
+    public string NextButtonText => AppLocalization.Get(CurrentStep == TotalSteps ? "Common_Done" : "Common_Next");
     public bool CanGoPrevious => CurrentStep > 1;
 
     internal void StopScanIfNeeded()
@@ -1002,9 +1125,9 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
                 }
                 if (DriverStatus != DriverReadinessStatus.Ready)
                 {
-                    ValidationError = DriverStatus == DriverReadinessStatus.Disabled
-                        ? "CABLE Input 音频设备当前处于禁用状态，请在 Windows 声音设置中启用。"
-                        : "请先安装 VB-CABLE 并确保音频端点就绪（如需重启请先重启电脑）。";
+                    ValidationError = AppLocalization.Get(DriverStatus == DriverReadinessStatus.Disabled
+                        ? "Onboarding_Err_DriverDisabled"
+                        : "Onboarding_Err_DriverNotReady");
                     return;
                 }
                 break;
@@ -1012,7 +1135,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
             case WizardStep.DeviceConnect:
                 if (!IsDeviceConnected)
                 {
-                    ValidationError = "请先点击设备的“连接”，等待语音服务就绪。Windows 蓝牙连接状态不能代替应用内语音服务连接。";
+                    ValidationError = AppLocalization.Get("Onboarding_Err_DeviceNotConnected");
                     AppLogger.Warn($"DeviceConnect blocked: IsDeviceConnected={IsDeviceConnected}, ManagerReady={_bt.IsReady}, Status={DeviceConnectionStatus}", "OnboardingViewModel");
                     return;
                 }
@@ -1021,7 +1144,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
             case WizardStep.ButtonTest:
                 if (!HasButtonTested)
                 {
-                    ValidationError = "请按方向键或 OK，或选择跳过普通按键测试。";
+                    ValidationError = AppLocalization.Get("Onboarding_Err_ButtonNotTested");
                     return;
                 }
                 break;
@@ -1029,7 +1152,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
             case WizardStep.AudioTest:
                 if (!HasAudioTested)
                 {
-                    ValidationError = "请按住遥控器语音键说话，确保电平条产生跳动反馈。";
+                    ValidationError = AppLocalization.Get("Onboarding_Err_AudioNotTested");
                     return;
                 }
                 break;
@@ -1047,26 +1170,26 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
                 }
                 if (!_hasVoiceTranscriptionSessionOccurred)
                 {
-                    ValidationError = "请使用遥控器语音键在下方输入框中完成一次实际语音转写。";
+                    ValidationError = AppLocalization.Get("Onboarding_Err_NoVoiceSession");
                     return;
                 }
                 bool external = CanConfirmExternalTranscription && ConfirmExternalTranscription;
                 if (!_verificationSessionHadShortcut || !_verificationSessionHadAudio)
                 {
-                    ValidationError = "请用遥控器完成一次语音测试，确认快捷键已发送且收到遥控器音频。";
+                    ValidationError = AppLocalization.Get("Onboarding_Err_IncompleteVoiceTest");
                     return;
                 }
                 if (!external && (string.IsNullOrWhiteSpace(TranscriptionTestText) || !_hasTranscriptionTextChangedThisRound))
                 {
-                    ValidationError = "转写文本框内容不能为空。请先通过遥控器转写文字。" +
+                    ValidationError = AppLocalization.Get("Onboarding_Err_EmptyTranscription") +
                         (CableOutputStatus == CableOutputReadiness.Active
-                            ? "若仍无文字，请确认输入工具能收到遥控器语音。自动选择无效时可手动选择 CABLE Output，或测试 VB-CABLE 环回。"
+                            ? AppLocalization.Get("Onboarding_Err_EmptyTranscriptionHint")
                             : DriverStatusMessage);
                     return;
                 }
                 if (!IsTranscriptionVerified)
                 {
-                    ValidationError = "请勾选确认输入法转写结果正确无误。";
+                    ValidationError = AppLocalization.Get("Onboarding_Err_NotVerified");
                     return;
                 }
                 break;
@@ -1109,7 +1232,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
             _ = _bt.StopVoiceSessionAsync();
         if (!_config.TrySaveOnboarding(null, null, completed: false, out _))
         {
-            ValidationError = "无法保存设置，请检查配置目录后重试。";
+            ValidationError = AppLocalization.Get("Onboarding_Err_SaveFailed");
             return;
         }
         AppLogger.Info($"First-time setup skipped at {CurrentWizardStep}", "OnboardingViewModel");
@@ -1141,12 +1264,12 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
             }
             if (DriverStatus != DriverReadinessStatus.Ready)
             {
-                ValidationError = "虚拟麦克风驱动未就绪，无法完成设置。";
+                ValidationError = AppLocalization.Get("Onboarding_Err_DriverIncomplete");
                 return;
             }
             if (!IsDeviceConnected)
             {
-                ValidationError = "遥控器未连接，无法完成设置。";
+                ValidationError = AppLocalization.Get("Onboarding_Err_DeviceRequiredFull");
                 return;
             }
         }
@@ -1154,7 +1277,7 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         {
             if (!IsDeviceConnected)
             {
-                ValidationError = "遥控器未连接，无法完成添加。";
+                ValidationError = AppLocalization.Get("Onboarding_Err_DeviceRequiredAdd");
                 return;
             }
         }
@@ -1181,14 +1304,14 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
                     SelectedDevice.HidUsagePage = info.UsagePage;
                     SelectedDevice.HidUsage = info.Usage;
                     SelectedDevice.HidReportLength = info.InputReportByteLength;
-                    SelectedDevice.HidCaptureStatus = "已就绪 (RawInput & Direct Stream)";
+                    SelectedDevice.HidCaptureStatus = AppLocalization.Get("Devices_HidStatus_Ready");
                 }
             }
         }
 
         if (!_config.TrySaveOnboarding(tool, SelectedDevice, Mode == WizardMode.Full ? true : null, out var savedDevice))
         {
-            ValidationError = "无法保存设置，请检查配置目录后重试。";
+            ValidationError = AppLocalization.Get("Onboarding_Err_SaveFailed");
             return;
         }
         SelectedDevice = savedDevice;
@@ -1203,30 +1326,30 @@ public partial class OnboardingViewModel : ObservableObject, IDisposable
         {
             WizardMode.Full => CurrentWizardStep switch
             {
-                WizardStep.Welcome => "第 1 步：欢迎与界面语言",
-                WizardStep.DriverCheck => "第 2 步：虚拟麦克风驱动检查 (VB-CABLE)",
-                WizardStep.DeviceConnect => "第 3 步：选择并连接遥控器",
-                WizardStep.ButtonTest => "第 4 步：遥控器按键响应测试",
-                WizardStep.AudioTest => "第 5 步：麦克风拾音与动态波形测试",
-                WizardStep.ImeConfig => "第 6 步：配置目标语音输入工具",
-                WizardStep.TranscriptionVerify => "第 7 步：真实输入法转写验收",
-                WizardStep.Complete => "第 8 步：设置完成与使用说明",
-                _ => "首次设置向导"
+                WizardStep.Welcome => AppLocalization.Get("Onboarding_Step_Full_1"),
+                WizardStep.DriverCheck => AppLocalization.Get("Onboarding_Step_Full_2"),
+                WizardStep.DeviceConnect => AppLocalization.Get("Onboarding_Step_Full_3"),
+                WizardStep.ButtonTest => AppLocalization.Get("Onboarding_Step_Full_4"),
+                WizardStep.AudioTest => AppLocalization.Get("Onboarding_Step_Full_5"),
+                WizardStep.ImeConfig => AppLocalization.Get("Onboarding_Step_Full_6"),
+                WizardStep.TranscriptionVerify => AppLocalization.Get("Onboarding_Step_Full_7"),
+                WizardStep.Complete => AppLocalization.Get("Onboarding_Step_Full_8"),
+                _ => AppLocalization.Get("Onboarding_Step_Full_Default")
             },
             WizardMode.Integration => CurrentWizardStep switch
             {
-                WizardStep.ImeConfig => "第 1 步：配置目标语音输入工具",
-                WizardStep.TranscriptionVerify => "第 2 步：真实输入法转写验收",
-                WizardStep.Complete => "第 3 步：输入法集成配置完成",
-                _ => "输入法集成向导"
+                WizardStep.ImeConfig => AppLocalization.Get("Onboarding_Step_Int_1"),
+                WizardStep.TranscriptionVerify => AppLocalization.Get("Onboarding_Step_Int_2"),
+                WizardStep.Complete => AppLocalization.Get("Onboarding_Step_Int_3"),
+                _ => AppLocalization.Get("Onboarding_Step_Int_Default")
             },
             _ => CurrentWizardStep switch
             {
-                WizardStep.DeviceConnect => "第 1 步：选择并连接遥控器",
-                WizardStep.ButtonTest => "第 2 步：遥控器按键响应测试",
-                WizardStep.AudioTest => "第 3 步：麦克风拾音与动态波形测试",
-                WizardStep.Complete => "第 4 步：遥控器添加完成",
-                _ => "添加遥控器向导"
+                WizardStep.DeviceConnect => AppLocalization.Get("Onboarding_Step_Dev_1"),
+                WizardStep.ButtonTest => AppLocalization.Get("Onboarding_Step_Dev_2"),
+                WizardStep.AudioTest => AppLocalization.Get("Onboarding_Step_Dev_3"),
+                WizardStep.Complete => AppLocalization.Get("Onboarding_Step_Dev_4"),
+                _ => AppLocalization.Get("Onboarding_Step_Dev_Default")
             }
         };
 

@@ -5,12 +5,26 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Platform.Windows.Input;
 
 namespace RemoteBuddy.App.ViewModels;
 
 public partial class UsbKeyboardDriverViewModel : ObservableObject, IDisposable
 {
+    private enum DriverState
+    {
+        Disabled,
+        NeedsAdmin,
+        Loading,
+        Loaded,
+        LoadFailed,
+        Activating,
+        Active,
+        ActivateFailed,
+        Disconnected
+    }
+
     private readonly Func<bool> _isAdministrator;
     private readonly Action _finishVoiceSession;
     private readonly Action? _restartAsAdministrator;
@@ -23,6 +37,7 @@ public partial class UsbKeyboardDriverViewModel : ObservableObject, IDisposable
     private int _version;
     private volatile bool _activatingDevice;
     private bool _disposed;
+    private DriverState _state = DriverState.Disabled;
 
     internal UsbKeyboardDriverViewModel(Func<bool> isAdministrator, Action finishVoiceSession,
         Func<IUsbKeyboardSender?>? load = null, Func<IUsbKeyboardSender, bool>? activate = null,
@@ -40,16 +55,33 @@ public partial class UsbKeyboardDriverViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(StatusSummary))]
     private bool _isRequired;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusSummary))]
-    private string _statusMessage = "未启用";
+    public string StatusMessage => _state switch
+    {
+        DriverState.NeedsAdmin => AppLocalization.Get("UsbKeyboard_NeedsAdmin"),
+        DriverState.Loading => AppLocalization.Get("UsbKeyboard_Loading"),
+        DriverState.Loaded => AppLocalization.Get("UsbKeyboard_Loaded"),
+        DriverState.LoadFailed => AppLocalization.Get("UsbKeyboard_LoadFailed"),
+        DriverState.Activating => AppLocalization.Get("UsbKeyboard_Activating"),
+        DriverState.Active => AppLocalization.Get("UsbKeyboard_Active"),
+        DriverState.ActivateFailed => AppLocalization.Get("UsbKeyboard_ActivateFailed"),
+        DriverState.Disconnected => AppLocalization.Get("UsbKeyboard_Disconnected"),
+        _ => AppLocalization.Get("UsbKeyboard_Disabled")
+    };
 
-    public string StatusSummary => IsRequired ? $"需要 · {StatusMessage}" : "当前无需 · 未启用";
+    public string StatusSummary => IsRequired
+        ? AppLocalization.Format("UsbKeyboard_Summary_Required", StatusMessage)
+        : AppLocalization.Format("UsbKeyboard_Summary_NotRequired", StatusMessage);
 
     internal IUsbKeyboardSender? ReadyKeyboard =>
         Volatile.Read(ref _activeKeyboard) is { IsReady: true } keyboard ? keyboard : null;
 
     public bool NeedsElevation => IsRequired && !_isAdministrator();
+
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(StatusSummary));
+    }
 
     partial void OnIsRequiredChanged(bool value)
     {
@@ -59,18 +91,18 @@ public partial class UsbKeyboardDriverViewModel : ObservableObject, IDisposable
         {
             _finishVoiceSession();
             Volatile.Write(ref _activeKeyboard, null);
-            StatusMessage = "未启用";
+            SetState(DriverState.Disabled);
             QueueOperation(UnloadKeyboard);
             return;
         }
 
         if (NeedsElevation)
         {
-            StatusMessage = "需要管理员权限";
+            SetState(DriverState.NeedsAdmin);
             return;
         }
 
-        StatusMessage = "正在加载驱动…";
+        SetState(DriverState.Loading);
         QueueOperation(() => Load(version));
     }
 
@@ -119,7 +151,7 @@ public partial class UsbKeyboardDriverViewModel : ObservableObject, IDisposable
         {
             AppLogger.Error("USB/IP keyboard driver load failed", error, nameof(UsbKeyboardDriverViewModel));
         }
-        PublishStatus(version, _loadedKeyboard == null ? "驱动加载失败，下次使用时重试" : "驱动已加载，首次使用时激活");
+        PublishStatus(version, _loadedKeyboard == null ? DriverState.LoadFailed : DriverState.Loaded);
     }
 
     private void Activate(int version)
@@ -131,7 +163,7 @@ public partial class UsbKeyboardDriverViewModel : ObservableObject, IDisposable
         try
         {
             if (version != Volatile.Read(ref _version)) return;
-            PublishStatus(version, "正在激活虚拟键盘…");
+            PublishStatus(version, DriverState.Activating);
             bool active = false;
             try { active = _activate(keyboard); }
             catch (Exception error)
@@ -141,7 +173,7 @@ public partial class UsbKeyboardDriverViewModel : ObservableObject, IDisposable
 
             if (version != Volatile.Read(ref _version)) return;
             Volatile.Write(ref _activeKeyboard, active ? keyboard : null);
-            PublishStatus(version, active ? "已激活" : "激活失败，下次使用时重试");
+            PublishStatus(version, active ? DriverState.Active : DriverState.ActivateFailed);
         }
         finally
         {
@@ -152,15 +184,22 @@ public partial class UsbKeyboardDriverViewModel : ObservableObject, IDisposable
     internal void RefreshReadiness()
     {
         if (Volatile.Read(ref _activeKeyboard) is { IsReady: false })
-            PublishStatus(Volatile.Read(ref _version), "虚拟键盘已断开，下次使用时重试");
+            PublishStatus(Volatile.Read(ref _version), DriverState.Disconnected);
     }
 
-    private void PublishStatus(int version, string status)
+    private void SetState(DriverState state)
+    {
+        _state = state;
+        OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(StatusSummary));
+    }
+
+    private void PublishStatus(int version, DriverState state)
     {
         void Apply()
         {
             if (version != Volatile.Read(ref _version)) return;
-            StatusMessage = status;
+            SetState(state);
         }
 
         var dispatcher = Application.Current?.Dispatcher;

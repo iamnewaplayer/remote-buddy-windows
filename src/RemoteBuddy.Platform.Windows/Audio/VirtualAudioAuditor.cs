@@ -7,6 +7,7 @@ using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 using NAudio.Wave;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.Platform.Windows.Audio;
 
@@ -725,11 +726,11 @@ public sealed class WasapiAudioPlayer : IDisposable
                 VirtualAudioAuditor.ResetDeviceCache();
                 AppLogger.Info("Attempting automatic WASAPI stream recovery...", "WasapiAudioPlayer");
                 if (StartInternal(device: null, resetRecoveryCount: false)) return;
-                reason = "虚拟音频输出流自动恢复失败，请检查 VB-CABLE 设备状态";
+                reason = AppLocalization.Get("Platform_Audio_AutoRecoverFailed");
             }
             else
             {
-                reason = "虚拟音频输出流连续中断且恢复次数已耗尽";
+                reason = AppLocalization.Get("Platform_Audio_RetriesExhausted");
             }
         }
 

@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.App.ViewModels;
@@ -55,7 +56,7 @@ public partial class MappingViewModel
         // hundreds of entries do not raise hundreds of CollectionChanged events.
         var items = new List<InstalledApplication>
         {
-            new("选择已安装应用…", string.Empty, string.Empty)
+            new(AppLocalization.Get("Mapping_AppCandidate_Placeholder"), string.Empty, string.Empty)
         };
         items.AddRange(InstalledApplicationCatalog.GetInstalledApplications(forceRefresh));
         AvailableApplications = new ObservableCollection<InstalledApplication>(items);
@@ -66,6 +67,24 @@ public partial class MappingViewModel
         SelectedCustomApplicationCandidate = AvailableApplications.FirstOrDefault(app =>
             !string.IsNullOrEmpty(previousCustom) && string.Equals(app.ExecutablePath, previousCustom, StringComparison.OrdinalIgnoreCase))
             ?? AvailableApplications[0];
+    }
+
+    private void RefreshAvailableApplicationPlaceholder()
+    {
+        if (AvailableApplications.Count == 0) return;
+
+        bool wasPlaceholderSelected = ReferenceEquals(SelectedInstalledApplication, AvailableApplications[0]) ||
+            string.IsNullOrEmpty(SelectedInstalledApplication?.ExecutablePath);
+        bool wasCustomPlaceholderSelected = ReferenceEquals(SelectedCustomApplicationCandidate, AvailableApplications[0]) ||
+            string.IsNullOrEmpty(SelectedCustomApplicationCandidate?.ExecutablePath);
+
+        var placeholder = new InstalledApplication(
+            AppLocalization.Get("Mapping_AppCandidate_Placeholder"),
+            string.Empty,
+            string.Empty);
+        AvailableApplications[0] = placeholder;
+        if (wasPlaceholderSelected) SelectedInstalledApplication = placeholder;
+        if (wasCustomPlaceholderSelected) SelectedCustomApplicationCandidate = placeholder;
     }
 
     [RelayCommand]
@@ -103,7 +122,7 @@ public partial class MappingViewModel
             (action.Action == ButtonAction.RepeatSingleClick &&
              !resolved.GetEffectiveAction(ButtonTrigger.SingleClick).Equals(inherited.GetEffectiveAction(ButtonTrigger.SingleClick)));
     }
-    public string RestoreEditingActionLabel => IsApplicationMapping ? "继承通用动作" : "恢复此项默认";
+    public string RestoreEditingActionLabel => AppLocalization.Get(IsApplicationMapping ? "Mapping_RestoreInherit" : "Mapping_RestoreDefault");
     public string? ApplicationMappingPath => ActiveApplicationProfile?.ExecutablePath;
 
     public string? ApplicationMappingIdentity => ActiveApplicationProfile is not { } profile
@@ -137,7 +156,7 @@ public partial class MappingViewModel
         {
             var scopes = new List<MappingApplicationScope>
             {
-                new("所有应用（通用）", null)
+                new(AppLocalization.Get("Mapping_AppScope_All"), null)
             };
             foreach (var profile in SelectedDevice?.ApplicationButtonProfiles ?? [])
             {

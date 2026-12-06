@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using RemoteBuddy.App.ViewModels;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.App.Views.Pages;
@@ -187,8 +188,8 @@ public partial class MappingPage : UserControl
     {
         var dialog = new OpenFileDialog
         {
-            Title = "选择应用程序",
-            Filter = allowAllFiles ? "应用程序 (*.exe)|*.exe|所有文件 (*.*)|*.*" : "应用程序 (*.exe)|*.exe",
+            Title = AppLocalization.Get("Mapping_SelectAppDialogTitle"),
+            Filter = AppLocalization.Get(allowAllFiles ? "Mapping_SelectAppFilter_All" : "Mapping_SelectAppFilter_Exe"),
             CheckFileExists = true,
             Multiselect = false
         };
@@ -201,7 +202,9 @@ public partial class MappingPage : UserControl
     {
         if (_mappingViewModel is not { IsApplicationMapping: true } vm) return;
         var scope = vm.SelectedApplicationScope;
-        if (ConfirmMappingChange($"移除「{scope?.Label}」的专属映射？之后该应用会使用通用映射。", "移除应用映射") &&
+        if (ConfirmMappingChange(
+                AppLocalization.Format("Mapping_RemoveAppConfirmMsg", scope?.Label ?? string.Empty),
+                AppLocalization.Get("Mapping_RemoveAppConfirmTitle")) &&
             ReferenceEquals(vm.SelectedApplicationScope, scope))
             vm.RemoveApplicationMapping();
     }
@@ -235,8 +238,8 @@ public partial class MappingPage : UserControl
     private void ConfirmResetAllMappings(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MappingViewModel { SelectedDevice: { } device } vm) return;
-        string message = $"此操作将把「{device.Name}」的所有按键动作恢复为出厂默认设置，已录入的自定义快捷键将被清空。此操作无法撤销。";
-        if (ConfirmMappingChange(message, "确认恢复所有默认设置？") && ReferenceEquals(vm.SelectedDevice, device))
+        string message = AppLocalization.Format("Mapping_ResetConfirmMsg", device.Name);
+        if (ConfirmMappingChange(message, AppLocalization.Get("Mapping_ResetConfirmTitle")) && ReferenceEquals(vm.SelectedDevice, device))
         {
             vm.ResetToDefaults();
         }

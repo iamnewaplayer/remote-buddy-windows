@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using RemoteBuddy.App.ViewModels;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.App.Views;
@@ -92,7 +93,7 @@ public partial class OnboardingWindow : Window
         var page = new Pages.EnvironmentPage { DataContext = main.EnvironmentVm, Margin = new Thickness(20) };
         var permissions = new Window
         {
-            Title = "权限与驱动",
+            Title = AppLocalization.Get("Env_Title"),
             Owner = this,
             Content = page,
             Width = 760,

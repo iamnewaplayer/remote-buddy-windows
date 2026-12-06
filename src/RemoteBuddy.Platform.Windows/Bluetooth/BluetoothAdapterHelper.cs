@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Security.Principal;
 using Microsoft.Win32;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Platform.Windows.Input;
 
 namespace RemoteBuddy.Platform.Windows.Bluetooth;
@@ -177,7 +178,7 @@ public static class BluetoothAdapterHelper
 
     public static async Task<(bool Success, string Message)> RestartBluetoothAdapterAsync()
     {
-        if (!await RestartGate.WaitAsync(0)) return (false, "蓝牙适配器正在重启。");
+        if (!await RestartGate.WaitAsync(0)) return (false, AppLocalization.Get("Platform_Bt_RestartInProgress"));
         try { return await RestartBluetoothAdapterCoreAsync(); }
         finally { RestartGate.Release(); }
     }
@@ -195,7 +196,7 @@ public static class BluetoothAdapterHelper
         var adapterIds = GetBluetoothAdapterInstanceIdsForTest();
         if (adapterIds.Count == 0)
         {
-            return (false, "未检测到可重启的蓝牙硬件适配器。");
+            return (false, AppLocalization.Get("Platform_Bt_NoAdapter"));
         }
 
         bool isAdmin = IsAdministratorForTest();
@@ -223,14 +224,14 @@ public static class BluetoothAdapterHelper
         if (anySuccess)
         {
             return registryConfigured
-                ? (true, "蓝牙适配器已重启。请按下遥控器普通按键，验证 ETW 捕获。")
-                : (false, "蓝牙适配器已重启，但当前进程无管理员权限写入 BthPort 注册表设置。请以管理员身份运行 Remote Buddy 后重试。");
+                ? (true, AppLocalization.Get("Platform_Bt_RestartedOk"))
+                : (false, AppLocalization.Get("Platform_Bt_RestartedNeedAdminReg"));
         }
         else
         {
             return (false, isAdmin
-                ? "未能自动重启该硬件。请在设备管理器中找到 Bluetooth 适配器，右键“禁用设备”再“启用设备”（或重启一次电脑）。"
-                : "需要管理员权限重置蓝牙驱动。请右键以管理员身份运行本程序。");
+                ? AppLocalization.Get("Platform_Bt_RestartFailedAdmin")
+                : AppLocalization.Get("Platform_Bt_RestartFailedNeedAdmin"));
         }
     }
 

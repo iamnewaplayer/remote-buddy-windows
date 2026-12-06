@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:RemoteBuddy.App.ViewModels"
+        xmlns:resources="clr-namespace:RemoteBuddy.App.Resources"
         mc:Ignorable="d"
         Title="{Binding WindowTitle}" Height="660" Width="800"
         Icon="/Resources/app.ico"
@@ -28,26 +29,33 @@
         <Grid Grid.Row="1" Margin="10,0">
             <!-- Step 1: Welcome & Language -->
             <StackPanel x:Name="Step1Panel" Visibility="Visible">
-                <TextBlock Text="欢迎使用 Remote Buddy（遥控搭子）" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
-                <TextBlock Text="本向导将引导您完成虚拟音频驱动检查、蓝牙遥控器连接与目标输入法快捷键配置。" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,24"/>
-                
-                <TextBlock Text="界面显示语言：" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,8"/>
-                <TextBlock Text="简体中文 (当前版本优先支持中文界面)" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,24"/>
+                <TextBlock Text="{resources:Loc Onboarding_Welcome_Heading}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
+                <TextBlock Text="{resources:Loc Onboarding_Welcome_Desc}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,24"/>
+
+                <TextBlock Text="{resources:Loc Onboarding_Welcome_LangLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,8"/>
+                <ComboBox Width="220" HorizontalAlignment="Left" Margin="0,0,0,8"
+                          AutomationProperties.Name="{resources:Loc Onboarding_Welcome_LangLabel}"
+                          SelectedValuePath="Tag" SelectedValue="{Binding AppLanguage, Mode=TwoWay}">
+                    <ComboBoxItem Content="{resources:Loc Language_System}" Tag="system"/>
+                    <ComboBoxItem Content="{resources:Loc Language_ZhCN}" Tag="zh-CN"/>
+                    <ComboBoxItem Content="{resources:Loc Language_EnUS}" Tag="en-US"/>
+                </ComboBox>
+                <TextBlock Text="{resources:Loc Onboarding_Welcome_LangHelp}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,24"/>
             </StackPanel>
 
             <!-- Step 2: Virtual Audio Driver Check -->
             <StackPanel x:Name="Step2Panel" Visibility="Collapsed">
-                <TextBlock Text="检查虚拟麦克风驱动 (VB-CABLE)" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
-                <TextBlock Text="Remote Buddy 需要通过虚拟音频线路（CABLE Input / Output）将遥控器声音无缝送入微信输入法或豆包中。" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                <TextBlock Text="{resources:Loc Onboarding_Step2_Heading}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
+                <TextBlock Text="{resources:Loc Onboarding_Step2_Desc}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
                 
                 <Border Background="{DynamicResource CardBackgroundBrush}" Padding="16" CornerRadius="6" Margin="0,0,0,16">
                     <StackPanel>
                         <TextBlock Text="{Binding DriverStatusMessage}" FontSize="14" Foreground="{DynamicResource Palette_FFF}" TextWrapping="Wrap" Margin="0,0,0,14"/>
                         <StackPanel Orientation="Horizontal">
-                            <Button Foreground="White" Content="🔄 重新检测" Margin="0,0,10,0" Padding="14,6" Background="{DynamicResource Palette_007ACC}" Command="{Binding RefreshDriverStatusCommand}"/>
-                            <Button Content="安装 VB-CABLE" Margin="0,0,10,0" Padding="14,6" Command="{Binding InstallCableCommand}"
+                            <Button Foreground="White" Content="{resources:Loc Onboarding_Step2_Refresh}" Margin="0,0,10,0" Padding="14,6" Background="{DynamicResource Palette_007ACC}" Command="{Binding RefreshDriverStatusCommand}"/>
+                            <Button Content="{resources:Loc Env_Driver_Install}" Margin="0,0,10,0" Padding="14,6" Command="{Binding InstallCableCommand}"
                                     Visibility="{Binding CanInstallCable, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                            <Button Content="测试 VB-CABLE 环回" Padding="14,6"
+                            <Button Content="{resources:Loc Onboarding_Step2_TestLoopback}" Padding="14,6"
                                     Command="{Binding TestCableLoopbackCommand}"/>
                         </StackPanel>
                         <TextBlock Text="{Binding CableInstallMessage}" Margin="0,10,0,0" TextWrapping="Wrap"
@@ -73,10 +81,10 @@
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                    <TextBlock Text="选择并连接您的遥控器" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
-                    <Button Foreground="White" Content="{Binding IsScanning, Converter={StaticResource BoolToScanTextConverter}, FallbackValue='🔍 扫描设备'}" HorizontalAlignment="Right" Padding="10,4" Background="{DynamicResource Palette_007ACC}" Command="{Binding ToggleScanCommand}"/>
+                    <TextBlock Text="{resources:Loc Onboarding_Step3_Heading}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                    <Button Foreground="White" Content="{Binding IsScanning, Converter={StaticResource BoolToScanTextConverter}}" HorizontalAlignment="Right" Padding="10,4" Background="{DynamicResource Palette_007ACC}" Command="{Binding ToggleScanCommand}"/>
                 </DockPanel>
-                <TextBlock Grid.Row="1" Text="请先在 Windows 蓝牙设置中添加遥控器并完成配对，再点击“扫描设备”找到它，然后点击“连接”建立语音服务。仅在广播、尚未配对的遥控器无法在此连接。" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                <TextBlock Grid.Row="1" Text="{resources:Loc Onboarding_Step3_Desc}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                 <ScrollViewer Grid.Row="2" MinHeight="90" VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding DiscoveredDevices}">
@@ -85,7 +93,7 @@
                                 <Border Background="{DynamicResource CardBackgroundBrush}" Margin="0,0,0,6" Padding="10" CornerRadius="4">
                                     <DockPanel LastChildFill="False">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource Palette_FFF}" VerticalAlignment="Center"/>
-                                        <Button Content="连接" DockPanel.Dock="Right" Width="70"
+                                        <Button Content="{resources:Loc Onboarding_Step3_Connect}" DockPanel.Dock="Right" MinWidth="76" Padding="12,4"
                                                 Command="{Binding DataContext.ConnectDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding}"/>
                                     </DockPanel>
@@ -95,29 +103,29 @@
                     </ItemsControl>
                 </ScrollViewer>
 
-                <TextBlock Grid.Row="3" Text="连接状态：" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,10,0,4"/>
+                <TextBlock Grid.Row="3" Text="{resources:Loc Onboarding_Step3_StatusLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,10,0,4"/>
                 <TextBlock Grid.Row="4" Text="{Binding DeviceConnectionStatus}" TextWrapping="Wrap" Foreground="{DynamicResource Palette_00CC66}"/>
 
                 <!-- Pairing Tips Callout -->
                 <Border Grid.Row="5" Background="{DynamicResource Palette_1A1D20}" BorderBrush="{DynamicResource Palette_333740}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,12,0,0">
                     <StackPanel>
-                        <TextBlock Text="💡 遥控器需要提前在 Windows 里配对好：打开「设置 → 蓝牙和其他设备 → 添加设备」，先把遥控器添加进来。" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                        <TextBlock Text="设备的配对方法如下（进入添加设备页面后操作）：" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,5"/>
-                        <TextBlock Text="• 小米遥控器：靠近电脑，同时长按【主页】+【菜单】键约 3 秒直至指示灯闪烁" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,3"/>
-                        <TextBlock Text="• Google G9N9N：靠近电脑，同时长按【返回】+【主页】键约 3 秒直至底部白灯闪烁" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,3"/>
-                        <TextBlock Text="• T1 飞鼠遥控器：靠近电脑，同时长按【主页】+【返回】键直至指示灯慢闪配对" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBlock Text="{resources:Loc Onboarding_Step3_PairingHeader}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_88CCFF}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <TextBlock Text="{resources:Loc Onboarding_Step3_PairingSub}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,5"/>
+                        <TextBlock Text="{resources:Loc Onboarding_Step3_PairXiaomi}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,3"/>
+                        <TextBlock Text="{resources:Loc Onboarding_Step3_PairG9N9N}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,3"/>
+                        <TextBlock Text="{resources:Loc Onboarding_Step3_PairT1}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
                     </StackPanel>
                 </Border>
 
                 <!-- Unsupported Remote Hint Callout -->
                 <Border Grid.Row="6" Background="{DynamicResource Palette_1B2B3F}" BorderBrush="{DynamicResource Palette_2F5987}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,10,0,0">
                     <DockPanel LastChildFill="True">
-                        <Button x:Name="OpenNewRemoteProbeFromOnboardingButton" DockPanel.Dock="Right" Content="检测新遥控器…"
+                        <Button x:Name="OpenNewRemoteProbeFromOnboardingButton" DockPanel.Dock="Right" Content="{resources:Loc Onboarding_Step3_ProbeBtn}"
                                 Padding="12,6" Margin="12,0,0,0" VerticalAlignment="Center"
                                 Click="OnOpenNewRemoteProbeClick"/>
                         <StackPanel>
-                            <TextBlock Text="没有看到你的遥控器型号？" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,3"/>
-                            <TextBlock Text="可前往「关于 → 检测新遥控器」采集并提交硬件信息报告（仅含蓝牙与按键协议元数据，不含音频内容），我们将据此评估并在未来版本中增加支持。"
+                            <TextBlock Text="{resources:Loc Onboarding_Step3_ProbeTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,3"/>
+                            <TextBlock Text="{resources:Loc Onboarding_Step3_ProbeDesc}"
                                        FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </DockPanel>
@@ -126,12 +134,12 @@
 
             <!-- Step 4: Button Test -->
             <StackPanel x:Name="Step4Panel" Visibility="Collapsed">
-                <TextBlock Text="遥控器按键响应测试" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
-                <TextBlock Text="请按方向键或 OK。也可以跳过普通按键测试，继续设置语音。" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,16"/>
+                <TextBlock Text="{resources:Loc Onboarding_Step4_Heading}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
+                <TextBlock Text="{resources:Loc Onboarding_Step4_Desc}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,16"/>
                 <Border Background="{DynamicResource CardBackgroundBrush}" Padding="20" CornerRadius="6" HorizontalAlignment="Left" MinWidth="300">
                     <TextBlock Text="{Binding LastPressedButtonName}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Palette_00CC66}" HorizontalAlignment="Center"/>
                 </Border>
-                <Button Content="跳过普通按键测试" Command="{Binding SkipOrdinaryButtonTestCommand}"
+                <Button Content="{resources:Loc Onboarding_Step4_Skip}" Command="{Binding SkipOrdinaryButtonTestCommand}"
                         HorizontalAlignment="Left" Margin="0,10,0,0"/>
                 <Border Visibility="{Binding TruncationWarningVisibility}" Background="{DynamicResource Palette_2B1D00}" BorderBrush="{DynamicResource Palette_FF9900}" BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,12,0,0">
                     <Grid>
@@ -141,14 +149,14 @@
                         </Grid.RowDefinitions>
                         <DockPanel Grid.Row="0" LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
-                                <Button Content="⚡ 重启蓝牙适配器"
+                                <Button Content="{resources:Loc Onboarding_Step4_RestartBt}"
                                         Command="{Binding RestartBluetoothAdapterCommand}"
                                         IsEnabled="{Binding CanRestartBluetooth}"
                                         Padding="14,6" Margin="0,0,8,0" Background="{DynamicResource Palette_E67E22}" Foreground="White" FontWeight="Bold" Cursor="Hand"/>
-                                <Button Content="打开设备管理器"
+                                <Button Content="{resources:Loc Onboarding_Step4_DeviceMgr}"
                                         Command="{Binding OpenDeviceManagerCommand}"
                                         Padding="10,6" Background="{DynamicResource Palette_3E3E42}" Foreground="{DynamicResource Palette_CCC}" Cursor="Hand"
-                                        ToolTip="打开 Windows 设备管理器，可手动对 Bluetooth 适配器右键禁用再启用"/>
+                                        ToolTip="{resources:Loc Onboarding_Step4_DeviceMgrTip}"/>
                             </StackPanel>
                             <TextBlock Text="{Binding TruncationWarningMessage}" Foreground="{DynamicResource Palette_FFCC66}" TextWrapping="Wrap" FontSize="13" LineHeight="18" VerticalAlignment="Center"/>
                         </DockPanel>
@@ -160,66 +168,66 @@
 
             <!-- Step 5: Voice & VU Meter Test -->
             <StackPanel x:Name="Step5Panel" Visibility="Collapsed">
-                <TextBlock Text="麦克风拾音与动态波形测试" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
-                <TextBlock Text="按住遥控器语音键说话，观察下方电平指示条是否跟随声音跳动：" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,20"/>
+                <TextBlock Text="{resources:Loc Onboarding_Step5_Heading}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
+                <TextBlock Text="{resources:Loc Onboarding_Step5_Desc}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,20"/>
                 <ProgressBar Value="{Binding LiveAudioLevel}" Minimum="0" Maximum="1" Height="14" Background="{DynamicResource Palette_111}" Foreground="{DynamicResource Palette_00CC66}" BorderThickness="0" Margin="0,0,0,16"/>
-                <TextBlock Text="（若音量条有跳动，说明音频流与 ADPCM 解码工作正常）" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Text="{resources:Loc Onboarding_Step5_Hint}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
             </StackPanel>
 
             <!-- Step 6: IME Tool Configuration -->
             <ScrollViewer x:Name="Step6Panel" Visibility="Collapsed"
                           VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,8,0">
-                    <TextBlock Text="配置目标语音输入工具" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
-                    <TextBlock Text="选择语音输入工具，再按下方步骤配置。" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <TextBlock Text="{resources:Loc Onboarding_Step6_Heading}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
+                    <TextBlock Text="{resources:Loc Onboarding_Step6_Desc}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                     <WrapPanel Margin="0,0,0,14">
-                        <Button Content="微信输入法" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="WeChatInput"
+                        <Button Content="{resources:Loc Integrations_WeChat_Title}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="WeChatInput"
                                 Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=WeChatInput}"/>
-                        <Button Content="豆包输入法" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="DoubaoInput"
+                        <Button Content="{resources:Loc Integrations_Doubao_Short}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="DoubaoInput"
                                 Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=DoubaoInput}"/>
-                        <Button Content="腾讯 Chatterfly" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="Chatterfly"
+                        <Button Content="{resources:Loc Integrations_Chatterfly_Title}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="Chatterfly"
                                 Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Chatterfly}"/>
                         <Button Content="Typeless" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="Typeless"
                                 Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Typeless}"/>
                         <Button Content="Wispr Flow" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="WisprFlow"
                                 Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=WisprFlow}"/>
-                        <Button Content="Windows 听写 (Win+H)" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="WindowsDictation"
+                        <Button Content="{resources:Loc Integrations_WinDictation_ShortTitle}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="WindowsDictation"
                                 Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=WindowsDictation}"/>
-                        <Button Content="其他语音工具" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="Custom"
+                        <Button Content="{resources:Loc Integrations_Custom_Title}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="Custom"
                                 Background="{Binding SelectedTool, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Custom}"/>
                     </WrapPanel>
 
                     <StackPanel Margin="0,0,0,14" Visibility="{Binding UsesUsbKeyboard, Converter={StaticResource BoolToVisibilityConverter}}">
                         <TextBlock Text="{Binding UsbKeyboardDriver.StatusSummary}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
-                        <Button Content="打开权限与驱动" Margin="0,6,0,0" HorizontalAlignment="Left" Click="OnOpenPermissionsClick"/>
+                        <Button Content="{resources:Loc Warning_Action_OpenPermissions}" Margin="0,6,0,0" HorizontalAlignment="Left" Click="OnOpenPermissionsClick"/>
                     </StackPanel>
 
                     <Border Background="{DynamicResource CardBackgroundBrush}" Padding="14" CornerRadius="6" Margin="0,0,0,14">
                         <StackPanel>
-                            <TextBlock Text="{x:Static vm:OnboardingViewModel.IntegrationSettingsTitle}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
-                            <TextBlock Text="{x:Static vm:OnboardingViewModel.VoiceTriggerModeLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                            <TextBlock Text="{resources:Loc Integrations_SettingsTitle}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
+                            <TextBlock Text="{resources:Loc Integrations_TriggerModeLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                <RadioButton Content="{x:Static vm:OnboardingViewModel.HoldShortcutLabel}" GroupName="VoiceTrigger" IsChecked="{Binding IsHoldToTalk}" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,20,0"/>
-                                <RadioButton Content="{x:Static vm:OnboardingViewModel.TapShortcutLabel}" GroupName="VoiceTrigger" IsChecked="{Binding IsClickToToggle}" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                <RadioButton Content="{resources:Loc Integrations_HoldShortcut}" GroupName="VoiceTrigger" IsChecked="{Binding IsHoldToTalk}" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,20,0"/>
+                                <RadioButton Content="{resources:Loc Integrations_TapShortcut}" GroupName="VoiceTrigger" IsChecked="{Binding IsClickToToggle}" Foreground="{DynamicResource PrimaryTextBrush}"/>
                             </StackPanel>
-                            <TextBlock Text="长按模式会在收音期间保持快捷键按下。点按模式会在开始和结束收音时各按一次。遥控器语音键按设备自身的方式操作。"
+                            <TextBlock Text="{resources:Loc Onboarding_Step6_TriggerExplain}"
                                        Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                            <TextBlock Text="{x:Static vm:OnboardingViewModel.VoiceShortcutLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
-                            <ComboBox ItemsSource="{x:Static vm:OnboardingViewModel.VoiceShortcutOptions}"
+                            <TextBlock Text="{resources:Loc Integrations_ShortcutLabel}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                            <ComboBox ItemsSource="{Binding AvailableVoiceShortcutOptions}"
                                       SelectedItem="{Binding SelectedShortcutOption, Mode=TwoWay}"
                                       DisplayMemberPath="Label"
-                                      Width="320" HorizontalAlignment="Left" Margin="0,0,0,10"
-                                      AutomationProperties.Name="{x:Static vm:OnboardingViewModel.VoiceShortcutLabel}"/>
+                                      Width="360" HorizontalAlignment="Left" Margin="0,0,0,10"
+                                      AutomationProperties.Name="{resources:Loc Integrations_ShortcutLabel}"/>
                             <StackPanel Margin="0,0,0,10"
                                         Visibility="{Binding ShowShortcutEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBox Text="{Binding ShortcutText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              Width="210" Background="{DynamicResource Palette_1E1E1E}" Foreground="{DynamicResource Palette_FFF}" Padding="8,5"
                                              VerticalContentAlignment="Center"
-                                             AutomationProperties.Name="自定义语音快捷键"/>
+                                             AutomationProperties.Name="{resources:Loc Onboarding_Step6_CustomShortcutName}"/>
                                     <ToggleButton x:Name="VoiceShortcutRecordButton" Margin="10,0,0,0" Padding="14,5"
-                                                  ToolTip="点击后直接按下快捷键，按 Esc 取消录制"
+                                                  ToolTip="{resources:Loc Onboarding_Step6_RecordTip}"
                                                   InputMethod.IsInputMethodEnabled="False"
                                                   Checked="OnVoiceShortcutRecordChecked"
                                                   PreviewKeyDown="OnVoiceShortcutRecordKeyDown"
@@ -227,7 +235,6 @@
                                                   LostKeyboardFocus="OnVoiceShortcutRecordLostFocus">
                                         <ToggleButton.Style>
                                             <Style TargetType="ToggleButton">
-                                                <Setter Property="Content" Value="🎙️ 录制快捷键"/>
                                                 <Setter Property="Background" Value="{DynamicResource Palette_3E3E42}"/>
                                                 <Setter Property="Foreground" Value="{DynamicResource Palette_FFFFFF}"/>
                                                 <Setter Property="BorderBrush" Value="{DynamicResource Palette_555555}"/>
@@ -235,7 +242,6 @@
                                                 <Setter Property="Cursor" Value="Hand"/>
                                                 <Style.Triggers>
                                                     <Trigger Property="IsChecked" Value="True">
-                                                        <Setter Property="Content" Value="请按下快捷键..."/>
                                                         <Setter Property="Background" Value="{DynamicResource Palette_007ACC}"/>
                                                         <Setter Property="Foreground" Value="White"/>
                                                         <Setter Property="BorderBrush" Value="#0098FF"/>
@@ -243,12 +249,24 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </ToggleButton.Style>
+                                        <TextBlock>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{resources:Loc Onboarding_Step6_RecordBtn}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+                                                            <Setter Property="Text" Value="{resources:Loc Onboarding_Step6_RecordingBtn}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                     </ToggleButton>
                                 </StackPanel>
-                                <TextBlock Text="支持单个修饰键（如右 Alt / 右 Ctrl）或组合键（如 Ctrl+F5），按 Esc 取消录制。"
+                                <TextBlock Text="{resources:Loc Onboarding_Step6_ShortcutHint}"
                                            FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <TextBlock Text="语音输入工具设置" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{resources:Loc Onboarding_Step6_ToolSetupTitle}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
                             <TextBlock Text="{Binding InputToolSetupInstructions}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" FontSize="12" LineHeight="18"/>
                         </StackPanel>
                     </Border>
@@ -257,24 +275,24 @@
 
             <!-- Step 7: Live Transcription Verification -->
             <StackPanel x:Name="Step7Panel" Visibility="Collapsed">
-                <TextBlock Text="真实输入法转写验收" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
+                <TextBlock Text="{resources:Loc Onboarding_Step7_Heading}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10"/>
                 <StackPanel Margin="0,0,0,12"
                             Visibility="{Binding UsesUsbKeyboard, Converter={StaticResource BoolToVisibilityConverter}}">
                     <TextBlock Text="{Binding UsbKeyboardDriver.StatusSummary}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
-                    <Button Content="打开权限与驱动" Margin="0,6,0,0" HorizontalAlignment="Left" Click="OnOpenPermissionsClick"/>
+                    <Button Content="{resources:Loc Warning_Action_OpenPermissions}" Margin="0,6,0,0" HorizontalAlignment="Left" Click="OnOpenPermissionsClick"/>
                 </StackPanel>
                 <TextBlock Text="{Binding TranscriptionInstructions}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
                 <TextBox Text="{Binding TranscriptionTestText, UpdateSourceTrigger=PropertyChanged}" IsKeyboardFocusWithinChanged="OnTranscriptionFocusChanged" Height="70" Background="{DynamicResource Palette_111}" Foreground="{DynamicResource Palette_FFF}" FontSize="14" Padding="10" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                <CheckBox Content="第三方工具在自己的窗口显示结果" IsChecked="{Binding ConfirmExternalTranscription}"
+                <CheckBox Content="{resources:Loc Onboarding_Step7_ExternalConfirm}" IsChecked="{Binding ConfirmExternalTranscription}"
                           Visibility="{Binding CanConfirmExternalTranscription, Converter={StaticResource BoolToVisibilityConverter}}"
                           Foreground="{DynamicResource Palette_FFF}" Margin="0,0,0,8"/>
-                <CheckBox Content="我已核对本次语音测试的转写结果" IsChecked="{Binding IsTranscriptionVerified}" Foreground="{DynamicResource Palette_FFF}"/>
+                <CheckBox Content="{resources:Loc Onboarding_Step7_VerifyConfirm}" IsChecked="{Binding IsTranscriptionVerified}" Foreground="{DynamicResource Palette_FFF}"/>
                 <TextBlock Text="{Binding VoiceVerificationReadiness}" Margin="0,12,0,0" TextWrapping="Wrap"
                            Foreground="{DynamicResource SecondaryTextBrush}"/>
                 <WrapPanel Margin="0,10,0,0">
-                    <Button Content="重新检查音频" Command="{Binding RefreshDriverStatusCommand}" Margin="0,0,8,0"/>
-                    <Button Content="测试 VB-CABLE 环回" Command="{Binding TestCableLoopbackCommand}" Margin="0,0,8,0"/>
-                    <Button Content="语音输入帮助" Command="{Binding OpenVoiceVerificationHelpCommand}"/>
+                    <Button Content="{resources:Loc Onboarding_Step7_RecheckAudio}" Command="{Binding RefreshDriverStatusCommand}" Margin="0,0,8,0"/>
+                    <Button Content="{resources:Loc Onboarding_Step2_TestLoopback}" Command="{Binding TestCableLoopbackCommand}" Margin="0,0,8,0"/>
+                    <Button Content="{resources:Loc Onboarding_Step7_Help}" Command="{Binding OpenVoiceVerificationHelpCommand}"/>
                 </WrapPanel>
                 <TextBlock Text="{Binding CableLoopbackMessage}" Margin="0,8,0,0" TextWrapping="Wrap"
                            Foreground="{DynamicResource SecondaryTextBrush}"/>
@@ -294,9 +312,9 @@
                        Visibility="{Binding ValidationError, Converter={StaticResource StringToVisibilityConverter}}"/>
             <Border Padding="0,10,0,0" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="0,1,0,0">
                 <DockPanel LastChildFill="False">
-                    <Button Content="上一步" DockPanel.Dock="Left" Width="100" Command="{Binding PreviousStepCommand}" IsEnabled="{Binding CanGoPrevious}"/>
-                    <Button Foreground="White" Content="{Binding NextButtonText}" DockPanel.Dock="Right" Width="120" Background="{DynamicResource Palette_007ACC}" Command="{Binding NextStepCommand}"/>
-                    <Button Content="跳过设置" DockPanel.Dock="Right" Margin="0,0,8,0" Padding="12,4"
+                    <Button Content="{resources:Loc Common_Previous}" DockPanel.Dock="Left" MinWidth="100" Padding="14,6" Command="{Binding PreviousStepCommand}" IsEnabled="{Binding CanGoPrevious}"/>
+                    <Button Foreground="White" Content="{Binding NextButtonText}" DockPanel.Dock="Right" MinWidth="120" Padding="14,6" Background="{DynamicResource Palette_007ACC}" Command="{Binding NextStepCommand}"/>
+                    <Button Content="{resources:Loc Onboarding_SkipSetup}" DockPanel.Dock="Right" Margin="0,0,8,0" Padding="12,6"
                             Command="{Binding SkipSetupCommand}"
                             Visibility="{Binding CanSkipSetup, Converter={StaticResource BoolToVisibilityConverter}}"/>
                 </DockPanel>

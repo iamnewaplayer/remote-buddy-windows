@@ -2,7 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:RemoteBuddy.App.Views.Controls"
-             xmlns:models="clr-namespace:RemoteBuddy.Core.Models;assembly=RemoteBuddy.Core">
+             xmlns:models="clr-namespace:RemoteBuddy.Core.Models;assembly=RemoteBuddy.Core"
+             xmlns:resources="clr-namespace:RemoteBuddy.App.Resources">
     <UserControl.Resources>
         <!-- One selectable action tile; shared by the action grid and the common-phrase row. -->
         <DataTemplate x:Key="ActionOptionTileTemplate">
@@ -47,17 +48,18 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                    <TextBlock Text="按键映射" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    <TextBlock Text="{resources:Loc Mapping_Title}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
                     <TextBlock Text="{Binding DeviceNote}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12.5" Margin="0,5,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                    <Button Style="{StaticResource HeaderLinkButtonStyle}" Content="按键映射 (FAQ) ↗"
+                    <Button Style="{StaticResource HeaderLinkButtonStyle}" Content="{resources:Loc Mapping_FaqLink}"
                             HorizontalAlignment="Right" Margin="0,4,0,8"
+                            ToolTip="{Binding ButtonMappingFaqUrl}"
                             Command="{Binding OpenFaqCommand}"
-                            AutomationProperties.Name="按键映射 (FAQ)"/>
+                            AutomationProperties.Name="{resources:Loc Mapping_FaqName}"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                                 Visibility="{Binding HasDevices, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <TextBlock Text="遥控器" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{resources:Loc Mapping_RemoteLabel}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <ComboBox x:Name="DeviceSelectorComboBox"
                                   ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" DisplayMemberPath="Name"
                                   Width="220"
@@ -85,10 +87,10 @@
                     Visibility="{Binding HasDevices, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}">
                 <StackPanel HorizontalAlignment="Center" MaxWidth="420">
                     <TextBlock Text="🎮" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,12"/>
-                    <TextBlock Text="尚未配置遥控器" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                    <TextBlock Text="请先添加并配对蓝牙遥控器，完成后即可在此为每个实体按键独立设置单击、双击和长按动作。"
+                    <TextBlock Text="{resources:Loc Mapping_EmptyTitle}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Text="{resources:Loc Mapping_EmptyDesc}"
                                FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,20"/>
-                    <Button Foreground="White" Content="➕ 添加遥控器" Padding="18,9" Background="{DynamicResource Palette_007ACC}" BorderBrush="#0098FF" HorizontalAlignment="Center"
+                    <Button Foreground="White" Content="{resources:Loc Mapping_EmptyBtn}" Padding="18,9" Background="{DynamicResource Palette_007ACC}" BorderBrush="#0098FF" HorizontalAlignment="Center"
                             Command="{Binding AddDeviceCommand}"/>
                 </StackPanel>
             </Border>
@@ -98,32 +100,32 @@
                           Visibility="{Binding HasDevices, Converter={StaticResource BoolToVisibilityConverter}}">
                 <StackPanel Margin="0,0,4,16">
                     <!-- Model-specific Notice -->
-                    <TextBlock Text="T1 背面键盘、确认键、方向键和菜单键使用系统原生输入。其余正面功能键可自定义。"
+                    <TextBlock Text="{resources:Loc Mapping_T1Notice}"
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
                                Visibility="{Binding IsT1, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                    <TextBlock Text="小米遥控器的方向键、确定键和菜单键使用 Windows 原生输入。其余功能键可自定义。"
+                    <TextBlock Text="{resources:Loc Mapping_XiaomiNotice}"
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
                                Visibility="{Binding IsXiaomi, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                     <WrapPanel Margin="0,0,0,14">
-                        <TextBlock Text="应用范围" Margin="0,0,8,0" VerticalAlignment="Center"
+                        <TextBlock Text="{resources:Loc Mapping_AppScopeLabel}" Margin="0,0,8,0" VerticalAlignment="Center"
                                    Foreground="{DynamicResource PrimaryTextBrush}"/>
                         <ComboBox ItemsSource="{Binding ApplicationScopes}" SelectedItem="{Binding SelectedApplicationScope, Mode=TwoWay}"
                                   DisplayMemberPath="Label" MinWidth="155" MaxWidth="250" Margin="0,0,8,0"
-                                  AutomationProperties.Name="按键映射的应用范围" ToolTip="{Binding ApplicationMappingIdentity}"/>
+                                  AutomationProperties.Name="{resources:Loc Mapping_AppScopeName}" ToolTip="{Binding ApplicationMappingIdentity}"/>
                         <ComboBox ItemsSource="{Binding AvailableApplications}"
                                   SelectedItem="{Binding SelectedInstalledApplication, Mode=TwoWay}"
                                   DisplayMemberPath="DisplayName" MinWidth="180" MaxWidth="240"
                                   Margin="0,0,8,0"
                                   ToolTip="{Binding SelectedInstalledApplication.ExecutablePath}"
-                                  AutomationProperties.Name="选择已安装应用"/>
-                        <Button Content="添加" Command="{Binding AddSelectedApplicationCommand}"
+                                  AutomationProperties.Name="{resources:Loc Mapping_AppCandidateName}"/>
+                        <Button Content="{resources:Loc Mapping_Add}" Command="{Binding AddSelectedApplicationCommand}"
                                 Margin="0,0,8,0" Padding="10,5"/>
-                        <Button Content="浏览…" Click="ChooseMappingApplication" Margin="0,0,8,0" Padding="10,5"
-                                ToolTip="手动选择 .exe（应用不在列表时使用）"/>
-                        <Button Content="刷新" Command="{Binding RefreshApplicationsCommand}" Margin="0,0,8,0" Padding="10,5"
-                                ToolTip="重新扫描已安装应用"/>
-                        <Button Content="移除应用映射" Click="RemoveMappingApplication" Padding="10,5"
+                        <Button Content="{resources:Loc Mapping_Browse}" Click="ChooseMappingApplication" Margin="0,0,8,0" Padding="10,5"
+                                ToolTip="{resources:Loc Mapping_BrowseTip}"/>
+                        <Button Content="{resources:Loc Mapping_Refresh}" Command="{Binding RefreshApplicationsCommand}" Margin="0,0,8,0" Padding="10,5"
+                                ToolTip="{resources:Loc Mapping_RefreshTip}"/>
+                        <Button Content="{resources:Loc Mapping_RemoveApp}" Click="RemoveMappingApplication" Padding="10,5"
                                 Visibility="{Binding IsApplicationMapping, Converter={StaticResource BoolToVisibilityConverter}}"/>
                     </WrapPanel>
 
@@ -143,11 +145,11 @@
                                     <Button Content="{Binding RestoreEditingActionLabel}" Padding="10,5" Margin="0,0,8,0"
                                             Visibility="{Binding CanRestoreEditingDefault, Converter={StaticResource BoolToVisibilityConverter}}"
                                             Command="{Binding RestoreDefaultActionCommand}"/>
-                                    <Button Content="清除设置" Padding="10,5" Margin="0,0,8,0"
+                                    <Button Content="{resources:Loc Mapping_ClearAction}" Padding="10,5" Margin="0,0,8,0"
                                             Visibility="{Binding CanClearEditingAction, Converter={StaticResource BoolToVisibilityConverter}}"
                                             Command="{Binding ClearEditingActionCommand}"
-                                            ToolTip="将当前手势设为不执行任何动作"/>
-                                    <Button Foreground="White" Content="完成" Padding="12,5" Background="{DynamicResource Palette_007ACC}" BorderBrush="#0098FF"
+                                            ToolTip="{resources:Loc Mapping_ClearActionTip}"/>
+                                    <Button Foreground="White" Content="{resources:Loc Common_Done}" Padding="12,5" Background="{DynamicResource Palette_007ACC}" BorderBrush="#0098FF"
                                             Command="{Binding CloseEditorCommand}"/>
                                 </StackPanel>
 
@@ -160,14 +162,14 @@
                             </DockPanel>
 
                             <!-- Not-set helper -->
-                            <TextBlock Text="当前手势不执行任何动作；该按键的其他手势不受影响。选择下方动作即可立即保存。"
+                            <TextBlock Text="{resources:Loc Mapping_NotSetHelp}"
                                        FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
                                        Visibility="{Binding IsEditingDisabled, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                             <!-- Native Keyboard Lock Notice -->
                             <Border Background="{DynamicResource Palette_1B2B3F}" BorderBrush="{DynamicResource Palette_2F5987}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8"
                                     Visibility="{Binding IsNativeKeyboardLocked, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <TextBlock Text="方向键、确定键和菜单键使用 Windows 原生输入。其余功能键可自定义。"
+                                <TextBlock Text="{resources:Loc Mapping_NativeLockedNotice}"
                                            FontSize="12.5" Foreground="{DynamicResource Palette_A9D7FF}" TextWrapping="Wrap"/>
                             </Border>
 
@@ -195,16 +197,16 @@
                                         </Style>
                                     </Button.Style>
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="🔄 持续连发" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="✓ 已选中" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_4DA6FF}" VerticalAlignment="Center"
+                                        <TextBlock Text="{resources:Loc Mapping_HoldRepeatTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{resources:Loc Mapping_Selected}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Palette_4DA6FF}" VerticalAlignment="Center"
                                                    Visibility="{Binding IsHoldRepeatSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </Button>
-                                <TextBlock Text="长按选择“持续连发”时，按住约 0.35 秒后重复执行单击动作，松开即停；也可以选择下方其他动作，长按时只执行一次。"
+                                <TextBlock Text="{resources:Loc Mapping_HoldRepeatHelp}"
                                            FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,6,0,0" TextWrapping="Wrap"/>
                                 <Border Background="{DynamicResource Palette_3D2E18}" BorderBrush="{DynamicResource Palette_8A5A1A}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,8,0,0"
                                         Visibility="{Binding ShowRepeatNeedsClickWarning, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <TextBlock Text="⚠️ 当前未配置可连发的「单击」动作，持续连发不会触发任何操作。"
+                                    <TextBlock Text="{resources:Loc Mapping_RepeatNeedsClick}"
                                                FontSize="12" Foreground="{DynamicResource Palette_FFB347}" TextWrapping="Wrap"/>
                                 </Border>
                             </StackPanel>
@@ -280,8 +282,8 @@
                                                         Visibility="{Binding HasPhraseOpenOption, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                         <Button Grid.Column="1" Margin="6,0,0,0" Padding="10,7" VerticalAlignment="Stretch"
                                                 Command="{Binding OpenCommonPhrasesCommand}"
-                                                ToolTip="打开常用语页面，编辑常用语库与按键分配"
-                                                AutomationProperties.Name="调整常用语">
+                                                ToolTip="{resources:Loc Mapping_EditPhrasesTip}"
+                                                AutomationProperties.Name="{resources:Loc Mapping_EditPhrases}">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                     <Setter Property="Background" Value="{DynamicResource Palette_25272C}"/>
@@ -292,7 +294,7 @@
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <TextBlock Text="&#x270E;" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                                <TextBlock Text="调整常用语" FontSize="12.5" VerticalAlignment="Center"
+                                                <TextBlock Text="{resources:Loc Mapping_EditPhrases}" FontSize="12.5" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             </StackPanel>
                                         </Button>
@@ -317,7 +319,7 @@
                                 <Border Background="{DynamicResource Palette_23252A}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
                                         Visibility="{Binding ShowTextSnippetEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel>
-                                        <TextBlock Text="直接输入的短语内容" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                                        <TextBlock Text="{resources:Loc Mapping_SnippetLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
                                         <TextBox Text="{Binding SnippetInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                  AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" Padding="8,6"/>
                                     </StackPanel>
@@ -329,7 +331,7 @@
                                     <StackPanel>
                                         <DockPanel LastChildFill="True" Margin="0,0,0,8">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                <Button Content="选择快捷键…" Padding="10,6" Margin="0,0,8,0" Click="OpenShortcutPickerDialog"/>
+                                                <Button Content="{resources:Loc Mapping_PickShortcutBtn}" Padding="10,6" Margin="0,0,8,0" Click="OpenShortcutPickerDialog"/>
                                                 <ToggleButton x:Name="RecordShortcutToggle" Padding="10,6" Margin="0,0,8,0"
                                                               InputMethod.IsInputMethodEnabled="False"
                                                               Checked="OnRecordShortcutChecked"
@@ -337,22 +339,32 @@
                                                               LostKeyboardFocus="StopRecordingShortcut">
                                                     <ToggleButton.Style>
                                                         <Style TargetType="ToggleButton">
-                                                            <Setter Property="Content" Value="直接录入"/>
                                                             <Setter Property="Background" Value="{DynamicResource Palette_3E3E42}"/>
                                                             <Setter Property="Foreground" Value="{DynamicResource Palette_FFFFFF}"/>
                                                             <Setter Property="BorderBrush" Value="{DynamicResource Palette_555555}"/>
                                                             <Setter Property="BorderThickness" Value="1"/>
                                                             <Style.Triggers>
                                                                 <Trigger Property="IsChecked" Value="True">
-                                                                    <Setter Property="Content" Value="请按下快捷键…"/>
                                                                     <Setter Property="Background" Value="{DynamicResource Palette_007ACC}"/>
                                                                     <Setter Property="Foreground" Value="White"/>
                                                                 </Trigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </ToggleButton.Style>
+                                                    <TextBlock>
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="{resources:Loc Mapping_RecordShortcut}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+                                                                        <Setter Property="Text" Value="{resources:Loc Mapping_RecordingShortcut}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </ToggleButton>
-                                                <Button Content="清除" Padding="10,6"
+                                                <Button Content="{resources:Loc Common_Clear}" Padding="10,6"
                                                         IsEnabled="{Binding HasCustomShortcutValue}"
                                                         Command="{Binding ClearCustomShortcutCommand}"/>
                                             </StackPanel>
@@ -360,11 +372,11 @@
                                                        Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
                                         </DockPanel>
                                         <TextBox Text="{Binding CustomShortcutInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                 Padding="8,5" ToolTip="也可直接输入如 Ctrl+C、Win+Tab、RAlt"/>
-                                        <TextBlock Text="按一下启用备用语音快捷键，再按一下恢复。语音触发方式沿用当前配置。"
+                                                 Padding="8,5" ToolTip="{resources:Loc Mapping_ShortcutBoxTip}"/>
+                                        <TextBlock Text="{resources:Loc Mapping_TempVoiceHelp}"
                                                    Visibility="{Binding ShowTemporaryVoiceShortcutHelp, Converter={StaticResource BoolToVisibilityConverter}}"
                                                    Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                                        <TextBlock Text="此快捷键与默认语音快捷键相同。请选择不同的快捷键。"
+                                        <TextBlock Text="{resources:Loc Mapping_TempVoiceSameWarning}"
                                                    Visibility="{Binding TemporaryVoiceShortcutMatchesDefault, Converter={StaticResource BoolToVisibilityConverter}}"
                                                    Foreground="{DynamicResource Palette_FFD480}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding ShortcutValidationError}" Foreground="{DynamicResource Palette_FF6666}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
@@ -376,23 +388,23 @@
                                 <Border Background="{DynamicResource Palette_23252A}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
                                         Visibility="{Binding ShowOpenUrlEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel>
-                                        <TextBlock Text="目标网址或 URL Scheme" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                                        <TextBlock Text="{resources:Loc Mapping_UrlLabel}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
                                         <TextBox Text="{Binding UrlInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                  Padding="8,6" Margin="0,0,0,6"
-                                                 ToolTip="例如 https://example.com 或 ms-settings:bluetooth"/>
-                                        <TextBlock Text="请输入有效的网址或 URL Scheme（支持 https://、http:// 或自定义协议如 ms-settings:、obsidian://）。"
+                                                 ToolTip="{resources:Loc Mapping_UrlTip}"/>
+                                        <TextBlock Text="{resources:Loc Mapping_UrlInvalid}"
                                                    FontSize="12" Foreground="{DynamicResource Palette_FF6666}" Margin="0,0,0,8" TextWrapping="Wrap"
                                                    Visibility="{Binding ShowInvalidUrlHint, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                         <TextBlock Text="{Binding UrlTestFeedback}" FontSize="12" Foreground="{DynamicResource Palette_FFB347}" Margin="0,0,0,8" TextWrapping="Wrap"
                                                    Visibility="{Binding HasUrlTestFeedback, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                         <DockPanel LastChildFill="False">
-                                            <Button DockPanel.Dock="Left" Content="填入系统设置示例" Padding="10,5"
+                                            <Button DockPanel.Dock="Left" Content="{resources:Loc Mapping_UrlTemplate}" Padding="10,5"
                                                     Command="{Binding ApplySettingsUrlTemplateCommand}"/>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                <Button Content="清除" Padding="10,5" Margin="0,0,8,0"
+                                                <Button Content="{resources:Loc Common_Clear}" Padding="10,5" Margin="0,0,8,0"
                                                         IsEnabled="{Binding HasUrlInput}"
                                                         Command="{Binding ClearUrlCommand}"/>
-                                                <Button Foreground="White" Content="测试打开" Padding="12,5" Background="{DynamicResource Palette_007ACC}" BorderBrush="#0098FF"
+                                                <Button Foreground="White" Content="{resources:Loc Mapping_TestOpen}" Padding="12,5" Background="{DynamicResource Palette_007ACC}" BorderBrush="#0098FF"
                                                         IsEnabled="{Binding IsUrlValid}"
                                                         Command="{Binding TestOpenUrlCommand}"/>
                                             </StackPanel>
@@ -404,7 +416,7 @@
                                 <Border Background="{DynamicResource Palette_23252A}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10"
                                         Visibility="{Binding ShowCustomApplicationEditor, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel>
-                                        <TextBlock Text="目标应用程序" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,8"/>
+                                        <TextBlock Text="{resources:Loc Mapping_TargetAppLabel}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,8"/>
                                         <WrapPanel Margin="0,0,0,8">
                                             <ItemsControl ItemsSource="{Binding CustomApplications}">
                                                 <ItemsControl.ItemsPanel>
@@ -430,7 +442,7 @@
                                                                 </Button.Style>
                                                             </Button>
                                                             <Button Content="✕" Padding="6,6" Margin="2,0,0,0" Click="OnDeleteCustomAppClick" Tag="{Binding Id}"
-                                                                    ToolTip="移除此应用配置"/>
+                                                                    ToolTip="{resources:Loc Mapping_DeleteCustomAppTip}"/>
                                                         </StackPanel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -441,23 +453,23 @@
                                                           DisplayMemberPath="DisplayName" MinWidth="180" MaxWidth="240"
                                                           Margin="0,0,8,0"
                                                           ToolTip="{Binding SelectedCustomApplicationCandidate.ExecutablePath}"
-                                                          AutomationProperties.Name="选择目标应用程序"/>
-                                                <Button Content="添加" Command="{Binding AddSelectedCustomApplicationCommand}"
+                                                          AutomationProperties.Name="{resources:Loc Mapping_SelectTargetAppName}"/>
+                                                <Button Content="{resources:Loc Mapping_Add}" Command="{Binding AddSelectedCustomApplicationCommand}"
                                                         Padding="10,6" Margin="0,0,8,0"/>
-                                                <Button Content="浏览…" Padding="10,6" Click="ChooseCustomApplication"
-                                                        ToolTip="手动选择 .exe（应用不在列表时使用）"/>
+                                                <Button Content="{resources:Loc Mapping_Browse}" Padding="10,6" Click="ChooseCustomApplication"
+                                                        ToolTip="{resources:Loc Mapping_BrowseTip}"/>
                                             </StackPanel>
                                         </WrapPanel>
 
                                         <StackPanel Visibility="{Binding HasSelectedCustomApplication, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <Border Height="1" Background="{DynamicResource BorderColorBrush}" Margin="0,4,0,10"/>
-                                            <TextBlock Text="切入后聚焦方式" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                                            <TextBlock Text="{resources:Loc Mapping_FocusStrategyTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                                <RadioButton Content="仅激活应用窗口" GroupName="CustomAppFocus"
+                                                <RadioButton Content="{resources:Loc Mapping_FocusNone}" GroupName="CustomAppFocus"
                                                              IsChecked="{Binding IsCustomAppNoneStrategy, Mode=OneWay}"
                                                              Click="OnSelectCustomAppStrategyNone"
                                                              Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,18,0"/>
-                                                <RadioButton Content="切入后发送聚焦快捷键" GroupName="CustomAppFocus"
+                                                <RadioButton Content="{resources:Loc Mapping_FocusShortcut}" GroupName="CustomAppFocus"
                                                              IsChecked="{Binding IsCustomAppShortcutStrategy, Mode=OneWay}"
                                                              Click="OnSelectCustomAppStrategyShortcut"
                                                              Foreground="{DynamicResource PrimaryTextBrush}"/>
@@ -465,22 +477,22 @@
 
                                             <DockPanel LastChildFill="True" Margin="0,0,0,8"
                                                        Visibility="{Binding IsCustomAppShortcutStrategy, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                <Button DockPanel.Dock="Right" Content="清除" Padding="10,5" Margin="8,0,0,0"
+                                                <Button DockPanel.Dock="Right" Content="{resources:Loc Common_Clear}" Padding="10,5" Margin="8,0,0,0"
                                                         IsEnabled="{Binding HasCustomAppFocusShortcut}"
                                                         Command="{Binding ClearCustomAppFocusShortcutCommand}"/>
                                                 <TextBox Text="{Binding CustomAppFocusShortcutInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                         Padding="8,5" ToolTip="例如 Ctrl+L、Ctrl+K"/>
+                                                         Padding="8,5" ToolTip="{resources:Loc Mapping_FocusShortcutTip}"/>
                                             </DockPanel>
                                             <TextBlock Text="{Binding CustomAppShortcutError}" Foreground="{DynamicResource Palette_FF6666}" FontSize="12" Margin="0,0,0,6"
                                                        Visibility="{Binding HasCustomAppShortcutError, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                                             <DockPanel LastChildFill="False">
-                                                <Button Foreground="White" DockPanel.Dock="Right" Content="测试打开" Padding="12,5" Background="{DynamicResource Palette_007ACC}" BorderBrush="#0098FF"
+                                                <Button Foreground="White" DockPanel.Dock="Right" Content="{resources:Loc Mapping_TestOpen}" Padding="12,5" Background="{DynamicResource Palette_007ACC}" BorderBrush="#0098FF"
                                                         Command="{Binding TestCustomApplicationCommand}"/>
                                             </DockPanel>
                                         </StackPanel>
 
-                                        <TextBlock Text="请从下拉框选择已安装应用，或点“浏览…”手动选择 .exe。" FontSize="12" Foreground="{DynamicResource Palette_FFB347}"
+                                        <TextBlock Text="{resources:Loc Mapping_SelectAppPrompt}" FontSize="12" Foreground="{DynamicResource Palette_FFB347}"
                                                    Visibility="{Binding HasSelectedCustomApplication, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}"/>
                                     </StackPanel>
                                 </Border>
@@ -507,12 +519,12 @@
                     <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="10" Padding="16,12"
                             Visibility="{Binding IsApplicationMapping, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Inverse}">
                         <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Right" Content="↺ 恢复所有按键的默认设置" Padding="12,6" VerticalAlignment="Center"
+                            <Button DockPanel.Dock="Right" Content="{resources:Loc Mapping_ResetAllBtn}" Padding="12,6" VerticalAlignment="Center"
                                     Background="{DynamicResource Palette_382326}" BorderBrush="{DynamicResource Palette_D07578}" Foreground="{DynamicResource Palette_FFD0D0}"
                                     Click="ConfirmResetAllMappings"/>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Text="恢复所有按键默认设置" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                <TextBlock Text="将当前遥控器的所有按键单击、双击、长按及自定义快捷键全部恢复为出厂默认设置。"
+                                <TextBlock Text="{resources:Loc Mapping_ResetAllTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                <TextBlock Text="{resources:Loc Mapping_ResetAllDesc}"
                                            FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </DockPanel>

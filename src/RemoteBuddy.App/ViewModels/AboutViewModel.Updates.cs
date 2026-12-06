@@ -5,15 +5,28 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.App.ViewModels;
 
 public partial class AboutViewModel
 {
+    private enum UpdateCheckState
+    {
+        None,
+        Checking,
+        NoVersion,
+        NewerThanGitHub,
+        NewerThanWebsite,
+        UpToDate,
+        Failed
+    }
+
     private readonly Func<CancellationToken, Task<WindowsRelease>> _fetchRelease;
     private CancellationTokenSource? _updateCheck;
     private bool _updatePageActive;
     private bool _receiveUpdateNotifications;
+    private UpdateCheckState _updateCheckState;
 
     public bool ReceiveUpdateNotifications
     {
@@ -40,7 +53,7 @@ public partial class AboutViewModel
     [NotifyPropertyChangedFor(nameof(UpdateBadgeDescription))]
     private bool _hasUpdateBadge;
 
-    public string UpdateBadgeDescription => HasUpdateBadge ? "有可下载的新版本" : string.Empty;
+    public string UpdateBadgeDescription => HasUpdateBadge ? AppLocalization.Get("About_Update_Badge") : string.Empty;
 
     private WindowsRelease? _availableRelease;
     internal WindowsRelease? AvailableRelease
@@ -56,7 +69,14 @@ public partial class AboutViewModel
     }
 
     public bool HasAvailableRelease => AvailableRelease != null;
-    public string AvailableVersionText => AvailableRelease is { } release ? $"{(release.FromGitHub ? "GitHub" : "官网")}最新版本 {release.Tag}" : string.Empty;
+
+    public string AvailableVersionText => AvailableRelease is { } release
+        ? AppLocalization.Format(
+            "About_Update_Available",
+            AppLocalization.Get(release.FromGitHub ? "About_Update_Source_GitHub" : "About_Update_Source_Website"),
+            release.Tag)
+        : string.Empty;
+
     public string AvailablePackageText => AvailableRelease?.PackageDescription ?? string.Empty;
 
     internal Task SetUpdatePageActiveAsync(bool active)
@@ -77,13 +97,30 @@ public partial class AboutViewModel
         pending?.Cancel();
         IsCheckingForUpdates = false;
         AvailableRelease = null;
-        UpdateStatus = string.Empty;
+        SetUpdateState(UpdateCheckState.None, showStatus: false);
     }
 
     private bool CanCheckForUpdates() => !IsCheckingForUpdates;
 
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
     private Task CheckForUpdatesAsync() => QueryReleaseAsync(manual: true);
+
+    private void SetUpdateState(UpdateCheckState state, bool showStatus)
+    {
+        _updateCheckState = showStatus ? state : UpdateCheckState.None;
+        UpdateStatus = showStatus ? FormatUpdateState(state) : string.Empty;
+    }
+
+    private static string FormatUpdateState(UpdateCheckState state) => state switch
+    {
+        UpdateCheckState.Checking => AppLocalization.Get("About_Update_Checking"),
+        UpdateCheckState.NoVersion => AppLocalization.Get("About_Update_NoVersion"),
+        UpdateCheckState.NewerThanGitHub => AppLocalization.Get("About_Update_NewerThanGitHub"),
+        UpdateCheckState.NewerThanWebsite => AppLocalization.Get("About_Update_NewerThanWebsite"),
+        UpdateCheckState.UpToDate => AppLocalization.Get("About_Update_UpToDate"),
+        UpdateCheckState.Failed => AppLocalization.Get("About_Update_Failed"),
+        _ => string.Empty
+    };
 
     private async Task QueryReleaseAsync(bool manual)
     {
@@ -93,7 +130,7 @@ public partial class AboutViewModel
         _updateCheck = request;
         IsCheckingForUpdates = true;
         AvailableRelease = null;
-        UpdateStatus = manual ? "正在检查更新…" : string.Empty;
+        SetUpdateState(UpdateCheckState.Checking, showStatus: manual);
 
         try
         {
@@ -103,7 +140,7 @@ public partial class AboutViewModel
             if (WindowsRelease.ParseVersion(AppVersion) is not { } installed)
             {
                 HasUpdateBadge = false;
-                UpdateStatus = manual ? "当前构建没有可比较的正式版本号。" : string.Empty;
+                SetUpdateState(UpdateCheckState.NoVersion, showStatus: manual);
                 return;
             }
 
@@ -113,19 +150,20 @@ public partial class AboutViewModel
             {
                 AvailableRelease = latest;
             }
-            UpdateStatus = manual ? comparison switch
+            var state = comparison switch
             {
-                < 0 => latest.FromGitHub ? "当前版本高于 GitHub 已发布版本。" : "当前版本高于官网已发布版本。",
-                0 => "已是最新版本。",
-                _ => string.Empty
-            } : string.Empty;
+                < 0 => latest.FromGitHub ? UpdateCheckState.NewerThanGitHub : UpdateCheckState.NewerThanWebsite,
+                0 => UpdateCheckState.UpToDate,
+                _ => UpdateCheckState.None
+            };
+            SetUpdateState(state, showStatus: manual && state != UpdateCheckState.None);
         }
         catch (Exception error)
         {
             if (!ReferenceEquals(_updateCheck, request)) return;
 
             AppLogger.Warn($"Could not check for a Windows release: {error.Message}", "AboutViewModel");
-            UpdateStatus = manual ? "检查更新失败，请重试。" : string.Empty;
+            SetUpdateState(UpdateCheckState.Failed, showStatus: manual);
         }
         finally
         {

@@ -19,6 +19,7 @@
         <converters:EqualValueToBrushConverter x:Key="EqualValueToBrushConverter"/>
         <converters:GainToDbTextConverter x:Key="GainToDbTextConverter"/>
         <converters:BatteryLevelDisplayConverter x:Key="BatteryLevelDisplayConverter"/>
+        <converters:NotReadFallbackConverter x:Key="NotReadFallbackConverter"/>
         <converters:EnumToDisplayNameConverter x:Key="EnumToDisplayNameConverter"/>
         <converters:BoolToConnectionTextConverter x:Key="BoolToConnectionTextConverter"/>
 

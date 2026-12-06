@@ -3,6 +3,7 @@
 
 using System.Runtime.CompilerServices;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.Tests;
 
@@ -20,6 +21,7 @@ internal static class TestAssemblyInitializer
 
         AppLogger.DefaultLogDirectoryOverride = TestLogDirectory;
         AppLogger.Initialize(TestLogDirectory);
+        AppLocalization.SetLanguage(AppLocalization.ChineseCode);
 
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {

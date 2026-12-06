@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:RemoteBuddy.App.ViewModels"
         xmlns:pages="clr-namespace:RemoteBuddy.App.Views.Pages"
+        xmlns:resources="clr-namespace:RemoteBuddy.App.Resources"
         mc:Ignorable="d"
         Title="{Binding CurrentTitle}" Height="760" Width="1120"
         Icon="/Resources/app.ico"
@@ -33,7 +34,7 @@
                 <!-- App Logo & Title -->
                 <StackPanel DockPanel.Dock="Top" Margin="22,26,22,22">
                     <TextBlock Text="Remote Buddy" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                    <TextBlock Text="遥控搭子 · Windows" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                    <TextBlock Text="{resources:Loc App_Subtitle}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
 
                 <!-- Audio Activity Bar at Bottom -->
@@ -44,7 +45,7 @@
                                      Fill="{Binding IsConnected, Converter={StaticResource BoolToBrushConverter}}"/>
                             <TextBlock Text="{Binding ConnectedDeviceName}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
                         </StackPanel>
-                        <TextBlock Text="麦克风收音电平" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="{resources:Loc Sidebar_MicLevel}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4"/>
                         <ProgressBar Value="{Binding CurrentAudioLevel, Mode=OneWay}" Minimum="0" Maximum="1" Height="6" Background="{DynamicResource Palette_222}" Foreground="{DynamicResource Palette_00CC66}" BorderThickness="0"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
                             <Ellipse Width="7" Height="7" Margin="0,0,7,0" Fill="{Binding EtwIndicatorColor}"/>
@@ -57,16 +58,16 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10,0">
                         <!-- Group 1: General, Permission, Remote, Integration -->
-                        <Button Content="⚙️  通用" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
+                        <Button Content="{resources:Loc Nav_General_Menu}" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
                                 Background="{Binding ActivePageName, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=General}"
                                 Command="{Binding NavigateCommand}" CommandParameter="General"/>
-                        <Button Content="🛡️  权限与驱动" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
+                        <Button Content="{resources:Loc Nav_Permissions_Menu}" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
                                 Background="{Binding ActivePageName, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Permissions}"
                                 Command="{Binding NavigateCommand}" CommandParameter="Permissions"/>
-                        <Button Content="📱  遥控器连接" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
+                        <Button Content="{resources:Loc Nav_Devices_Menu}" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
                                 Background="{Binding ActivePageName, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Devices}"
                                 Command="{Binding NavigateCommand}" CommandParameter="Devices"/>
-                        <Button Content="🎙️  输入法集成" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
+                        <Button Content="{resources:Loc Nav_Integrations_Menu}" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
                                 Background="{Binding ActivePageName, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Integrations}"
                                 Command="{Binding NavigateCommand}" CommandParameter="Integrations"/>
 
@@ -74,10 +75,10 @@
                         <Border Height="1" Background="{DynamicResource BorderColorBrush}" Margin="4,8"/>
 
                         <!-- Group 2: Key Mappings, App Integration -->
-                        <Button Content="⌨️  按键映射" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
+                        <Button Content="{resources:Loc Nav_Mapping_Menu}" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
                                 Background="{Binding ActivePageName, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=Mapping}"
                                 Command="{Binding NavigateCommand}" CommandParameter="Mapping"/>
-                        <Button Content="🎯  应用集成" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
+                        <Button Content="{resources:Loc Nav_AppIntegration_Menu}" HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
                                 Background="{Binding ActivePageName, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=AppIntegration}"
                                 Command="{Binding NavigateCommand}" CommandParameter="AppIntegration"/>
 
@@ -86,11 +87,11 @@
 
                         <!-- Group 3: About -->
                         <Button HorizontalContentAlignment="Left" Margin="0,2" Padding="14,9"
-                                AutomationProperties.Name="关于" AutomationProperties.HelpText="{Binding AboutVm.UpdateBadgeDescription}"
+                                AutomationProperties.Name="{resources:Loc Nav_About}" AutomationProperties.HelpText="{Binding AboutVm.UpdateBadgeDescription}"
                                 Background="{Binding ActivePageName, Converter={StaticResource EqualValueToBrushConverter}, ConverterParameter=About}"
                                 Command="{Binding NavigateCommand}" CommandParameter="About">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="ℹ️  关于" VerticalAlignment="Center"/>
+                                <TextBlock Text="{resources:Loc Nav_About_Menu}" VerticalAlignment="Center"/>
                                 <Ellipse Width="8" Height="8" Fill="{DynamicResource Palette_FFD480}" Margin="8,0,0,0" VerticalAlignment="Center"
                                          Visibility="{Binding AboutVm.HasUpdateBadge, Converter={StaticResource BoolToVisibilityConverter}}"/>
                             </StackPanel>
@@ -105,10 +106,10 @@
             <Border DockPanel.Dock="Top" Style="{StaticResource WarningBannerStyle}"
                     Visibility="{Binding HasSettingsSaveFailure, Converter={StaticResource BoolToVisibilityConverter}}">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="重试保存" Padding="10,4" VerticalAlignment="Center"
+                    <Button DockPanel.Dock="Right" Content="{resources:Loc Banner_RetrySave}" Padding="10,4" VerticalAlignment="Center"
                             Background="{DynamicResource Palette_8A5A1A}" BorderBrush="{DynamicResource Palette_B87A28}" Foreground="White"
                             Command="{Binding RetrySettingsSaveCommand}"/>
-                    <TextBlock Text="设置保存失败。更改目前只在本次运行中生效。" Foreground="{DynamicResource Palette_FFD480}" FontSize="13"
+                    <TextBlock Text="{resources:Loc Banner_SaveFailed}" Foreground="{DynamicResource Palette_FFD480}" FontSize="13"
                                VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
                 </DockPanel>
             </Border>

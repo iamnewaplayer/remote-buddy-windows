@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Remote Buddy Contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+using RemoteBuddy.Core.Localization;
+
 namespace RemoteBuddy.Core.Models;
 
 public enum ButtonActionCategory
@@ -340,17 +342,17 @@ public static class ButtonActionCatalog
         RemoteButton.Down => "↓",
         RemoteButton.Left => "←",
         RemoteButton.Right => "→",
-        RemoteButton.Ok => "空格",
+        RemoteButton.Ok => AppLocalization.Get("Key_Space"),
         _ => null
     };
 
     public static string? GetDirectPassthroughTargetLabel(RemoteButton button) => button switch
     {
-        RemoteButton.Up => "方向上 ↑",
-        RemoteButton.Down => "方向下 ↓",
-        RemoteButton.Left => "方向左 ←",
-        RemoteButton.Right => "方向右 →",
-        RemoteButton.Ok => "空格",
+        RemoteButton.Up => AppLocalization.Get("Key_ArrowUp"),
+        RemoteButton.Down => AppLocalization.Get("Key_ArrowDown"),
+        RemoteButton.Left => AppLocalization.Get("Key_ArrowLeft"),
+        RemoteButton.Right => AppLocalization.Get("Key_ArrowRight"),
+        RemoteButton.Ok => AppLocalization.Get("Key_Space"),
         _ => null
     };
 
@@ -373,40 +375,40 @@ public static class ButtonActionCatalog
     {
         if (button is { } btn && modelType is { } mt && RemoteDevice.IsNativeKeyboardPassthroughButton(mt, btn))
         {
-            return "ℹ️ 此按键在 Windows 上由系统原生键盘直接输入，不使用软件按键直通。";
+            return AppLocalization.Get("Passthrough_Help_Native");
         }
 
         if (button is { } passthroughBtn && TryGetDirectPassthroughVirtualKey(passthroughBtn, out ushort vk))
         {
             if (passthroughBtn == RemoteButton.Ok)
             {
-                return $"ℹ️ 按下时立即映射发送空格键（Space，VK 0x{vk:X2}），持续按住期间按 Windows 键盘重复设置近似换算并自动连发按住事件，松开时立即结束。适合在浏览器或播放器中按住开启倍速或持续快进，不支持双击与长按手势。";
+                return AppLocalization.Format("Passthrough_Help_Ok", vk);
             }
 
             if (GetDirectPassthroughTargetLabel(passthroughBtn) is { } targetLabel)
             {
-                return $"ℹ️ 按下时立即发送 {targetLabel}（VK 0x{vk:X2}），持续按住期间按 Windows 键盘重复设置近似换算并自动连发按住事件，松开时立即结束。适合观看视频时按住开启倍速播放或持续快进，不支持双击与长按手势。";
+                return AppLocalization.Format("Passthrough_Help_Directional", targetLabel, vk);
             }
         }
 
-        return "ℹ️ 按下时立即发送按键，松开时立即结束。适合观看视频时按住开启倍速播放，不支持双击与长按手势。";
+        return AppLocalization.Get("Passthrough_Help_Generic");
     }
 
     public static string GetDirectPassthroughActiveNote(RemoteButton? button, RemoteModelType? modelType = null)
     {
         if (button is { } btn && modelType is { } mt && RemoteDevice.IsNativeKeyboardPassthroughButton(mt, btn))
         {
-            return "ℹ️ 此按键在 Windows 上由系统原生键盘直接输入，不支持叠加手势。";
+            return AppLocalization.Get("Passthrough_Note_Native");
         }
 
         if (button is { } passthroughBtn &&
             GetDirectPassthroughTargetLabel(passthroughBtn) is { } targetLabel &&
             TryGetDirectPassthroughVirtualKey(passthroughBtn, out ushort vk))
         {
-            return $"ℹ️ 当前按键的「单击」已设置为「按键直通」（{targetLabel}，VK 0x{vk:X2}），按下时立即发送按键、松开时立即结束，不支持双击与长按手势。";
+            return AppLocalization.Format("Passthrough_Note_Active", targetLabel, vk);
         }
 
-        return "ℹ️ 当前按键的「单击」已设置为「按键直通」，按下时立即发送原生按键、松开时立即结束，不支持双击与长按手势。";
+        return AppLocalization.Get("Passthrough_Note_Generic");
     }
 
     public static PresetApplication? GetPresetApplication(ButtonAction action) => action switch
@@ -464,71 +466,71 @@ public static class ButtonActionCatalog
 
     public static string GetCategoryDisplayName(ButtonActionCategory category) => category switch
     {
-        ButtonActionCategory.DirectPassthrough => "按键直通",
-        ButtonActionCategory.BasicKeys => "基础按键",
-        ButtonActionCategory.SystemAndMedia => "系统与媒体",
-        ButtonActionCategory.Applications => "应用程序",
-        ButtonActionCategory.CommonPhrases => "常用语",
-        ButtonActionCategory.Custom => "自定义",
+        ButtonActionCategory.DirectPassthrough => AppLocalization.Get("Category_DirectPassthrough"),
+        ButtonActionCategory.BasicKeys => AppLocalization.Get("Category_BasicKeys"),
+        ButtonActionCategory.SystemAndMedia => AppLocalization.Get("Category_SystemAndMedia"),
+        ButtonActionCategory.Applications => AppLocalization.Get("Category_Applications"),
+        ButtonActionCategory.CommonPhrases => AppLocalization.Get("Category_CommonPhrases"),
+        ButtonActionCategory.Custom => AppLocalization.Get("Category_Custom"),
         _ => category.ToString()
     };
 
     public static string GetDisplayName(ButtonAction action) => action switch
     {
-        ButtonAction.Disabled => "禁用",
-        ButtonAction.DirectPassthrough => "按键直通",
-        ButtonAction.RepeatSingleClick => "持续连发",
-        ButtonAction.ReturnKey => "回车",
-        ButtonAction.ShiftReturn => "换行",
-        ButtonAction.CommandReturn => "发送",
-        ButtonAction.Escape => "取消",
-        ButtonAction.Space => "空格",
-        ButtonAction.Tab => "切换焦点",
-        ButtonAction.DeleteBackward => "退格",
-        ButtonAction.DeleteLine => "删除整行",
-        ButtonAction.Copy => "复制",
-        ButtonAction.Paste => "粘贴",
-        ButtonAction.Cut => "剪切",
-        ButtonAction.SelectAll => "全选",
-        ButtonAction.Undo => "撤销",
-        ButtonAction.Redo => "重做",
-        ButtonAction.Find => "查找",
-        ButtonAction.Save => "保存",
-        ButtonAction.Refresh => "刷新",
-        ButtonAction.CloseWindow => "关闭窗口",
-        ButtonAction.MinimizeWindow => "最小化窗口",
-        ButtonAction.QuitApp => "退出应用",
-        ButtonAction.ArrowUp => "方向上",
-        ButtonAction.ArrowDown => "方向下",
-        ButtonAction.ArrowLeft => "方向左",
-        ButtonAction.ArrowRight => "方向右",
-        ButtonAction.ScrollUp => "向上滚动",
-        ButtonAction.ScrollDown => "向下滚动",
-        ButtonAction.AppSwitcher => "切换应用",
-        ButtonAction.TaskView => "任务视图",
-        ButtonAction.ShowDesktop => "显示桌面",
-        ButtonAction.NotificationCenter => "通知中心",
-        ButtonAction.SystemSearch => "系统搜索",
-        ButtonAction.DesktopLeft => "上一桌面",
-        ButtonAction.DesktopRight => "下一桌面",
-        ButtonAction.LockScreen => "锁定屏幕",
-        ButtonAction.Screenshot => "截屏",
-        ButtonAction.FocusInput => "聚焦输入框",
-        ButtonAction.ContextMenu => "上下文菜单",
-        ButtonAction.ToggleVoice => "长按/切换语音",
-        ButtonAction.PlayPause => "播放 / 暂停",
-        ButtonAction.PreviousTrack => "上一曲",
-        ButtonAction.NextTrack => "下一曲",
-        ButtonAction.VolumeUp => "系统音量 +",
-        ButtonAction.VolumeDown => "系统音量 -",
-        ButtonAction.VolumeMute => "系统静音",
-        ButtonAction.OpenCommonPhrases => "打开常用语",
-        ButtonAction.TextSnippet => "直接输入短语",
-        ButtonAction.OpenRemoteBuddy => "遥控搭子",
-        ButtonAction.OpenWeChat => "微信",
-        ButtonAction.OpenWeCom => "企业微信",
-        ButtonAction.OpenFeishu => "飞书",
-        ButtonAction.OpenDingTalk => "钉钉",
+        ButtonAction.Disabled => AppLocalization.Get("Action_Disabled"),
+        ButtonAction.DirectPassthrough => AppLocalization.Get("Action_DirectPassthrough"),
+        ButtonAction.RepeatSingleClick => AppLocalization.Get("Action_RepeatSingleClick"),
+        ButtonAction.ReturnKey => AppLocalization.Get("Action_ReturnKey"),
+        ButtonAction.ShiftReturn => AppLocalization.Get("Action_ShiftReturn"),
+        ButtonAction.CommandReturn => AppLocalization.Get("Action_CommandReturn"),
+        ButtonAction.Escape => AppLocalization.Get("Action_Escape"),
+        ButtonAction.Space => AppLocalization.Get("Action_Space"),
+        ButtonAction.Tab => AppLocalization.Get("Action_Tab"),
+        ButtonAction.DeleteBackward => AppLocalization.Get("Action_DeleteBackward"),
+        ButtonAction.DeleteLine => AppLocalization.Get("Action_DeleteLine"),
+        ButtonAction.Copy => AppLocalization.Get("Action_Copy"),
+        ButtonAction.Paste => AppLocalization.Get("Action_Paste"),
+        ButtonAction.Cut => AppLocalization.Get("Action_Cut"),
+        ButtonAction.SelectAll => AppLocalization.Get("Action_SelectAll"),
+        ButtonAction.Undo => AppLocalization.Get("Action_Undo"),
+        ButtonAction.Redo => AppLocalization.Get("Action_Redo"),
+        ButtonAction.Find => AppLocalization.Get("Action_Find"),
+        ButtonAction.Save => AppLocalization.Get("Action_Save"),
+        ButtonAction.Refresh => AppLocalization.Get("Action_Refresh"),
+        ButtonAction.CloseWindow => AppLocalization.Get("Action_CloseWindow"),
+        ButtonAction.MinimizeWindow => AppLocalization.Get("Action_MinimizeWindow"),
+        ButtonAction.QuitApp => AppLocalization.Get("Action_QuitApp"),
+        ButtonAction.ArrowUp => AppLocalization.Get("Action_ArrowUp"),
+        ButtonAction.ArrowDown => AppLocalization.Get("Action_ArrowDown"),
+        ButtonAction.ArrowLeft => AppLocalization.Get("Action_ArrowLeft"),
+        ButtonAction.ArrowRight => AppLocalization.Get("Action_ArrowRight"),
+        ButtonAction.ScrollUp => AppLocalization.Get("Action_ScrollUp"),
+        ButtonAction.ScrollDown => AppLocalization.Get("Action_ScrollDown"),
+        ButtonAction.AppSwitcher => AppLocalization.Get("Action_AppSwitcher"),
+        ButtonAction.TaskView => AppLocalization.Get("Action_TaskView"),
+        ButtonAction.ShowDesktop => AppLocalization.Get("Action_ShowDesktop"),
+        ButtonAction.NotificationCenter => AppLocalization.Get("Action_NotificationCenter"),
+        ButtonAction.SystemSearch => AppLocalization.Get("Action_SystemSearch"),
+        ButtonAction.DesktopLeft => AppLocalization.Get("Action_DesktopLeft"),
+        ButtonAction.DesktopRight => AppLocalization.Get("Action_DesktopRight"),
+        ButtonAction.LockScreen => AppLocalization.Get("Action_LockScreen"),
+        ButtonAction.Screenshot => AppLocalization.Get("Action_Screenshot"),
+        ButtonAction.FocusInput => AppLocalization.Get("Action_FocusInput"),
+        ButtonAction.ContextMenu => AppLocalization.Get("Action_ContextMenu"),
+        ButtonAction.ToggleVoice => AppLocalization.Get("Action_ToggleVoice"),
+        ButtonAction.PlayPause => AppLocalization.Get("Action_PlayPause"),
+        ButtonAction.PreviousTrack => AppLocalization.Get("Action_PreviousTrack"),
+        ButtonAction.NextTrack => AppLocalization.Get("Action_NextTrack"),
+        ButtonAction.VolumeUp => AppLocalization.Get("Action_VolumeUp"),
+        ButtonAction.VolumeDown => AppLocalization.Get("Action_VolumeDown"),
+        ButtonAction.VolumeMute => AppLocalization.Get("Action_VolumeMute"),
+        ButtonAction.OpenCommonPhrases => AppLocalization.Get("Action_OpenCommonPhrases"),
+        ButtonAction.TextSnippet => AppLocalization.Get("Action_TextSnippet"),
+        ButtonAction.OpenRemoteBuddy => AppLocalization.Get("Action_OpenRemoteBuddy"),
+        ButtonAction.OpenWeChat => AppLocalization.Get("Action_OpenWeChat"),
+        ButtonAction.OpenWeCom => AppLocalization.Get("Action_OpenWeCom"),
+        ButtonAction.OpenFeishu => AppLocalization.Get("Action_OpenFeishu"),
+        ButtonAction.OpenDingTalk => AppLocalization.Get("Action_OpenDingTalk"),
         ButtonAction.OpenSlack => "Slack",
         ButtonAction.OpenChatGPT => "ChatGPT",
         ButtonAction.OpenClaude => "Claude",
@@ -537,16 +539,16 @@ public static class ButtonActionCatalog
         ButtonAction.OpenAntigravity => "Antigravity",
         ButtonAction.OpenCursor => "Cursor",
         ButtonAction.OpenVSCode => "VS Code",
-        ButtonAction.OpenWindowsTerminal => "Windows 终端",
+        ButtonAction.OpenWindowsTerminal => AppLocalization.Get("Action_OpenWindowsTerminal"),
         ButtonAction.OpenChrome => "Chrome",
         ButtonAction.OpenEdge => "Microsoft Edge",
-        ButtonAction.OpenNeteaseMusic => "网易云音乐",
+        ButtonAction.OpenNeteaseMusic => AppLocalization.Get("Action_OpenNeteaseMusic"),
         ButtonAction.OpenSpotify => "Spotify",
-        ButtonAction.OpenExplorer => "文件资源管理器",
-        ButtonAction.OpenCustomApplication => "打开自定义 APP",
-        ButtonAction.CustomShortcut => "自定义快捷键",
-        ButtonAction.TemporaryVoiceShortcut => "临时切换语音快捷键",
-        ButtonAction.OpenUrl => "打开网址 / URL Scheme",
+        ButtonAction.OpenExplorer => AppLocalization.Get("Action_OpenExplorer"),
+        ButtonAction.OpenCustomApplication => AppLocalization.Get("Action_OpenCustomApplication"),
+        ButtonAction.CustomShortcut => AppLocalization.Get("Action_CustomShortcut"),
+        ButtonAction.TemporaryVoiceShortcut => AppLocalization.Get("Action_TemporaryVoiceShortcut"),
+        ButtonAction.OpenUrl => AppLocalization.Get("Action_OpenUrl"),
         _ => action.ToString()
     };
 
@@ -722,77 +724,77 @@ public static class ButtonActionCatalog
         {
             if (trigger != ButtonTrigger.SingleClick)
             {
-                return detailed ? "此按键在 Windows 上保留系统原生键盘输入，不支持叠加手势" : "-";
+                return detailed ? AppLocalization.Get("Native_Passthrough_UnsupportedDetailed") : "-";
             }
 
             if (detailed)
             {
-                return "系统原生键盘输入（不叠加自定义动作）";
+                return AppLocalization.Get("Native_Passthrough_Detailed");
             }
 
             return button switch
             {
-                RemoteButton.Up => "原生 ↑",
-                RemoteButton.Down => "原生 ↓",
-                RemoteButton.Left => "原生 ←",
-                RemoteButton.Right => "原生 →",
-                RemoteButton.Ok => "原生 Enter",
-                RemoteButton.Menu => "原生上下文菜单",
-                _ => "原生"
+                RemoteButton.Up => AppLocalization.Get("Native_Passthrough_Up"),
+                RemoteButton.Down => AppLocalization.Get("Native_Passthrough_Down"),
+                RemoteButton.Left => AppLocalization.Get("Native_Passthrough_Left"),
+                RemoteButton.Right => AppLocalization.Get("Native_Passthrough_Right"),
+                RemoteButton.Ok => AppLocalization.Get("Native_Passthrough_Ok"),
+                RemoteButton.Menu => AppLocalization.Get("Native_Passthrough_Menu"),
+                _ => AppLocalization.Get("Native_Passthrough_Other")
             };
         }
 
         if (trigger != ButtonTrigger.SingleClick && singleClick.Action == ButtonAction.DirectPassthrough)
         {
-            return detailed ? "按键直通已接管该按键，不支持此手势" : "-";
+            return detailed ? AppLocalization.Get("Passthrough_LockedDetailed") : "-";
         }
 
         if (configured.Action == ButtonAction.Disabled)
         {
-            return "未设置";
+            return AppLocalization.Get("Action_NotSet");
         }
 
         if (configured.Action == ButtonAction.DirectPassthrough)
         {
             if (detailed && GetDirectPassthroughBadgeLabel(button) is { } badge)
             {
-                return $"按键直通 ({badge})";
+                return AppLocalization.Format("Action_Passthrough_Detailed", badge);
             }
             if (GetDirectPassthroughKeySymbol(button) is { } symbol)
             {
-                return $"{symbol} 直通";
+                return AppLocalization.Format("Action_Passthrough_Short", symbol);
             }
-            return "按键直通";
+            return AppLocalization.Get("Action_DirectPassthrough");
         }
 
         if (configured.Action == ButtonAction.CustomShortcut)
         {
             return string.IsNullOrWhiteSpace(configured.Shortcut)
-                ? "未设置快捷键"
+                ? AppLocalization.Get("Action_Shortcut_Unset")
                 : configured.Shortcut.Trim();
         }
 
         if (configured.Action == ButtonAction.TemporaryVoiceShortcut)
         {
             return string.IsNullOrWhiteSpace(configured.Shortcut)
-                ? "未设置备用语音快捷键"
-                : $"临时语音：{configured.Shortcut.Trim()}";
+                ? AppLocalization.Get("Action_TempVoice_Unset")
+                : AppLocalization.Format("Action_TempVoice_Set", configured.Shortcut.Trim());
         }
 
         if (configured.Action == ButtonAction.OpenCustomApplication)
         {
             string? resolved = resolveCustomAppName?.Invoke(configured.ApplicationProfileId);
-            return string.IsNullOrWhiteSpace(resolved) ? "未配置应用" : resolved;
+            return string.IsNullOrWhiteSpace(resolved) ? AppLocalization.Get("Action_CustomApp_Unset") : resolved;
         }
 
         if (configured.Action == ButtonAction.OpenUrl)
         {
-            return CustomActionUrlPolicy.SummaryLabel(configured.Url) ?? "未配置网址";
+            return CustomActionUrlPolicy.SummaryLabel(configured.Url) ?? AppLocalization.Get("Action_Url_Unset");
         }
 
         if (configured.Action == ButtonAction.TextSnippet)
         {
-            if (string.IsNullOrWhiteSpace(configured.Text)) return "未设置短语";
+            if (string.IsNullOrWhiteSpace(configured.Text)) return AppLocalization.Get("Action_Snippet_Unset");
             string trimmed = configured.Text.Trim();
             return trimmed.Length > 8 ? $"\"{trimmed[..8]}…\"" : $"\"{trimmed}\"";
         }
@@ -813,7 +815,7 @@ public static class ButtonActionCatalog
             ButtonAction.DeleteBackward => "⌫",
             ButtonAction.VolumeUp => "Vol+",
             ButtonAction.VolumeDown => "Vol-",
-            ButtonAction.VolumeMute => "静音",
+            ButtonAction.VolumeMute => AppLocalization.Get("Action_VolumeMute_Short"),
             _ => GetDisplayName(configured.Action)
         };
     }

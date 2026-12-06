@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Protocols;
 
 namespace RemoteBuddy.App.ViewModels;
@@ -72,8 +73,8 @@ public sealed partial class ProbeButtonItemViewModel : ObservableObject
 
             return Status switch
             {
-                NewRemoteProbeButtonStatus.NotPresent => "无此按钮",
-                NewRemoteProbeButtonStatus.NoEvent => "按了无反应",
+                NewRemoteProbeButtonStatus.NotPresent => AppLocalization.Get("Probe_MarkNotPresent"),
+                NewRemoteProbeButtonStatus.NoEvent => AppLocalization.Get("Probe_MarkNoResponse"),
                 _ => string.Empty
             };
         }
@@ -91,6 +92,13 @@ public sealed partial class ProbeButtonItemViewModel : ObservableObject
     {
         Status = Record.Status;
         EventRevision++;
+    }
+
+    public void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(CompactBadge));
+        OnPropertyChanged(nameof(HasCompactBadge));
     }
 }
 
@@ -120,6 +128,8 @@ public sealed partial class ProbeStepIndicatorViewModel : ObservableObject
     {
         Step = step;
     }
+
+    public void RefreshLocalization() => OnPropertyChanged(nameof(Title));
 }
 
 public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
@@ -238,6 +248,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActiveButtonDisplayName))]
+    [NotifyPropertyChangedFor(nameof(ActiveButtonCaptureDisplay))]
     [NotifyPropertyChangedFor(nameof(ActiveButtonIsStandard))]
     private ProbeButtonItemViewModel? _activeButtonItem;
 
@@ -288,7 +299,12 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     private ushort? _etwBoundAclHandle;
 
     [ObservableProperty]
-    private string _etwStatusText = "未启用";
+    [NotifyPropertyChangedFor(nameof(EtwStatusDisplay))]
+    private string _etwStatusText = AppLocalization.Get("Probe_Etw_Disabled");
+
+    private enum EtwStatusKind { Disabled, Starting, Running, Error }
+    private EtwStatusKind _etwStatusKind = EtwStatusKind.Disabled;
+    private string? _etwStatusCustomError;
 
     [ObservableProperty]
     private string _etwActionStatusMessage = string.Empty;
@@ -358,6 +374,43 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
         UpdateStepIndicators();
         IsAdministrator = _backend.IsAdministrator;
         IsBthPortRegistryConfigured = _backend.IsBthPortRegistryConfigured;
+        AppLocalization.LanguageChanged += OnAppLanguageChanged;
+    }
+
+    private void OnAppLanguageChanged() => RunOnUi(() =>
+    {
+        if (!_disposed) RefreshLocalization();
+    });
+
+    internal void RefreshLocalization()
+    {
+        foreach (var indicator in StepIndicators)
+            indicator.RefreshLocalization();
+        foreach (var item in StandardButtonItems)
+            item.RefreshLocalization();
+        foreach (var item in CustomButtonItems)
+            item.RefreshLocalization();
+
+        EtwStatusText = _etwStatusKind switch
+        {
+            EtwStatusKind.Starting => AppLocalization.Get("Probe_Etw_Starting"),
+            EtwStatusKind.Running => EtwBoundAclHandle is { } handle
+                ? AppLocalization.Format("Probe_Etw_RunningBound", handle)
+                : AppLocalization.Get("Probe_Etw_RunningWaiting"),
+            EtwStatusKind.Error => _etwStatusCustomError ?? AppLocalization.Get("Probe_Etw_Failed"),
+            _ => AppLocalization.Get("Probe_Etw_Disabled")
+        };
+
+        OnPropertyChanged(nameof(StandardProgressText));
+        OnPropertyChanged(nameof(RemainingStandardHintText));
+        OnPropertyChanged(nameof(ActiveButtonDisplayName));
+        OnPropertyChanged(nameof(ActiveButtonCaptureDisplay));
+        OnPropertyChanged(nameof(EtwStatusDisplay));
+        OnPropertyChanged(nameof(EtwDisclosureHeader));
+        OnPropertyChanged(nameof(BleStatusText));
+        OnPropertyChanged(nameof(BleSummaryAtvv));
+        OnPropertyChanged(nameof(NextButtonLabel));
+        VoiceUiRevision++;
     }
 
     public bool HasBleCandidates => BleCandidates.Count > 0;
@@ -372,9 +425,11 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     public bool ShouldSuggestEtwRecovery => NoResponseStandardButtonCount > 0 && !EtwCaptureEnabled;
     public bool ShowRemainingStandardHint => IsStandardButtonsStep && !AllStandardButtonsResolved;
 
-    public string StandardProgressText => $"已完成 {CompletedStandardButtonCount} / {StandardButtonItems.Count}";
-    public string RemainingStandardHintText => $"还有 {RemainingStandardButtonCount} 个标配按键未测试或标记无此按钮";
+    public string StandardProgressText => AppLocalization.Format("Probe_Progress", CompletedStandardButtonCount, StandardButtonItems.Count);
+    public string RemainingStandardHintText => AppLocalization.Format("Probe_RemainingHint", RemainingStandardButtonCount);
     public string ActiveButtonDisplayName => ActiveButtonItem?.Title ?? string.Empty;
+    public string ActiveButtonCaptureDisplay => AppLocalization.Format("Probe_ActiveButtonFormat", ActiveButtonDisplayName);
+    public string EtwStatusDisplay => AppLocalization.Format("Probe_Etw_StatusFormat", EtwStatusText);
     public bool ActiveButtonIsStandard => ActiveButtonItem?.IsStandard == true;
 
     public bool HasUnsavedFreeformDraft =>
@@ -387,13 +442,14 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     public bool CanSaveFreeformButton =>
         IsCapturingFreeformButton && !string.IsNullOrWhiteSpace(FreeformButtonLabel);
 
-    public string EtwDisclosureHeader => ShouldSuggestEtwRecovery
-        ? "检测到有按键无响应：建议开启 BthPort ETW 蓝牙底层捕获以读取被 Windows 拦截的原始报文"
-        : "按键检测不到？开启 BthPort ETW 蓝牙底层捕获（可选）";
+    public string EtwDisclosureHeader => AppLocalization.Get(
+        ShouldSuggestEtwRecovery ? "Probe_EtwDisclosure_Suggested" : "Probe_EtwDisclosure_Default");
 
     public string BleStatusText => IsProbingBluetooth
-        ? "正在连接并读取 GATT 服务、设备信息 (DIS) 与 ATVV 语音能力…"
-        : (BleProbeError == null ? "蓝牙与语音协议基础信息探测完成" : $"蓝牙探测遇到问题：{BleProbeError}");
+        ? AppLocalization.Get("Probe_BleStatus_Probing")
+        : (BleProbeError == null
+            ? AppLocalization.Get("Probe_BleStatus_Done")
+            : AppLocalization.Format("Probe_BleStatus_Error", BleProbeError));
 
     public string BleStatusColorHex => IsProbingBluetooth
         ? "#88CCFF"
@@ -412,8 +468,8 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     public string BleSummaryAtvv => AtvvSummary.ServiceDetected
         ? (!string.IsNullOrEmpty(AtvvSummary.ParsedVersion)
             ? $"ATVV {AtvvSummary.ParsedVersion} ({AtvvSummary.ParsedSampleRateHz ?? 0} Hz · interaction={AtvvSummary.ParsedInteractionHex ?? "?"})"
-            : "已检测到 ATVV 服务")
-        : "未检测到";
+            : AppLocalization.Get("Probe_Ble_AtvvDetected"))
+        : AppLocalization.Get("Probe_Ble_AtvvNotDetected");
 
     public string TapVoiceResultText => FormatVoiceResult(TapVoiceAttempt.Result);
     public string TapVoiceResultColorHex => FormatVoiceResultColor(TapVoiceAttempt.Result);
@@ -442,9 +498,9 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
 
     public string NextButtonLabel => CurrentStep switch
     {
-        NewRemoteProbeStep.CaptureVoice => "生成文本日志",
-        NewRemoteProbeStep.ReviewAndExport => "完成",
-        _ => "继续"
+        NewRemoteProbeStep.CaptureVoice => AppLocalization.Get("Probe_Next_Generate"),
+        NewRemoteProbeStep.ReviewAndExport => AppLocalization.Get("Common_Done"),
+        _ => AppLocalization.Get("Common_Continue")
     };
 
     partial void OnSelectedBleCandidateChanged(NewRemoteProbeBleCandidate? value)
@@ -682,7 +738,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
             _atvvAudioAttributeHandle = result.AtvvAudioAttributeHandle;
             if (!result.Success)
             {
-                BleProbeError = result.ErrorMessage ?? "蓝牙探测失败";
+                BleProbeError = result.ErrorMessage ?? AppLocalization.Get("Probe_Ble_Failed");
             }
             else if (!string.IsNullOrEmpty(result.ErrorMessage))
             {
@@ -725,7 +781,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
         _hidCaptureStarted = false;
         if (SelectedHidCandidate == null)
         {
-            HidCaptureError = "未选择 HID 设备（仍可捕获窗口键盘事件或启用 ETW）";
+            HidCaptureError = AppLocalization.Get("Probe_Hid_NoneSelected");
             Log("HID capture skipped: no HID candidate selected");
             return;
         }
@@ -738,7 +794,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
         _hidCaptureStarted = started;
         if (!started)
         {
-            HidCaptureError = error ?? "未能打开 HID 输入通道";
+            HidCaptureError = error ?? AppLocalization.Get("Probe_Hid_OpenFailed");
         }
     }
 
@@ -1067,7 +1123,9 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     private async Task StartEtwCaptureInternalAsync()
     {
         EtwActionStatusMessage = string.Empty;
-        EtwStatusText = "正在启动 ETW 捕获…";
+        _etwStatusKind = EtwStatusKind.Starting;
+        _etwStatusCustomError = null;
+        EtwStatusText = AppLocalization.Get("Probe_Etw_Starting");
         IsAdministrator = _backend.IsAdministrator;
         IsBthPortRegistryConfigured = _backend.IsBthPortRegistryConfigured;
 
@@ -1079,7 +1137,9 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
 
         if (!res.Started)
         {
-            EtwStatusText = res.ErrorMessage ?? "ETW 启动失败";
+            _etwStatusKind = EtwStatusKind.Error;
+            _etwStatusCustomError = res.ErrorMessage;
+            EtwStatusText = res.ErrorMessage ?? AppLocalization.Get("Probe_Etw_Failed");
             if (EtwCaptureEnabled)
             {
                 _suppressEtwToggleHandler = true;
@@ -1096,10 +1156,12 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
         }
 
         _etwUsedInSession = true;
+        _etwStatusKind = EtwStatusKind.Running;
+        _etwStatusCustomError = null;
         EtwBoundAclHandle = res.BoundAclHandle;
         EtwStatusText = res.BoundAclHandle is { } handle
-            ? $"ETW 运行中 · 已绑定 ACL 0x{handle:X4}"
-            : "ETW 运行中 · 等待绑定连接句柄";
+            ? AppLocalization.Format("Probe_Etw_RunningBound", handle)
+            : AppLocalization.Get("Probe_Etw_RunningWaiting");
     }
 
     private void StopEtwCaptureInternal()
@@ -1117,7 +1179,9 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
                 _suppressEtwToggleHandler = false;
             }
         }
-        EtwStatusText = "未启用";
+        _etwStatusKind = EtwStatusKind.Disabled;
+        _etwStatusCustomError = null;
+        EtwStatusText = AppLocalization.Get("Probe_Etw_Disabled");
     }
 
     [RelayCommand]
@@ -1125,9 +1189,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     {
         bool ok = _backend.TryConfigureBthPortRegistry();
         IsBthPortRegistryConfigured = _backend.IsBthPortRegistryConfigured;
-        EtwActionStatusMessage = ok
-            ? "已写入 BthPort 注册表参数。请重启蓝牙适配器或重启 Windows 后再测试。"
-            : "写入注册表失败，需要以管理员身份运行。";
+        EtwActionStatusMessage = AppLocalization.Get(ok ? "Probe_Etw_RegConfigured" : "Probe_Etw_RegFailed");
     }
 
     [RelayCommand]
@@ -1135,7 +1197,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     {
         if (IsRestartingBluetoothAdapter) return;
         IsRestartingBluetoothAdapter = true;
-        EtwActionStatusMessage = "正在重启蓝牙适配器…";
+        EtwActionStatusMessage = AppLocalization.Get("Probe_Etw_RestartingBt");
         try
         {
             var (_, message) = await _backend.RestartBluetoothAdapterAsync();
@@ -1152,7 +1214,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     {
         if (!_backend.RestartAsAdministrator())
         {
-            EtwActionStatusMessage = "已取消以管理员身份重启。";
+            EtwActionStatusMessage = AppLocalization.Get("Probe_Etw_AdminDeclined");
         }
     }
 
@@ -1287,11 +1349,11 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
         if (_clipboardWriter(RenderedReportText))
         {
             DidCopyReport = true;
-            ExportFeedback = "已复制完整诊断日志到剪贴板。";
+            ExportFeedback = AppLocalization.Get("Probe_Export_Copied");
         }
         else
         {
-            ExportFeedback = "复制到剪贴板失败，请尝试保存为 .log 文件。";
+            ExportFeedback = AppLocalization.Get("Probe_Export_CopyFailed");
         }
     }
 
@@ -1303,7 +1365,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
         string? targetPath = _saveFileDialogAction(report.SuggestedFilename, RenderedReportText);
         if (!string.IsNullOrEmpty(targetPath))
         {
-            ExportFeedback = $"已保存日志到 {Path.GetFileName(targetPath)}";
+            ExportFeedback = AppLocalization.Format("Probe_Export_Saved", Path.GetFileName(targetPath));
         }
     }
 
@@ -1332,6 +1394,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        AppLocalization.LanguageChanged -= OnAppLanguageChanged;
         StopAll();
         _bleProbeCts?.Dispose();
         _backend.Dispose();
@@ -1407,12 +1470,12 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
 
     private static string FormatVoiceResult(NewRemoteProbeVoiceModeResult result) => result switch
     {
-        NewRemoteProbeVoiceModeResult.NotTested => "尚未测试",
-        NewRemoteProbeVoiceModeResult.Supported => "已检测到音频流（支持）",
-        NewRemoteProbeVoiceModeResult.StopsImmediately => "松手后立即断流（疑似仅支持长按）",
-        NewRemoteProbeVoiceModeResult.ControlOnlyNoAudio => "仅收到控制响应，未收到音频包",
-        NewRemoteProbeVoiceModeResult.NoSignal => "未收到控制或音频响应",
-        _ => "尚未测试"
+        NewRemoteProbeVoiceModeResult.NotTested => AppLocalization.Get("Probe_VoiceResult_NotTested"),
+        NewRemoteProbeVoiceModeResult.Supported => AppLocalization.Get("Probe_VoiceResult_Supported"),
+        NewRemoteProbeVoiceModeResult.StopsImmediately => AppLocalization.Get("Probe_VoiceResult_StopsImmediately"),
+        NewRemoteProbeVoiceModeResult.ControlOnlyNoAudio => AppLocalization.Get("Probe_VoiceResult_ControlOnly"),
+        NewRemoteProbeVoiceModeResult.NoSignal => AppLocalization.Get("Probe_VoiceResult_NoSignal"),
+        _ => AppLocalization.Get("Probe_VoiceResult_NotTested")
     };
 
     private static string FormatVoiceResultColor(NewRemoteProbeVoiceModeResult result) => result switch
@@ -1423,7 +1486,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
     };
 
     private static string FormatVoiceStats(NewRemoteProbeVoiceModeAttempt attempt) =>
-        $"音频: {attempt.AudioStreamStats.PacketCount} 包 ({attempt.AudioStreamStats.StreamDurationMilliseconds} ms) · 控制帧: {attempt.ControlEvents.Count}";
+        AppLocalization.Format("Probe_VoiceStats", attempt.AudioStreamStats.PacketCount, attempt.AudioStreamStats.StreamDurationMilliseconds, attempt.ControlEvents.Count);
 
     private int ElapsedSince(long startTickMs) =>
         (int)Math.Max(0, Environment.TickCount64 - startTickMs);

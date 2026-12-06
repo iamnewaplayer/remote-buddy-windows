@@ -6,6 +6,7 @@ using RemoteBuddy.App.ViewModels;
 using RemoteBuddy.App.Views;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Platform.Windows.Bluetooth;
 using RemoteBuddy.Platform.Windows.Input;
 
@@ -109,6 +110,7 @@ public partial class App : Application
 
         RemoteBuddy.Platform.Windows.Audio.VirtualAudioAuditor.PrewarmEndpointCache();
         _configService = new ConfigService();
+        AppLocalization.SetLanguage(_configService.Current.Language);
         RefreshColorMode();
         _bluetoothManager = new MultiRemoteBluetoothManager(() => _configService.Current.VoiceAutoStopMinutes);
         _mainViewModel = new MainViewModel(_configService, _bluetoothManager);
@@ -345,11 +347,18 @@ public partial class App : Application
             RefreshColorMode();
     }
 
+    internal void OnSystemSettingsChanged()
+    {
+        OnSystemColorModeChanged();
+        AppLocalization.RefreshSystemLanguage();
+    }
+
     private void RefreshColorMode() => RemoteBuddy.App.Resources.UiTheme.Apply(this, _configService!.Current.ColorMode);
 
     private void RunReleaseSmokeTest()
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        AppLocalization.SetLanguage(AppLocalization.SystemCode);
         RemoteBuddy.App.Resources.UiTheme.Apply(this, RemoteBuddy.Core.Models.ColorMode.System);
         // Load the packaged WPF resources and lay out the main window without starting
         // the tray, Bluetooth, or the user's singleton instance.

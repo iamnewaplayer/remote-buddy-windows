@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.Core.Config;
@@ -171,6 +172,7 @@ public class ConfigService
             var parsed = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
             if (parsed != null)
             {
+                parsed.Language = AppLocalization.NormalizeLanguageCode(parsed.Language);
                 if (!Enum.IsDefined(parsed.ColorMode)) parsed.ColorMode = ColorMode.System;
                 parsed.InputTool ??= new();
                 parsed.CustomApplications ??= new();

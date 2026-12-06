@@ -10,6 +10,7 @@ using RemoteBuddy.App.Services;
 using RemoteBuddy.App.ViewModels;
 using RemoteBuddy.App.Views.Pages;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.App.Views;
 
@@ -159,6 +160,7 @@ public partial class MainWindow : Window
             vm.PropertyChanged += OnTrayStateChanged;
             vm.ActionFeedbackCenter.PresentationChanged += OnActionFeedbackPresentationChanged;
         }
+        AppLocalization.LanguageChanged += OnLanguageChanged;
         ActionFeedback.Reported += OnStaticActionFeedbackReported;
         _wmTaskbarCreated = RegisterWindowMessage("TaskbarCreated");
         _hwndSource = HwndSource.FromHwnd(hwnd);
@@ -231,7 +233,20 @@ public partial class MainWindow : Window
         }
         var visibleIcon = recording ? _recordingTrayIcon ?? _trayIcon : _trayIcon;
         _trayData.hIcon = visibleIcon.Handle;
-        _trayData.szTip = recording ? "Remote Buddy · 正在接收遥控器语音" : "Remote Buddy (Windows)";
+        _trayData.szTip = AppLocalization.Get(recording ? "Tray_Tip_Recording" : "Tray_Tip_Default");
+    }
+
+    private void OnLanguageChanged()
+    {
+        void Apply()
+        {
+            if (!_trayIconCreated) return;
+            SetTrayVoiceState();
+            Shell_NotifyIcon(NIM_MODIFY, ref _trayData);
+        }
+
+        if (Dispatcher.CheckAccess()) Apply();
+        else Dispatcher.BeginInvoke(Apply);
     }
 
     private void OnStaticActionFeedbackReported(ActionFeedbackEvent evt)
@@ -281,7 +296,7 @@ public partial class MainWindow : Window
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == WM_SETTINGCHANGE && Application.Current is App app)
-            app.OnSystemColorModeChanged();
+            app.OnSystemSettingsChanged();
 
         if (msg == 0x0011 /* WM_QUERYENDSESSION */)
         {
@@ -386,9 +401,9 @@ public partial class MainWindow : Window
         {
             const uint cmdShow = 1;
             const uint cmdExit = 2;
-            AppendMenuW(menu, MF_STRING, (UIntPtr)cmdShow, "显示主界面");
+            AppendMenuW(menu, MF_STRING, (UIntPtr)cmdShow, AppLocalization.Get("Tray_Menu_Show"));
             AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
-            AppendMenuW(menu, MF_STRING, (UIntPtr)cmdExit, "退出");
+            AppendMenuW(menu, MF_STRING, (UIntPtr)cmdExit, AppLocalization.Get("Tray_Menu_Exit"));
 
             SetForegroundWindow(hwnd);
             int cmd = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.X, pt.Y, hwnd, IntPtr.Zero);
@@ -430,6 +445,7 @@ public partial class MainWindow : Window
         Activated -= OnWindowActivatedChanged;
         Deactivated -= OnWindowActivatedChanged;
         IsVisibleChanged -= OnWindowVisibilityChanged;
+        AppLocalization.LanguageChanged -= OnLanguageChanged;
         ActionFeedback.Reported -= OnStaticActionFeedbackReported;
         if (DataContext is MainViewModel feedbackVm)
         {

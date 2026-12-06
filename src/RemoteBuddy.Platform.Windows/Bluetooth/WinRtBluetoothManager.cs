@@ -12,6 +12,7 @@ using Windows.Security.Cryptography;
 using RemoteBuddy.Core.Audio;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
 using RemoteBuddy.Platform.Windows.Audio;
@@ -393,7 +394,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 {
                     AppLogger.Error($"BluetoothLEDevice.FromBluetoothAddressAsync returned null for 0x{bluetoothAddress:X12}", component: "BluetoothManager");
                     CleanupAttempt();
-                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "无法获取蓝牙设备");
+                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Get("Platform_Ble_DeviceNotFound"));
                     return false;
                 }
 
@@ -442,7 +443,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                     }
                     AppLogger.Error($"Failed to discover ATVV GATT service {ATVVProtocol.ServiceUuid}: Status={servicesResult.Status}, Count={servicesResult.Services.Count}", component: "BluetoothManager");
                     CleanupAttempt();
-                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "未找到语音服务 (ATVV)");
+                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Get("Platform_Ble_NoAtvvService"));
                     return false;
                 }
 
@@ -475,7 +476,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 {
                     AppLogger.Error($"Failed to discover ATVV characteristics: Status={charsResult.Status}", component: "BluetoothManager");
                     CleanupAttempt();
-                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "获取服务特征失败");
+                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Get("Platform_Ble_GetCharsFailed"));
                     return false;
                 }
             }
@@ -499,7 +500,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                     if (targetConnGen == _connectionGeneration)
                     {
                         CleanupAttempt();
-                        ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "缺少必要的 ATVV 特征");
+                        ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Get("Platform_Ble_MissingAtvvChars"));
                     }
                 }
                 return false;
@@ -583,7 +584,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 {
                     AppLogger.Error($"Failed to subscribe to Audio notifications: Status={audioStatus}", component: "BluetoothManager");
                     CleanupAttempt();
-                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "订阅音频通知失败");
+                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Get("Platform_Ble_SubscribeAudioFailed"));
                     return false;
                 }
             }
@@ -601,7 +602,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 {
                     AppLogger.Error($"Failed to subscribe to Control notifications: Status={controlStatus}", component: "BluetoothManager");
                     CleanupAttempt();
-                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "订阅控制通知失败");
+                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Get("Platform_Ble_SubscribeControlFailed"));
                     return false;
                 }
             }
@@ -620,7 +621,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 {
                     AppLogger.Error($"Failed to write ATVV GetCapabilities command: Status={writeStatus}", component: "BluetoothManager");
                     CleanupAttempt();
-                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "下发能力协商命令失败");
+                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Get("Platform_Ble_SendCapsFailed"));
                     return false;
                 }
             }
@@ -643,7 +644,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 {
                     AppLogger.Warn("ATVV capabilities negotiation timed out or failed 16kHz validation", "BluetoothManager");
                     CleanupAttempt();
-                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "能力协商超时或不支持 16kHz 编码");
+                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Get("Platform_Ble_CapsTimeout"));
                     return false;
                 }
             }
@@ -717,7 +718,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
         catch (OperationCanceledException)
         {
             AppLogger.Warn($"Timed out negotiating Bluetooth connection for 0x{bluetoothAddress:X12}", "BluetoothManager");
-            Disconnect("蓝牙语音服务协商超时", expectedConnectionGeneration: targetConnGen, reportAttemptFailure: true);
+            Disconnect(AppLocalization.Get("Platform_Ble_NegotiationTimeout"), expectedConnectionGeneration: targetConnGen, reportAttemptFailure: true);
             return false;
         }
         catch (Exception ex)
@@ -728,7 +729,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 if (targetConnGen == _connectionGeneration)
                 {
                     CleanupAttempt();
-                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, "连接异常: " + ex.Message);
+                    ConnectionStatusChanged?.Invoke(bluetoothAddress, false, AppLocalization.Format("Platform_Ble_ConnectError", ex.Message));
                 }
             }
             return false;
@@ -2762,7 +2763,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
             if (!started)
             {
                 ulong address = CurrentEventAddress;
-                _voiceNotifications.Enqueue(() => AudioOutputFailed?.Invoke(address, "虚拟音频驱动 VB-CABLE (CABLE Input) 未就绪或被占用"));
+                _voiceNotifications.Enqueue(() => AudioOutputFailed?.Invoke(address, AppLocalization.Get("Platform_Audio_CableNotReady")));
             }
             return started;
         }

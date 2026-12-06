@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using RemoteBuddy.App.ViewModels;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.App.Views.Pages;
@@ -37,8 +38,8 @@ public partial class CommonPhrasesPage : UserControl
         if (DataContext is not CommonPhrasesViewModel vm) return;
         var dialog = new OpenFileDialog
         {
-            Title = "导入常用语备份",
-            Filter = "JSON 文件 (*.json)|*.json",
+            Title = AppLocalization.Get("CommonPhrases_ImportDialogTitle"),
+            Filter = AppLocalization.Get("CommonPhrases_JsonFilter"),
             CheckFileExists = true,
             Multiselect = false
         };
@@ -62,8 +63,8 @@ public partial class CommonPhrasesPage : UserControl
         if (DataContext is not CommonPhrasesViewModel vm) return;
         var dialog = new SaveFileDialog
         {
-            Title = "导出常用语备份",
-            Filter = "JSON 文件 (*.json)|*.json",
+            Title = AppLocalization.Get("CommonPhrases_ExportDialogTitle"),
+            Filter = AppLocalization.Get("CommonPhrases_JsonFilter"),
             FileName = "common-phrases.json"
         };
         var owner = Window.GetWindow(this);

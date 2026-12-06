@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RemoteBuddy.App.Services;
 using RemoteBuddy.Core.Config;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Platform.Windows.Input;
 
@@ -66,7 +67,7 @@ public partial class MappingGestureViewModel : ObservableObject
             if (ButtonActionCatalog.UsesShortcut(Action) && !string.IsNullOrEmpty(normalized) &&
                 !NativeInputSender.TryParseShortcut(normalized, out _, out _))
             {
-                ShortcutValidationError = $"无法识别快捷键“{normalized}”，请使用如 Ctrl+C、Alt+Tab、F11 等格式";
+                ShortcutValidationError = AppLocalization.Format("Mapping_ShortcutUnrecognizedFull", normalized);
                 return;
             }
             ShortcutValidationError = string.Empty;
@@ -165,6 +166,8 @@ public partial class MappingGestureViewModel : ObservableObject
 
     internal void NotifyRepeatDependencyChanged() => OnPropertyChanged(nameof(ShowRepeatNeedsClickWarning));
 
+    internal void RefreshLocalization() => OnPropertyChanged(nameof(DisplaySummary));
+
     private bool HasConfiguredSingleClick()
     {
         var single = _mapping.GetConfiguredAction(ButtonTrigger.SingleClick);
@@ -233,27 +236,38 @@ public partial class MappingItemViewModel : ObservableObject
         LongPress.Clear();
     }
 
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(ButtonName));
+        SingleClick.RefreshLocalization();
+        DoubleClick.RefreshLocalization();
+        LongPress.RefreshLocalization();
+        OnPropertyChanged(nameof(SingleClickSummary));
+        OnPropertyChanged(nameof(DoubleClickSummary));
+        OnPropertyChanged(nameof(LongPressSummary));
+    }
+
     public static string GetButtonDisplayName(RemoteButton button) => button switch
     {
-        RemoteButton.Power => "电源键",
-        RemoteButton.Voice => "语音键",
-        RemoteButton.Up => "上键",
-        RemoteButton.Down => "下键",
-        RemoteButton.Left => "左键",
-        RemoteButton.Right => "右键",
-        RemoteButton.Ok => "确定键",
-        RemoteButton.Back => "返回键",
-        RemoteButton.Home => "主页键",
-        RemoteButton.Menu => "菜单键",
-        RemoteButton.VolumeUp => "音量 +",
-        RemoteButton.VolumeDown => "音量 −",
-        RemoteButton.LiveTv => "TV 键",
-        RemoteButton.Mute => "静音键",
-        RemoteButton.PlayPause => "播放 / 暂停",
-        RemoteButton.YouTube => "YouTube 键",
-        RemoteButton.Netflix => "Netflix 键",
-        RemoteButton.Input => "信源键",
-        RemoteButton.Custom => "自定义键 (★)",
+        RemoteButton.Power => AppLocalization.Get("Button_Power"),
+        RemoteButton.Voice => AppLocalization.Get("Button_Voice"),
+        RemoteButton.Up => AppLocalization.Get("Button_Up"),
+        RemoteButton.Down => AppLocalization.Get("Button_Down"),
+        RemoteButton.Left => AppLocalization.Get("Button_Left"),
+        RemoteButton.Right => AppLocalization.Get("Button_Right"),
+        RemoteButton.Ok => AppLocalization.Get("Button_Ok"),
+        RemoteButton.Back => AppLocalization.Get("Button_Back"),
+        RemoteButton.Home => AppLocalization.Get("Button_Home"),
+        RemoteButton.Menu => AppLocalization.Get("Button_Menu"),
+        RemoteButton.VolumeUp => AppLocalization.Get("Button_VolumeUp"),
+        RemoteButton.VolumeDown => AppLocalization.Get("Button_VolumeDown"),
+        RemoteButton.LiveTv => AppLocalization.Get("Button_LiveTv"),
+        RemoteButton.Mute => AppLocalization.Get("Button_Mute"),
+        RemoteButton.PlayPause => AppLocalization.Get("Button_PlayPause"),
+        RemoteButton.YouTube => AppLocalization.Get("Button_YouTube"),
+        RemoteButton.Netflix => AppLocalization.Get("Button_Netflix"),
+        RemoteButton.Input => AppLocalization.Get("Button_Input"),
+        RemoteButton.Custom => AppLocalization.Get("Button_Custom"),
         _ => button.ToString()
     };
 }
@@ -373,9 +387,9 @@ public partial class MappingViewModel : ObservableObject
     public string EditingButtonDisplayName => EditingButton is { } b ? MappingItemViewModel.GetButtonDisplayName(b) : string.Empty;
     public string EditingTriggerDisplayName => EditingTrigger switch
     {
-        ButtonTrigger.SingleClick => "单击",
-        ButtonTrigger.DoubleClick => "双击",
-        ButtonTrigger.LongPress => "长按",
+        ButtonTrigger.SingleClick => AppLocalization.Get("Trigger_Single"),
+        ButtonTrigger.DoubleClick => AppLocalization.Get("Trigger_Double"),
+        ButtonTrigger.LongPress => AppLocalization.Get("Trigger_Long"),
         _ => string.Empty
     };
 
@@ -417,7 +431,9 @@ public partial class MappingViewModel : ObservableObject
     public bool ShowCustomApplicationEditor => !IsDirectPassthroughLockActive && !IsNativeKeyboardLocked && SelectedCategory == ButtonActionCategory.Applications && EditingConfiguredAction.Action == ButtonAction.OpenCustomApplication;
 
     public string CustomShortcutDisplay =>
-        string.IsNullOrWhiteSpace(EditingConfiguredAction.Shortcut) ? "未录入" : EditingConfiguredAction.Shortcut!;
+        string.IsNullOrWhiteSpace(EditingConfiguredAction.Shortcut)
+            ? AppLocalization.Get("Mapping_CustomShortcut_None")
+            : EditingConfiguredAction.Shortcut!;
 
     public bool HasCustomShortcutValue => !string.IsNullOrWhiteSpace(EditingConfiguredAction.Shortcut);
 
@@ -438,10 +454,10 @@ public partial class MappingViewModel : ObservableObject
     public string TriggerTimingHint => EditingTrigger switch
     {
         ButtonTrigger.DoubleClick when EditingConfiguredAction.Action != ButtonAction.Disabled =>
-            "设置双击动作后，单击同一按键将等待约 0.3 秒以区分单/双击。",
+            AppLocalization.Get("Mapping_Timing_Double"),
         ButtonTrigger.LongPress when EditingConfiguredAction.Action is not (ButtonAction.Disabled or ButtonAction.RepeatSingleClick) =>
-            "设置独立长按动作后，长按约 0.55 秒触发该动作，短按将在松开时触发。",
-        ButtonTrigger.SingleClick => "按下即触发；若同时配置了双击或长按，则按手势规则区分执行。",
+            AppLocalization.Get("Mapping_Timing_Long"),
+        ButtonTrigger.SingleClick => AppLocalization.Get("Mapping_Timing_Single"),
         _ => string.Empty
     };
 
@@ -458,14 +474,32 @@ public partial class MappingViewModel : ObservableObject
     public bool IsXiaomi => SelectedDevice != null && !IsG9N9N && !IsT1;
 
     public string DeviceNote => SelectedDevice == null
-        ? "请先添加并连接遥控器后再配置自定义按键映射。"
+        ? AppLocalization.Get("Mapping_DeviceNote_Empty")
         : IsGY3LELayout
-            ? "Google TV Streamer (GY3LE) 支持自定义单击、双击和长按动作；语音键固定用于遥控器麦克风。"
+            ? AppLocalization.Get("Mapping_DeviceNote_GY3LE")
             : IsG9N9NLayout
-                ? "Chromecast (G9N9N) 支持自定义单击、双击和长按动作；语音键固定用于遥控器麦克风。"
+                ? AppLocalization.Get("Mapping_DeviceNote_G9N9N")
                 : IsT1
-                    ? "T1 飞鼠遥控器正面 6 颗按键支持自定义；语音键固定用于遥控器麦克风。"
-                    : "方向键、确定键和菜单键保留 Windows 原生键盘行为；其余按键可分别自定义单击、双击与长按动作，语音键固定用于遥控器麦克风。";
+                    ? AppLocalization.Get("Mapping_DeviceNote_T1")
+                    : AppLocalization.Get("Mapping_DeviceNote_Xiaomi");
+
+    public string ButtonMappingFaqUrl => AppLinks.ButtonMappingFaqUrl;
+
+    internal void RefreshLocalization()
+    {
+        RefreshApplicationScopes(SelectedApplicationScope?.Profile);
+        RefreshAvailableApplicationPlaceholder();
+        foreach (var item in CurrentMappings)
+            item.RefreshLocalization();
+        RefreshEditorCollections();
+        NotifyEditorProperties();
+        OnPropertyChanged(nameof(DeviceNote));
+        OnPropertyChanged(nameof(EditingButtonDisplayName));
+        OnPropertyChanged(nameof(EditingTriggerDisplayName));
+        OnPropertyChanged(nameof(RestoreEditingActionLabel));
+        OnPropertyChanged(nameof(ButtonMappingFaqUrl));
+        CanvasStateChanged?.Invoke();
+    }
 
     public MappingViewModel(ConfigService config) : this(config, null, null)
     {
@@ -531,7 +565,7 @@ public partial class MappingViewModel : ObservableObject
         string trimmed = value?.Trim() ?? string.Empty;
         if (!string.IsNullOrEmpty(trimmed) && !NativeInputSender.TryParseShortcut(trimmed, out _, out _))
         {
-            ShortcutValidationError = $"无法识别快捷键“{trimmed}”，请使用如 Ctrl+C、Alt+Tab、F11 等格式";
+            ShortcutValidationError = AppLocalization.Format("Mapping_ShortcutUnrecognizedFull", trimmed);
             return;
         }
         ShortcutValidationError = string.Empty;
@@ -576,7 +610,7 @@ public partial class MappingViewModel : ObservableObject
         string trimmed = value?.Trim() ?? string.Empty;
         if (!string.IsNullOrEmpty(trimmed) && !NativeInputSender.TryParseShortcut(trimmed, out _, out _))
         {
-            CustomAppShortcutError = $"无法识别快捷键“{trimmed}”";
+            CustomAppShortcutError = AppLocalization.Format("Mapping_ShortcutUnrecognized", trimmed);
             return;
         }
         CustomAppShortcutError = string.Empty;
@@ -733,7 +767,7 @@ public partial class MappingViewModel : ObservableObject
         string? normalized = string.IsNullOrWhiteSpace(shortcut) ? null : shortcut.Trim();
         if (normalized != null && !NativeInputSender.TryParseShortcut(normalized, out _, out _))
         {
-            ShortcutValidationError = $"无法识别快捷键“{normalized}”";
+            ShortcutValidationError = AppLocalization.Format("Mapping_ShortcutUnrecognized", normalized);
             return;
         }
         ShortcutValidationError = string.Empty;
@@ -776,7 +810,9 @@ public partial class MappingViewModel : ObservableObject
         string? failure = null;
         bool ok = WindowsApplicationLauncher.OpenUrl(UrlInput, reason => failure = reason);
         IsUrlTestSuccess = ok;
-        UrlTestFeedback = ok ? "已尝试打开目标链接。" : failure ?? "无法打开该链接。";
+        UrlTestFeedback = ok
+            ? AppLocalization.Get("Mapping_UrlTest_Opened")
+            : failure ?? AppLocalization.Get("Mapping_UrlTest_Failed");
     }
 
     public void AddCustomApplication(string executablePath, string? applicationUserModelId = null, string? catalogName = null)
@@ -845,7 +881,7 @@ public partial class MappingViewModel : ObservableObject
         string? normalized = string.IsNullOrWhiteSpace(shortcut) ? null : shortcut.Trim();
         if (normalized != null && !NativeInputSender.TryParseShortcut(normalized, out _, out _))
         {
-            CustomAppShortcutError = $"无法识别快捷键“{normalized}”";
+            CustomAppShortcutError = AppLocalization.Format("Mapping_ShortcutUnrecognized", normalized);
             return;
         }
         CustomAppShortcutError = string.Empty;
@@ -1267,7 +1303,7 @@ public partial class MappingViewModel : ObservableObject
         {
             var preset = ButtonActionCatalog.GetPresetApplication(action);
             bool available = preset == null || installedApps.Contains(preset.Value);
-            string title = ButtonActionCatalog.GetDisplayName(action) + (available ? string.Empty : " (未安装)");
+            string title = ButtonActionCatalog.GetDisplayName(action) + (available ? string.Empty : AppLocalization.Get("Mapping_NotInstalledSuffix"));
             string? badge = action == ButtonAction.DirectPassthrough
                 ? ButtonActionCatalog.GetDirectPassthroughBadgeLabel(btn, modelType)
                 : ButtonActionCatalog.GetShortcutBadge(action);

@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Localization\Strings.*.json" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <InternalsVisibleTo Include="RemoteBuddy.Platform.Windows" />
     <InternalsVisibleTo Include="RemoteBuddy.App" />

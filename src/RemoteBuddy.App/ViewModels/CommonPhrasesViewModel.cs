@@ -6,6 +6,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RemoteBuddy.Core.Config;
+using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 
 namespace RemoteBuddy.App.ViewModels;
@@ -90,23 +91,23 @@ public partial class CommonPhrasesViewModel : ObservableObject
     public bool IsArchiveReadBlocked => _store.IsReadBlocked;
     public bool CanUseArchive => !IsArchiveReadBlocked;
     public string ArchiveNotice => IsArchiveReadBlocked
-        ? "暂时无法读取常用语文件。请检查是否被其他程序占用，或确认文件权限后重新读取。"
+        ? AppLocalization.Get("CommonPhrases_ReadBlocked")
         : _store.DamagedArchiveBackupPath is { } backup
-            ? $"已保留原始常用语文件：{Path.GetFileName(backup)}"
+            ? AppLocalization.Format("CommonPhrases_BackupKept", Path.GetFileName(backup))
             : _store.HasDamagedArchive
-                ? "常用语文件无法解析，当前显示默认短语。保存前会保留原始文件，供恢复使用。"
+                ? AppLocalization.Get("CommonPhrases_DamagedArchive")
                 : string.Empty;
     public bool HasArchiveNotice => !string.IsNullOrEmpty(ArchiveNotice);
     public bool CanDelete => CanUseArchive && !string.IsNullOrEmpty(SelectedPhraseId);
     public bool CanMoveSelected => CanDelete;
     public bool IsOverCharacterLimit => EditText.Length > CommonPhrase.MaximumTextLength;
-    public string CharacterCountText => $"{EditText.Length}/{CommonPhrase.MaximumTextLength} 个字符";
+    public string CharacterCountText => AppLocalization.Format("CommonPhrases_CharCount", EditText.Length, CommonPhrase.MaximumTextLength);
 
     public string WhitespaceHint => CommonPhrase.GetBoundaryWhitespaceState(EditText) switch
     {
-        CommonPhraseBoundaryWhitespace.TrailingOnly => "末尾包含不可见字符（空格或制表符等，已保留原样输入）",
-        CommonPhraseBoundaryWhitespace.LeadingOnly => "开头包含不可见字符（空格或制表符等，已保留原样输入）",
-        CommonPhraseBoundaryWhitespace.Both => "首尾均包含不可见字符（空格或制表符等，已保留原样输入）",
+        CommonPhraseBoundaryWhitespace.TrailingOnly => AppLocalization.Get("CommonPhrases_Whitespace_Trailing"),
+        CommonPhraseBoundaryWhitespace.LeadingOnly => AppLocalization.Get("CommonPhrases_Whitespace_Leading"),
+        CommonPhraseBoundaryWhitespace.Both => AppLocalization.Get("CommonPhrases_Whitespace_Both"),
         _ => string.Empty
     };
 
@@ -120,8 +121,16 @@ public partial class CommonPhrasesViewModel : ObservableObject
         EditLabel.Length <= CommonPhrase.MaximumLabelLength;
 
     public string AssignInstructionText => SelectedButton == null
-        ? "请先选择一个键位。"
-        : "从常用语库选择内容，立即保存分配。";
+        ? AppLocalization.Get("CommonPhrases_SelectSlotFirst")
+        : AppLocalization.Get("CommonPhrases_ChooseToAssign");
+
+    internal void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(CharacterCountText));
+        OnPropertyChanged(nameof(WhitespaceHint));
+        OnPropertyChanged(nameof(AssignInstructionText));
+        Refresh();
+    }
 
     public CommonPhrasesViewModel(CommonPhraseStore store, Func<RemoteModelType?> getRemoteModel, Action returnToMapping)
     {
@@ -219,11 +228,11 @@ public partial class CommonPhrasesViewModel : ObservableObject
             try
             {
                 _store.Assign(button, phrase.Id);
-                SetStatus("已保存。", isError: false);
+                SetStatus(AppLocalization.Get("CommonPhrases_Saved"), isError: false);
             }
             catch
             {
-                SetStatus("无法保存分配，请检查常用语内容。", isError: true);
+                SetStatus(AppLocalization.Get("CommonPhrases_AssignFailed"), isError: true);
             }
         }
         else
@@ -257,12 +266,12 @@ public partial class CommonPhrasesViewModel : ObservableObject
             string savedId = _store.SavePhrase(phrase, SelectedPhraseId);
             var saved = _store.Archive.Entries.FirstOrDefault(e => e.Id == savedId);
             LoadIntoEditor(saved);
-            SetStatus("已保存。", isError: false);
+            SetStatus(AppLocalization.Get("CommonPhrases_Saved"), isError: false);
             Refresh();
         }
         catch
         {
-            SetStatus("无法保存。请检查短语内容长度。", isError: true);
+            SetStatus(AppLocalization.Get("CommonPhrases_SaveFailed"), isError: true);
         }
     }
 
@@ -274,12 +283,12 @@ public partial class CommonPhrasesViewModel : ObservableObject
         {
             _store.Delete(SelectedPhraseId!);
             LoadIntoEditor(_store.Archive.Entries.FirstOrDefault());
-            SetStatus("已删除。", isError: false);
+            SetStatus(AppLocalization.Get("CommonPhrases_Deleted"), isError: false);
             Refresh();
         }
         catch
         {
-            SetStatus("删除失败。", isError: true);
+            SetStatus(AppLocalization.Get("CommonPhrases_DeleteFailed"), isError: true);
         }
     }
 
@@ -295,11 +304,11 @@ public partial class CommonPhrasesViewModel : ObservableObject
         try
         {
             _store.Move(SelectedPhraseId, offset);
-            SetStatus("已保存。", isError: false);
+            SetStatus(AppLocalization.Get("CommonPhrases_Saved"), isError: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetStatus("无法保存常用语顺序，请检查文件位置和写入权限后重试。", isError: true);
+            SetStatus(AppLocalization.Get("CommonPhrases_OrderSaveFailed"), isError: true);
         }
     }
 
@@ -310,13 +319,13 @@ public partial class CommonPhrasesViewModel : ObservableObject
             _store.ImportJson(json);
             SelectedButton = null;
             LoadIntoEditor(_store.Archive.Entries.FirstOrDefault());
-            SetStatus("已导入常用语备份。", isError: false);
+            SetStatus(AppLocalization.Get("CommonPhrases_Imported"), isError: false);
             Refresh();
             return true;
         }
         catch
         {
-            SetStatus("无法导入。请检查 JSON 文件格式；原有数据未被修改。", isError: true);
+            SetStatus(AppLocalization.Get("CommonPhrases_ImportInvalid"), isError: true);
             return false;
         }
     }
@@ -338,13 +347,13 @@ public partial class CommonPhrasesViewModel : ObservableObject
             });
 
             if (json == null)
-                SetStatus("无法导入。常用语备份超过可导入的大小。", isError: true);
+                SetStatus(AppLocalization.Get("CommonPhrases_ImportTooLarge"), isError: true);
             else
                 TryImportJson(json);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetStatus("无法读取常用语备份文件。", isError: true);
+            SetStatus(AppLocalization.Get("CommonPhrases_ImportReadFailed"), isError: true);
         }
     }
 
@@ -354,11 +363,11 @@ public partial class CommonPhrasesViewModel : ObservableObject
         {
             string json = _store.ExportJson();
             await Task.Run(() => File.WriteAllText(path, json));
-            SetStatus("已导出常用语备份。", isError: false);
+            SetStatus(AppLocalization.Get("CommonPhrases_Exported"), isError: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetStatus("无法写入常用语备份文件。请检查目标位置和写入权限。", isError: true);
+            SetStatus(AppLocalization.Get("CommonPhrases_ExportWriteFailed"), isError: true);
         }
     }
 
@@ -404,7 +413,7 @@ public partial class CommonPhrasesViewModel : ObservableObject
         {
             Button = button,
             ShortTitle = GetShortButtonGlyph(button),
-            AssignedLabel = phrase?.Label ?? "未分配",
+            AssignedLabel = phrase?.Label ?? AppLocalization.Get("CommonPhrases_Unassigned"),
             IsAssigned = phrase != null,
             IsSelected = SelectedButton == button
         };

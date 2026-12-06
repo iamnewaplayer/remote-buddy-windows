@@ -286,6 +286,61 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void BrowserHomeGuard_EnablesForConsumerHomeRemotesOnly_AndLogsAppCommand()
+    {
+        const ulong xiaomiAddress = 0x1111;
+        const ulong g9Address = 0x2222;
+        const ulong gy3leAddress = 0x2223;
+        const ulong t1Address = 0x3333;
+        var config = new ConfigService(Path.Combine(Path.GetTempPath(), $"rb-browser-home-{Guid.NewGuid():N}.json"));
+        config.Current.Devices.Add(new RemoteDevice { Id = "rc003", BluetoothAddress = xiaomiAddress, ModelType = RemoteModelType.XiaomiRC003 });
+        config.Current.Devices.Add(new RemoteDevice { Id = "g9", BluetoothAddress = g9Address, ModelType = RemoteModelType.GoogleG9N9N });
+        config.Current.Devices.Add(new RemoteDevice { Id = "gy3le", BluetoothAddress = gy3leAddress, ModelType = RemoteModelType.GoogleGY3LE });
+        config.Current.Devices.Add(new RemoteDevice { Id = "t1", BluetoothAddress = t1Address, ModelType = RemoteModelType.T1Remote });
+        var bluetooth = new TestBluetoothManager();
+        using var vm = new MainViewModel(config, bluetooth);
+
+        static IEnumerable<string> HomeEntries() => AppLogger.GetRecentLogLines()
+            .Where(line => line.Contains("Browser Home WM_APPCOMMAND received by Remote Buddy", StringComparison.Ordinal));
+
+        int existing = HomeEntries().Count();
+        var browserHome = new IntPtr(0x1007_0000); // OEM source bits and APPCOMMAND_BROWSER_HOME.
+
+        bluetooth.ReadyAddresses.Add(xiaomiAddress);
+        vm.RefreshInputSources();
+        Assert.False(vm.BuildDiagnosticSnapshot().BrowserHomeGuardEnabled);
+        vm.ObserveAppCommand(browserHome);
+        Assert.Equal(existing, HomeEntries().Count());
+
+        bluetooth.ReadyAddresses.Clear();
+        bluetooth.ReadyAddresses.Add(g9Address);
+        vm.RefreshInputSources();
+        Assert.True(vm.BuildDiagnosticSnapshot().BrowserHomeGuardEnabled);
+        vm.ObserveAppCommand(new IntPtr(0x1006_0000)); // Browser Favorites.
+        vm.ObserveAppCommand(new IntPtr(0x1005_0000)); // Browser Search (T1 guard is off).
+        Assert.Equal(existing, HomeEntries().Count());
+        vm.ObserveAppCommand(browserHome);
+        Assert.Contains("command=7, deviceFlags=0x1000, hookInstalled=False",
+            Assert.Single(HomeEntries().Skip(existing)));
+
+        bluetooth.ReadyAddresses.Clear();
+        bluetooth.ReadyAddresses.Add(gy3leAddress);
+        vm.RefreshInputSources();
+        Assert.True(vm.BuildDiagnosticSnapshot().BrowserHomeGuardEnabled);
+
+        bluetooth.ReadyAddresses.Clear();
+        bluetooth.ReadyAddresses.Add(t1Address);
+        vm.RefreshInputSources();
+        Assert.True(vm.BuildDiagnosticSnapshot().BrowserHomeGuardEnabled);
+
+        bluetooth.ReadyAddresses.Clear();
+        vm.RefreshInputSources();
+        Assert.False(vm.BuildDiagnosticSnapshot().BrowserHomeGuardEnabled);
+        vm.ObserveAppCommand(browserHome);
+        Assert.Equal(existing + 1, HomeEntries().Count());
+    }
+
+    [Fact]
     public void AppIntegration_ComposerMatchingUsesOnlyExplicitControlMetadata()
     {
         Assert.Equal("wechat", AppComposerFocus.GetIntegrationId("Weixin"));

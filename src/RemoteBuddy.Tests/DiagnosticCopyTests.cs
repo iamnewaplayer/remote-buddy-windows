@@ -452,6 +452,7 @@ public class DiagnosticCopyTests : IDisposable
             Assert.Contains("BthPort Registry:", summary);
             Assert.Contains("USB/IP Virtual Keyboard:", summary);
             Assert.Contains("Voice Key Hook: installed=False, t1SearchGuard=False", summary);
+            Assert.Contains("Voice Key Hook: installed=False, t1SearchGuard=False, browserHomeGuard=False", summary);
             Assert.Contains("RAlt (temporary=none, usbIp=True)", summary);
             Assert.Contains("Voice Auto-Stop: 10 min", summary);
             Assert.Contains("App Integrations: antigravity, vscode", summary);

@@ -26,7 +26,8 @@ public sealed class T1RemoteDefinition : RemoteDefinitionBase
         UsesGoogleEtwCapture: false,
         UsesLowNibbleFirstAdpcm: false,
         RequiresPnpVersionReadBeforeVoice: false,
-        SupportsAtvvMicExtendKeepalive: true);
+        SupportsAtvvMicExtendKeepalive: true,
+        SuppressesBrowserHomeKey: true);
 
     private static readonly RemoteCommonPhraseLayout SharedLayout = new(
         SupportsBaseButtons: false,

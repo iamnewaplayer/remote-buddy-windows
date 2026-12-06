@@ -231,6 +231,55 @@ public class RemoteVoiceKeyGuardTests
         }
     }
 
+    [Theory]
+    [InlineData(0x100, 0x101)]
+    [InlineData(0x104, 0x105)]
+    public void BrowserHomeGuard_BlocksOnlyPhysicalBrowserHomeWhileReady(int down, int up)
+    {
+        using var guard = new RemoteVoiceKeyGuard(() => false);
+        var callback = typeof(RemoteVoiceKeyGuard).GetMethod("OnKeyboard", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        IntPtr packet = Marshal.AllocHGlobal(24);
+        try
+        {
+            for (int i = 0; i < 24; i++) Marshal.WriteByte(packet, i, 0);
+
+            bool IsBlocked(int message, int key, int flags = 0)
+            {
+                Marshal.WriteInt32(packet, 0, key);
+                Marshal.WriteInt32(packet, 8, flags);
+                return (IntPtr)callback.Invoke(guard, [0, (IntPtr)message, packet])! == (IntPtr)1;
+            }
+
+            const int browserHome = 0xAC;
+            const int standardHome = NativeInputSender.VK_HOME;
+            const int browserSearch = 0xAA;
+
+            Assert.False(IsBlocked(down, browserHome));
+
+            guard.IsBrowserHomeSuppressionEnabled = true;
+            Assert.False(IsBlocked(up, browserHome)); // The press arrived before the remote was ready.
+            Assert.False(IsBlocked(down, standardHome)); // Physical keyboard Home (VK_HOME)
+            Assert.False(IsBlocked(up, standardHome));
+            Assert.False(IsBlocked(down, browserSearch));
+            Assert.False(IsBlocked(down, browserHome, 0x10)); // SendInput
+            Assert.False(IsBlocked(up, browserHome, 0x10));
+
+            Assert.True(IsBlocked(down, browserHome));
+            Assert.True(IsBlocked(down, browserHome));
+            Assert.True(IsBlocked(up, browserHome));
+            Assert.True(IsBlocked(down, browserHome));
+
+            guard.IsBrowserHomeSuppressionEnabled = false;
+            Assert.True(IsBlocked(up, browserHome)); // Finish consuming the already blocked press.
+            Assert.False(IsBlocked(down, browserHome));
+            Assert.False(IsBlocked(up, browserHome));
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(packet);
+        }
+    }
+
     [Fact]
     public void AppsKey_AllowsKeyboardAndInjectedPressAndRelease()
     {

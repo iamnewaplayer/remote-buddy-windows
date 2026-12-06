@@ -10,6 +10,7 @@ namespace RemoteBuddy.Platform.Windows.Input;
 public sealed class RemoteVoiceKeyGuard(Func<bool> voiceSessionActive, Func<string>? describeVoiceSession = null) : IDisposable
 {
     private const int BrowserSearchKey = 0xAA;
+    private const int BrowserHomeKey = 0xAC;
     private const uint InjectedKeyFlag = 0x10;
     private const long MaxHoldDurationMs = 5000; // Expire a stale hold once the voice session is no longer active.
     private const long AbsoluteMaxHoldDurationMs = 310_000; // Hard safety cap (>5 min) prevents permanent key lock if session status ever wedged.
@@ -26,9 +27,17 @@ public sealed class RemoteVoiceKeyGuard(Func<bool> voiceSessionActive, Func<stri
     private ushort[] _requiredModifierVks = [];
     private int _allowedUsbF5Downs;
     private int _allowedUsbF5Ups;
+    private volatile bool _isBrowserHomeSuppressionEnabled;
     private bool _t1SearchKeySuppressed;
+    private bool _browserHomeKeySuppressed;
 
     public bool IsT1SearchSuppressionEnabled { get; set; }
+
+    public bool IsBrowserHomeSuppressionEnabled
+    {
+        get => _isBrowserHomeSuppressionEnabled;
+        set => _isBrowserHomeSuppressionEnabled = value;
+    }
 
     internal Func<ushort, bool> IsKeyDownForTest { get; set; } = NativeInputSender.IsKeyPhysicallyDown;
 
@@ -137,7 +146,7 @@ public sealed class RemoteVoiceKeyGuard(Func<bool> voiceSessionActive, Func<stri
                 {
                     bool t1Ready = IsT1SearchSuppressionEnabled;
                     bool injected = (flags & InjectedKeyFlag) != 0;
-                    bool suppress = !injected && SuppressT1SearchKey(message.ToInt64());
+                    bool suppress = !injected && SuppressStickyVirtualKey(message.ToInt64(), t1Ready, ref _t1SearchKeySuppressed);
                     if (t1Ready || suppress)
                     {
                         long tick = Environment.TickCount64;
@@ -146,6 +155,24 @@ public sealed class RemoteVoiceKeyGuard(Func<bool> voiceSessionActive, Func<stri
                         string action = suppress ? "Blocked" : "Passed";
                         // Capture state at callback time and keep file I/O off the hook.
                         string detail = $"T1 search keyboard hook: action={action}, vk=0x{vkCode:X2}, message=0x{message.ToInt64():X4}, scan=0x{scanCode:X2}, flags=0x{flags:X2}, injected={injected}, t1Ready={t1Ready}, {voice}, tick={tick}";
+                        ThreadPool.QueueUserWorkItem(static entry => AppLogger.Info(entry, "RemoteVoiceKeyGuard"),
+                            detail, preferLocal: false);
+                    }
+                    if (suppress) return (IntPtr)1;
+                }
+
+                if (vkCode == BrowserHomeKey)
+                {
+                    bool homeGuardEnabled = IsBrowserHomeSuppressionEnabled;
+                    bool injected = (flags & InjectedKeyFlag) != 0;
+                    bool suppress = !injected && SuppressStickyVirtualKey(message.ToInt64(), homeGuardEnabled, ref _browserHomeKeySuppressed);
+                    if (homeGuardEnabled || suppress)
+                    {
+                        long tick = Environment.TickCount64;
+                        int scanCode = Marshal.ReadInt32(data, 4);
+                        string action = suppress ? "Blocked" : "Passed";
+                        // Capture state at callback time and keep file I/O off the hook.
+                        string detail = $"Browser Home keyboard hook: action={action}, vk=0x{vkCode:X2}, message=0x{message.ToInt64():X4}, scan=0x{scanCode:X2}, flags=0x{flags:X2}, injected={injected}, homeGuardEnabled={homeGuardEnabled}, tick={tick}";
                         ThreadPool.QueueUserWorkItem(static entry => AppLogger.Info(entry, "RemoteVoiceKeyGuard"),
                             detail, preferLocal: false);
                     }
@@ -210,20 +237,20 @@ public sealed class RemoteVoiceKeyGuard(Func<bool> voiceSessionActive, Func<stri
         return CallNextHookEx(_hook, code, message, data);
     }
 
-    private bool SuppressT1SearchKey(long message)
+    private static bool SuppressStickyVirtualKey(long message, bool enabled, ref bool suppressed)
     {
         if (message is 0x101 or 0x105) // WM_KEYUP / WM_SYSKEYUP
         {
-            bool suppress = _t1SearchKeySuppressed;
-            _t1SearchKeySuppressed = false;
+            bool suppress = suppressed;
+            suppressed = false;
             return suppress;
         }
 
         // This hook has no device handle and can run before Raw Input or ATVV.
-        // Only enable the native AC Search filter while a configured T1 is ready.
+        // Only enable suppression while a configured target remote is ready.
         if (message is not (0x100 or 0x104)) return false; // WM_KEYDOWN / WM_SYSKEYDOWN
-        _t1SearchKeySuppressed = IsT1SearchSuppressionEnabled;
-        return _t1SearchKeySuppressed;
+        suppressed = enabled;
+        return suppressed;
     }
 
     ~RemoteVoiceKeyGuard()
@@ -241,6 +268,8 @@ public sealed class RemoteVoiceKeyGuard(Func<bool> voiceSessionActive, Func<stri
     {
         EndShortcutHold();
         _armed = false;
+        _t1SearchKeySuppressed = false;
+        _browserHomeKeySuppressed = false;
         if (_hook != IntPtr.Zero)
         {
             UnhookWindowsHookEx(_hook);

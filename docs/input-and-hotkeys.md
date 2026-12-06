@@ -35,6 +35,8 @@
 
 T1-Remote 的语音键可能同时发送 Consumer Control `AC Search`（`0x0221`），Windows 可能通过 `WM_APPCOMMAND` 打开搜索面板。已配置的 T1 连接就绪期间，低级钩子只在 Windows 实际投递物理 `VK_BROWSER_SEARCH` 时拦截。语音仍由 ATVV 控制。低级钩子无法区分设备，因此这段时间其他键盘上专用的搜索键也会受影响。`Win+S`、Windows 键和注入的快捷键照常工作。诊断日志分别记录 T1 的原始搜索报文、钩子收到的搜索键，以及 Remote Buddy 窗口收到的搜索命令。搜索命令发给其他应用时，Remote Buddy 的窗口日志不会看到它。
 
+发送 Consumer Control `AC Home`（`0x0223`）的遥控器（Google G9N9N / GY3LE 与 T1-Remote）在连接就绪期间，低级钩子会拦截物理 `VK_BROWSER_HOME`（`0xAC`），阻止 Windows 原生打开浏览器首页；标准物理键盘的 `Home` 键为 `VK_HOME`（`0x24`），不受影响。诊断日志同时记录钩子收到的 `0xAC` 事件与 Remote Buddy 窗口收到的 `WM_APPCOMMAND`（`APPCOMMAND_BROWSER_HOME = 7`）。
+
 ---
 
 ## 二、端到端时序保证：首音防截断与尾音防剪切

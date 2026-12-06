@@ -813,6 +813,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _voiceKeyGuard.IsT1SearchSuppressionEnabled = t1SearchSuppressionEnabled;
             AppLogger.Info($"T1 native AC Search guard enabled={t1SearchSuppressionEnabled}, hookInstalled={_voiceKeyGuardInstalled}, tick={Environment.TickCount64}", "MainViewModel");
         }
+        bool browserHomeSuppressionEnabled = ready.Any(device => device.Definition.Capabilities.SuppressesBrowserHomeKey);
+        if (_voiceKeyGuard.IsBrowserHomeSuppressionEnabled != browserHomeSuppressionEnabled)
+        {
+            _voiceKeyGuard.IsBrowserHomeSuppressionEnabled = browserHomeSuppressionEnabled;
+            AppLogger.Info($"Native Browser Home guard enabled={browserHomeSuppressionEnabled}, hookInstalled={_voiceKeyGuardInstalled}, tick={Environment.TickCount64}", "MainViewModel");
+        }
         var addresses = ready.Select(device => device.BluetoothAddress).ToHashSet();
         _chromecastButtonReceiver.SetReadyAddresses(addresses);
         foreach (ulong address in _readyAddresses.Except(addresses).ToArray())
@@ -1843,7 +1849,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             int win32Error = installed ? 0 : Marshal.GetLastPInvokeError();
             _voiceKeyGuardInstalled = installed;
             AppLogger.Info($"Remote voice keyboard hook installed={installed}, win32Error={win32Error}, " +
-                $"t1SearchGuardEnabled={_voiceKeyGuard.IsT1SearchSuppressionEnabled}, tick={Environment.TickCount64}", "MainViewModel");
+                $"t1SearchGuardEnabled={_voiceKeyGuard.IsT1SearchSuppressionEnabled}, " +
+                $"browserHomeGuardEnabled={_voiceKeyGuard.IsBrowserHomeSuppressionEnabled}, tick={Environment.TickCount64}", "MainViewModel");
         }
         _rawInputReceiver.Register(hwnd);
     }
@@ -1859,13 +1866,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
     internal void ObserveAppCommand(IntPtr lParam)
     {
         const int browserSearchCommand = 5;
+        const int browserHomeCommand = 7;
         int commandAndDevice = (int)(lParam.ToInt64() >> 16) & 0xFFFF;
-        if (!_voiceKeyGuard.IsT1SearchSuppressionEnabled || (commandAndDevice & 0x0FFF) != browserSearchCommand)
-            return;
+        int command = commandAndDevice & 0x0FFF;
 
-        AppLogger.Info($"T1 search WM_APPCOMMAND received by Remote Buddy: command={browserSearchCommand}, " +
-            $"deviceFlags=0x{commandAndDevice & 0xF000:X4}, hookInstalled={_voiceKeyGuardInstalled}, " +
-            $"{DescribeVoiceSession()}, tick={Environment.TickCount64}", "MainViewModel");
+        if (command == browserSearchCommand && _voiceKeyGuard.IsT1SearchSuppressionEnabled)
+        {
+            AppLogger.Info($"T1 search WM_APPCOMMAND received by Remote Buddy: command={browserSearchCommand}, " +
+                $"deviceFlags=0x{commandAndDevice & 0xF000:X4}, hookInstalled={_voiceKeyGuardInstalled}, " +
+                $"{DescribeVoiceSession()}, tick={Environment.TickCount64}", "MainViewModel");
+        }
+        else if (command == browserHomeCommand && _voiceKeyGuard.IsBrowserHomeSuppressionEnabled)
+        {
+            AppLogger.Info($"Browser Home WM_APPCOMMAND received by Remote Buddy: command={browserHomeCommand}, " +
+                $"deviceFlags=0x{commandAndDevice & 0xF000:X4}, hookInstalled={_voiceKeyGuardInstalled}, " +
+                $"tick={Environment.TickCount64}", "MainViewModel");
+        }
     }
 
     internal void HandleRawButtonEvent(IntPtr hDevice, RemoteButton button, bool isDown) => OnRawButtonEvent(hDevice, button, isDown);
@@ -2615,7 +2631,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             VoiceAutoStopMinutes: cfg.VoiceAutoStopMinutes,
             EnabledAppIntegrations: enabledApps,
             ApplicationButtonProfileCount: appProfileCount,
-            SettingsSaveFailed: _configService.HasSaveFailure);
+            SettingsSaveFailed: _configService.HasSaveFailure,
+            BrowserHomeGuardEnabled: _voiceKeyGuard.IsBrowserHomeSuppressionEnabled);
     }
 
     public void HandleDeviceRemoval(IntPtr hDevice)

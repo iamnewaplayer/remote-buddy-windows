@@ -24,7 +24,8 @@ public sealed class GoogleGY3LERemote : RemoteDefinitionBase
         UsesGoogleEtwCapture: true,
         UsesLowNibbleFirstAdpcm: false,
         RequiresPnpVersionReadBeforeVoice: true,
-        SupportsAtvvMicExtendKeepalive: true);
+        SupportsAtvvMicExtendKeepalive: true,
+        SuppressesBrowserHomeKey: true);
 
     private static readonly RemoteCommonPhraseLayout SharedLayout = new(
         SupportsBaseButtons: true,

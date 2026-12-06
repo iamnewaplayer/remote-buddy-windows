@@ -24,7 +24,8 @@ public sealed class GoogleG9N9NRemote : RemoteDefinitionBase
         UsesGoogleEtwCapture: true,
         UsesLowNibbleFirstAdpcm: false,
         RequiresPnpVersionReadBeforeVoice: true,
-        SupportsAtvvMicExtendKeepalive: true);
+        SupportsAtvvMicExtendKeepalive: true,
+        SuppressesBrowserHomeKey: true);
 
     private static readonly RemoteCommonPhraseLayout SharedLayout = new(
         SupportsBaseButtons: true,

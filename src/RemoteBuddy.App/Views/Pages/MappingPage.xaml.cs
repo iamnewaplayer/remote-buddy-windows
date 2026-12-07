@@ -248,7 +248,7 @@ public partial class MappingPage : UserControl
     private bool ConfirmMappingChange(string message, string title)
     {
         var owner = Window.GetWindow(this);
-        var mainVm = (owner?.DataContext ?? Application.Current?.MainWindow?.DataContext) as MainViewModel;
+        var mainVm = (owner?.DataContext ?? (Application.Current as App)?.MainViewModel ?? Application.Current?.MainWindow?.DataContext) as MainViewModel;
         if (mainVm != null) mainVm.IsModalConfirmationOpen = true;
         MessageBoxResult result;
         try

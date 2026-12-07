@@ -13,7 +13,13 @@
             <!-- Hero Card -->
             <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,18">
                 <DockPanel LastChildFill="True">
-                    <Image Source="/Resources/app.png" Width="52" Height="52" Margin="0,0,18,0" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+                    <Image Width="52" Height="52" Margin="0,0,18,0" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <Image.Source>
+                            <BitmapImage UriSource="pack://application:,,,/RemoteBuddy.App;component/Resources/app.png"
+                                         DecodePixelWidth="104"
+                                         CacheOption="OnLoad"/>
+                        </Image.Source>
+                    </Image>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Remote Buddy (Windows)" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
                         <TextBlock Text="{resources:Loc About_HeroTagline}" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"/>

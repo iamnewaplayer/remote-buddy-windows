@@ -40,29 +40,59 @@ public partial class RemoteMappingCanvasControl : UserControl
     private static Brush AppOverrideBackground => UiTheme.Brush("#372951");
 
     private MappingViewModel? _vm;
+    private readonly Dictionary<(RemoteModelType Model, int DecodeWidth), BitmapImage> _illustrationCache = new();
 
     public RemoteMappingCanvasControl()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
-        SizeChanged += (_, _) => RebuildCanvas();
-        Loaded += (_, _) => RebuildCanvas();
+        SizeChanged += OnSizeChanged;
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (_vm != null)
-        {
-            _vm.PropertyChanged -= OnViewModelPropertyChanged;
-            _vm.CanvasStateChanged -= OnCanvasStateChanged;
-        }
-        _vm = DataContext as MappingViewModel;
-        if (_vm != null)
-        {
-            _vm.PropertyChanged += OnViewModelPropertyChanged;
-            _vm.CanvasStateChanged += OnCanvasStateChanged;
-        }
+        DetachViewModel();
+        AttachViewModel(DataContext as MappingViewModel);
         RebuildCanvas();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        AttachViewModel(DataContext as MappingViewModel);
+        RebuildCanvas();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        DetachViewModel();
+        RootCanvas.Children.Clear();
+        _illustrationCache.Clear();
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (IsLoaded)
+        {
+            RebuildCanvas();
+        }
+    }
+
+    private void AttachViewModel(MappingViewModel? vm)
+    {
+        if (vm == null || ReferenceEquals(_vm, vm)) return;
+        _vm = vm;
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
+        _vm.CanvasStateChanged += OnCanvasStateChanged;
+    }
+
+    private void DetachViewModel()
+    {
+        if (_vm == null) return;
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.CanvasStateChanged -= OnCanvasStateChanged;
+        _vm = null;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -109,7 +139,7 @@ public partial class RemoteMappingCanvasControl : UserControl
             ClipToBounds = true,
             Child = new Image
             {
-                Source = new BitmapImage(new Uri(RemoteMappingLayout.GetIllustrationUri(model))),
+                Source = GetIllustration(model, remoteSize.Width),
                 Stretch = Stretch.Uniform
             }
         };
@@ -151,6 +181,28 @@ public partial class RemoteMappingCanvasControl : UserControl
         Canvas.SetLeft(voiceCard, voiceLeft);
         Canvas.SetTop(voiceCard, voiceTop);
         RootCanvas.Children.Add(voiceCard);
+    }
+
+    private BitmapImage GetIllustration(RemoteModelType model, double displayWidth)
+    {
+        double dpiScale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        if (double.IsNaN(dpiScale) || dpiScale <= 0) dpiScale = 1.0;
+        int decodeWidth = Math.Max(160, (int)Math.Ceiling(displayWidth * dpiScale));
+        var key = (model, decodeWidth);
+        if (_illustrationCache.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.UriSource = new Uri(RemoteMappingLayout.GetIllustrationUri(model));
+        bitmap.DecodePixelWidth = decodeWidth;
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        _illustrationCache[key] = bitmap;
+        return bitmap;
     }
 
     private void DrawConnection(Point start, Point end, RemoteMappingSide side, bool selected, bool showsAnchor)

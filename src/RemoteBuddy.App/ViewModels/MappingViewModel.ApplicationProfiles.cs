@@ -38,6 +38,23 @@ public partial class MappingViewModel
         RefreshAvailableApplications();
     }
 
+    /// <summary>
+    /// Drops UI-only installed-application caches when the app is idle in the system tray.
+    /// Reopening the Mapping page transparently reloads them via <see cref="EnsureApplicationsLoaded"/>.
+    /// </summary>
+    public void ReleaseUiCaches()
+    {
+        CloseEditor();
+        _applicationsLoaded = false;
+        SelectedInstalledApplication = null;
+        SelectedCustomApplicationCandidate = null;
+        if (AvailableApplications.Count > 0)
+        {
+            AvailableApplications = new ObservableCollection<InstalledApplication>();
+        }
+        InstalledApplicationCatalog.ClearCache();
+    }
+
     [ObservableProperty]
     private MappingApplicationScope? _selectedApplicationScope;
 

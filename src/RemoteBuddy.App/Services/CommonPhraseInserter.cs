@@ -432,6 +432,11 @@ internal sealed class Win32ClipboardAccess : IClipboardAccess
         var app = System.Windows.Application.Current;
         if (app == null) return 0;
 
+        if (app is App remoteBuddyApp && remoteBuddyApp.BackgroundHostHwnd is var hostHwnd && hostHwnd != 0)
+        {
+            return hostHwnd;
+        }
+
         nint ReadMainWindowHandle()
         {
             if (app.MainWindow is not { } mainWindow) return 0;

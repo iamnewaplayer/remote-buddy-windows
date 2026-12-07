@@ -31,6 +31,26 @@ internal static class InstalledApplicationCatalog
     private static IReadOnlyList<InstalledApplication>? _cached;
     private static DateTime _cachedAtUtc;
 
+    public static void ClearCache()
+    {
+        lock (CacheLock)
+        {
+            _cached = null;
+            _cachedAtUtc = DateTime.MinValue;
+        }
+    }
+
+    internal static bool HasCachedEntries
+    {
+        get
+        {
+            lock (CacheLock)
+            {
+                return _cached != null;
+            }
+        }
+    }
+
     public static IReadOnlyList<InstalledApplication> GetInstalledApplications(bool forceRefresh = false)
     {
         lock (CacheLock)

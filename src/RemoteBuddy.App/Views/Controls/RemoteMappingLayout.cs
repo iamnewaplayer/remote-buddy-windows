@@ -52,7 +52,7 @@ public static class RemoteMappingLayout
     }
 
     public static string GetIllustrationUri(RemoteModelType model) =>
-        "pack://application:,,," + RemoteCatalog.Get(model).IllustrationResourcePath;
+        "pack://application:,,,/RemoteBuddy.App;component" + RemoteCatalog.Get(model).IllustrationResourcePath;
 
     private static RemoteMappingSide ToAppSide(CoreMappingSide side) =>
         side == CoreMappingSide.Left ? RemoteMappingSide.Left : RemoteMappingSide.Right;

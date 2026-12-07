@@ -31,24 +31,27 @@ public partial class OnboardingWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         _hwndSource = HwndSource.FromHwnd(hwnd);
         _hwndSource?.AddHook(WndProc);
-        if (Application.Current?.MainWindow?.DataContext is MainViewModel vm)
+        if (ResolveMainViewModel() is { } vm)
         {
             vm.RegisterRawInput(hwnd);
         }
     }
 
+    private static MainViewModel? ResolveMainViewModel() =>
+        (Application.Current as App)?.MainViewModel ?? Application.Current?.MainWindow?.DataContext as MainViewModel;
+
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == 0x00FF /* WM_INPUT */)
         {
-            if (Application.Current?.MainWindow?.DataContext is MainViewModel vm)
+            if (ResolveMainViewModel() is { } vm)
             {
                 vm.ProcessRawInput(lParam);
             }
         }
         else if (msg == 0x00FE /* WM_INPUT_DEVICE_CHANGE */)
         {
-            if (Application.Current?.MainWindow?.DataContext is MainViewModel vm)
+            if (ResolveMainViewModel() is { } vm)
             {
                 int change = wParam.ToInt32();
                 if (change == 1 /* GIDC_ARRIVAL */)
@@ -71,12 +74,16 @@ public partial class OnboardingWindow : Window
         _hwndSource?.RemoveHook(WndProc);
         _hwndSource = null;
 
-        if (Application.Current?.MainWindow is { } mw)
+        if (ResolveMainViewModel() is { } mainVm)
         {
-            var hwnd = new WindowInteropHelper(mw).Handle;
-            if (mw.DataContext is MainViewModel mainVm)
+            nint restoreHwnd = (Application.Current as App)?.BackgroundHostHwnd ?? 0;
+            if (restoreHwnd == 0 && Application.Current?.MainWindow is { } mw)
             {
-                mainVm.RegisterRawInput(hwnd);
+                restoreHwnd = new WindowInteropHelper(mw).Handle;
+            }
+            if (restoreHwnd != 0)
+            {
+                mainVm.RegisterRawInput(restoreHwnd);
             }
         }
         if (DataContext is OnboardingViewModel vm)
@@ -88,7 +95,7 @@ public partial class OnboardingWindow : Window
 
     private void OnOpenPermissionsClick(object sender, RoutedEventArgs e)
     {
-        if (Application.Current?.MainWindow?.DataContext is not MainViewModel main) return;
+        if (ResolveMainViewModel() is not { } main) return;
         main.EnvironmentVm.RefreshStatus();
         var page = new Pages.EnvironmentPage { DataContext = main.EnvironmentVm, Margin = new Thickness(20) };
         var permissions = new Window

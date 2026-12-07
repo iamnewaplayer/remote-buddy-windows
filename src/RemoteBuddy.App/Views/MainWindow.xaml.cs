@@ -6,126 +6,23 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
-using RemoteBuddy.App.Services;
 using RemoteBuddy.App.ViewModels;
 using RemoteBuddy.App.Views.Pages;
-using RemoteBuddy.Core.Diagnostics;
-using RemoteBuddy.Core.Localization;
 
 namespace RemoteBuddy.App.Views;
 
 public partial class MainWindow : Window
 {
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct NOTIFYICONDATA
-    {
-        public uint cbSize;
-        public IntPtr hWnd;
-        public uint uID;
-        public uint uFlags;
-        public uint uCallbackMessage;
-        public IntPtr hIcon;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
-        public string szTip;
-        public uint dwState;
-        public uint dwStateMask;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
-        public string szInfo;
-        public uint uTimeoutOrVersion;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
-        public string szInfoTitle;
-        public uint dwInfoFlags;
-        public Guid guidItem;
-        public IntPtr hBalloonIcon;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct POINT
-    {
-        public int X;
-        public int Y;
-    }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern bool Shell_NotifyIcon(uint dwMessage, ref NOTIFYICONDATA lpData);
-
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
-    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-    private static extern uint RegisterWindowMessage(string lpString);
+    private const int WM_APPCOMMAND = 0x0319;
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr CreatePopupMenu();
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern bool AppendMenuW(IntPtr hMenu, uint uFlags, UIntPtr uIDNewItem, string? lpNewItem);
-
-    [DllImport("user32.dll")]
-    private static extern int TrackPopupMenuEx(IntPtr hMenu, uint fuFlags, int x, int y, IntPtr hwnd, IntPtr lptpm);
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyMenu(IntPtr hMenu);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out POINT lpPoint);
-
-    [DllImport("user32.dll")]
-    private static extern bool PostMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyIcon(nint icon);
-
-    private const uint MF_STRING = 0x00000000;
-    private const uint MF_SEPARATOR = 0x00000800;
-    private const uint TPM_RETURNCMD = 0x0100;
-    private const uint TPM_RIGHTBUTTON = 0x0002;
-    private const uint TPM_NONOTIFY = 0x0080;
-    private const uint WM_NULL = 0x0000;
-
-    private const uint NIM_ADD = 0x00000000;
-    private const uint NIM_MODIFY = 0x00000001;
-    private const uint NIM_DELETE = 0x00000002;
-    private const uint NIF_MESSAGE = 0x00000001;
-    private const uint NIF_ICON = 0x00000002;
-    private const uint NIF_TIP = 0x00000004;
-
-    private const int WM_USER = 0x0400;
-    private const int WM_TRAYICON = WM_USER + 101;
-    private const int WM_INPUT = 0x00FF;
-    private const int WM_INPUT_DEVICE_CHANGE = 0x00FE;
-    private const int WM_POWERBROADCAST = 0x0218;
-    private const int WM_SETTINGCHANGE = 0x001A;
-    private const int PBT_APMSUSPEND = 0x0004;
-    private const int PBT_APMRESUMESUSPEND = 0x0007;
-    private const int PBT_APMRESUMEAUTOMATIC = 0x0012;
-    private const int GIDC_ARRIVAL = 1;
-    private const int GIDC_REMOVAL = 2;
-    private const int WM_LBUTTONUP = 0x0202;
-    private const int WM_LBUTTONDBLCLK = 0x0203;
-    private const int WM_RBUTTONUP = 0x0205;
-
-    private NOTIFYICONDATA _trayData;
-    private System.Drawing.Icon? _trayIcon;
-    private System.Drawing.Icon? _recordingTrayIcon;
-    private bool _trayIconCreated = false;
-    private uint _wmTaskbarCreated = 0;
     private HwndSource? _hwndSource;
+    private MainViewModel? _subscribedViewModel;
+
     public bool IsExplicitExit { get; set; } = false;
-
-    private GeneralPage? _generalPage;
-    private EnvironmentPage? _environmentPage;
-    private DevicesPage? _devicesPage;
-    private IntegrationsPage? _integrationsPage;
-    private MappingPage? _mappingPage;
-    private CommonPhrasesPage? _commonPhrasesPage;
-    private AppIntegrationPage? _appIntegrationPage;
-    private AboutPage? _aboutPage;
-    private SettingsPage? _settingsPage;
-    private CommonPhraseOverlayWindow? _commonPhraseOverlayWindow;
-    private ActionFeedbackWindow? _actionFeedbackWindow;
-
-    private bool _isSystemShutdown = false;
+    internal bool ShouldExitOnClose { get; private set; }
 
     public MainWindow()
     {
@@ -136,240 +33,21 @@ public partial class MainWindow : Window
         IsVisibleChanged += OnWindowVisibilityChanged;
         Closing += OnWindowClosing;
         Closed += OnWindowClosed;
-        if (Application.Current != null)
-        {
-            Application.Current.SessionEnding += OnSessionEnding;
-        }
-    }
-
-    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
-    {
-        _isSystemShutdown = true;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (DataContext is MainViewModel vm)
-        {
-            vm.RequestToggleCommonPhraseOverlay += OnRequestToggleCommonPhraseOverlay;
-            vm.RequestCloseCommonPhraseOverlay += OnRequestCloseCommonPhraseOverlay;
-            vm.RequestActivateMainWindow += RestoreWindow;
-            vm.RegisterRawInput(hwnd);
-            vm.PropertyChanged += OnTrayStateChanged;
-            vm.ActionFeedbackCenter.PresentationChanged += OnActionFeedbackPresentationChanged;
-        }
-        AppLocalization.LanguageChanged += OnLanguageChanged;
-        ActionFeedback.Reported += OnStaticActionFeedbackReported;
-        _wmTaskbarCreated = RegisterWindowMessage("TaskbarCreated");
         _hwndSource = HwndSource.FromHwnd(hwnd);
         _hwndSource?.AddHook(WndProc);
-        InitializeTrayIcon(hwnd);
-    }
-
-    private void InitializeTrayIcon(IntPtr hwnd)
-    {
-        if (_trayIconCreated) return;
-        try
-        {
-            if (_trayIcon == null)
-            {
-                var resource = Application.GetResourceStream(new Uri("/Resources/app.ico", UriKind.Relative));
-                if (resource == null) return;
-                using (resource.Stream)
-                {
-                    _trayIcon = new System.Drawing.Icon(resource.Stream, 32, 32);
-                }
-            }
-            _trayData = new NOTIFYICONDATA
-            {
-                cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATA>(),
-                hWnd = hwnd,
-                uID = 1001,
-                uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
-                uCallbackMessage = (uint)WM_TRAYICON
-            };
-            SetTrayVoiceState();
-            _trayIconCreated = Shell_NotifyIcon(NIM_ADD, ref _trayData);
-        }
-        catch { }
-    }
-
-    private void OnTrayStateChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(MainViewModel.IsVoiceActive) || !_trayIconCreated) return;
-        SetTrayVoiceState();
-        Shell_NotifyIcon(NIM_MODIFY, ref _trayData);
-    }
-
-    private void SetTrayVoiceState()
-    {
-        if (_trayIcon == null) return;
-        bool recording = DataContext is MainViewModel { IsVoiceActive: true };
-        if (recording && _recordingTrayIcon == null)
-        {
-            try
-            {
-                using var bitmap = _trayIcon.ToBitmap();
-                using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
-                {
-                    graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    graphics.FillEllipse(System.Drawing.Brushes.White, bitmap.Width - 13, bitmap.Height - 13, 13, 13);
-                    graphics.FillEllipse(System.Drawing.Brushes.Crimson, bitmap.Width - 11, bitmap.Height - 11, 9, 9);
-                }
-                nint icon = bitmap.GetHicon();
-                try
-                {
-                    using var wrapper = System.Drawing.Icon.FromHandle(icon);
-                    _recordingTrayIcon = (System.Drawing.Icon)wrapper.Clone();
-                }
-                finally { DestroyIcon(icon); }
-            }
-            catch (Exception ex)
-            {
-                AppLogger.Warn($"Could not draw the tray recording indicator: {ex.Message}", nameof(MainWindow));
-            }
-        }
-        var visibleIcon = recording ? _recordingTrayIcon ?? _trayIcon : _trayIcon;
-        _trayData.hIcon = visibleIcon.Handle;
-        _trayData.szTip = AppLocalization.Get(recording ? "Tray_Tip_Recording" : "Tray_Tip_Default");
-    }
-
-    private void OnLanguageChanged()
-    {
-        void Apply()
-        {
-            if (!_trayIconCreated) return;
-            SetTrayVoiceState();
-            Shell_NotifyIcon(NIM_MODIFY, ref _trayData);
-        }
-
-        if (Dispatcher.CheckAccess()) Apply();
-        else Dispatcher.BeginInvoke(Apply);
-    }
-
-    private void OnStaticActionFeedbackReported(ActionFeedbackEvent evt)
-    {
-        if (DataContext is MainViewModel vm)
-        {
-            vm.ActionFeedbackCenter.Record(evt);
-        }
-    }
-
-    private void OnActionFeedbackPresentationChanged(ActionFeedbackPresentation? presentation)
-    {
-        if (!Dispatcher.CheckAccess())
-        {
-            Dispatcher.BeginInvoke(() => OnActionFeedbackPresentationChanged(presentation));
-            return;
-        }
-        if (_hwndSource == null || Dispatcher.HasShutdownStarted) return;
-
-        try
-        {
-            if (presentation == null)
-            {
-                _actionFeedbackWindow?.Close();
-                _actionFeedbackWindow = null;
-                return;
-            }
-
-            if (_actionFeedbackWindow == null)
-            {
-                var center = (DataContext as MainViewModel)?.ActionFeedbackCenter;
-                var window = new ActionFeedbackWindow(
-                    onDismiss: () => center?.Dismiss(),
-                    onRecoveryAction: () => center?.TriggerRecoveryAction(),
-                    onHoverChanged: hovering => center?.SetHovering(hovering));
-                window.Closed += (_, _) => _actionFeedbackWindow = null;
-                _actionFeedbackWindow = window;
-            }
-            _actionFeedbackWindow.ShowPresentation(presentation);
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Warn($"Could not update action feedback window: {ex.Message}", nameof(MainWindow));
-        }
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WM_SETTINGCHANGE && Application.Current is App app)
-            app.OnSystemSettingsChanged();
-
-        if (msg == 0x0011 /* WM_QUERYENDSESSION */)
-        {
-            _isSystemShutdown = true;
-            handled = true;
-            return (IntPtr)1; // Allow OS shutdown
-        }
-        if (msg == 0x0016 /* WM_ENDSESSION */)
-        {
-            if (wParam != IntPtr.Zero)
-            {
-                _isSystemShutdown = true;
-                IsExplicitExit = true;
-                Close();
-                Application.Current?.Shutdown();
-            }
-            handled = true;
-            return IntPtr.Zero;
-        }
-
-        if (_wmTaskbarCreated != 0 && (uint)msg == _wmTaskbarCreated)
-        {
-            _trayIconCreated = false;
-            InitializeTrayIcon(hwnd);
-            handled = true;
-            return IntPtr.Zero;
-        }
-
-        if (msg == WM_INPUT && DataContext is MainViewModel vm)
-        {
-            vm.ProcessRawInput(lParam);
-        }
-        else if (msg == 0x0319 /* WM_APPCOMMAND */ && DataContext is MainViewModel vmCommand)
+        if (msg == WM_APPCOMMAND && DataContext is MainViewModel vmCommand)
         {
             vmCommand.ObserveAppCommand(lParam);
-        }
-        else if (msg == WM_INPUT_DEVICE_CHANGE && DataContext is MainViewModel vmDevice)
-        {
-            int change = wParam.ToInt32();
-            if (change == GIDC_ARRIVAL)
-            {
-                vmDevice.HandleDeviceArrival(lParam);
-            }
-            else if (change == GIDC_REMOVAL)
-            {
-                vmDevice.HandleDeviceRemoval(lParam);
-            }
-            handled = true;
-            return IntPtr.Zero;
-        }
-        else if (msg == WM_POWERBROADCAST && DataContext is MainViewModel vmPower)
-        {
-            int powerEvent = wParam.ToInt32();
-            if (powerEvent == PBT_APMSUSPEND)
-                vmPower.CancelPendingAppFocus();
-            if (powerEvent == PBT_APMRESUMEAUTOMATIC || powerEvent == PBT_APMRESUMESUSPEND)
-            {
-                vmPower.HandleSystemResume();
-            }
-        }
-        else if (msg == WM_TRAYICON)
-        {
-            int eventId = lParam.ToInt32();
-            if (eventId == WM_LBUTTONUP || eventId == WM_LBUTTONDBLCLK)
-            {
-                RestoreWindow();
-                handled = true;
-            }
-            else if (eventId == WM_RBUTTONUP)
-            {
-                ShowTrayContextMenu();
-                handled = true;
-            }
         }
         return IntPtr.Zero;
     }
@@ -389,163 +67,71 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowTrayContextMenu()
-    {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero || !GetCursorPos(out var pt)) return;
-
-        IntPtr menu = CreatePopupMenu();
-        if (menu == IntPtr.Zero) return;
-
-        try
-        {
-            const uint cmdShow = 1;
-            const uint cmdExit = 2;
-            AppendMenuW(menu, MF_STRING, (UIntPtr)cmdShow, AppLocalization.Get("Tray_Menu_Show"));
-            AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
-            AppendMenuW(menu, MF_STRING, (UIntPtr)cmdExit, AppLocalization.Get("Tray_Menu_Exit"));
-
-            SetForegroundWindow(hwnd);
-            int cmd = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.X, pt.Y, hwnd, IntPtr.Zero);
-            PostMessageW(hwnd, WM_NULL, IntPtr.Zero, IntPtr.Zero);
-
-            if (cmd == (int)cmdShow)
-            {
-                RestoreWindow();
-            }
-            else if (cmd == (int)cmdExit)
-            {
-                IsExplicitExit = true;
-                Close();
-                Application.Current?.Shutdown();
-            }
-        }
-        finally
-        {
-            DestroyMenu(menu);
-        }
-    }
-
     private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
         if (DataContext is not MainViewModel vm) return;
 
-        if (!IsExplicitExit && !_isSystemShutdown && vm.GeneralVm.MinimizeToTrayOnClose)
+        bool isSystemShutdown = (Application.Current as App)?.IsSystemShutdown == true;
+        if (!IsExplicitExit && !isSystemShutdown && vm.GeneralVm.MinimizeToTrayOnClose)
         {
-            e.Cancel = true;
-            Hide();
+            // Close and destroy the WPF window instead of calling Hide() so its visual tree,
+            // pages, bitmaps, and DirectX/MIL render surfaces are released while in the tray.
+            ShouldExitOnClose = false;
             return;
         }
 
+        ShouldExitOnClose = true;
         vm.CommonPhraseInserterForTest.RestorePendingClipboard();
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        Loaded -= OnLoaded;
         Activated -= OnWindowActivatedChanged;
         Deactivated -= OnWindowActivatedChanged;
         IsVisibleChanged -= OnWindowVisibilityChanged;
-        AppLocalization.LanguageChanged -= OnLanguageChanged;
-        ActionFeedback.Reported -= OnStaticActionFeedbackReported;
-        if (DataContext is MainViewModel feedbackVm)
-        {
-            feedbackVm.ActionFeedbackCenter.PresentationChanged -= OnActionFeedbackPresentationChanged;
-        }
-        _actionFeedbackWindow?.Close();
+        Closing -= OnWindowClosing;
+        Closed -= OnWindowClosed;
+
         _hwndSource?.RemoveHook(WndProc);
         _hwndSource = null;
 
-        if (Application.Current != null)
+        if (PageContentContainer.Content is FrameworkElement activePage)
         {
-            Application.Current.SessionEnding -= OnSessionEnding;
+            activePage.DataContext = null;
         }
+        PageContentContainer.Content = null;
 
-        if (DataContext is MainViewModel vm)
+        if (_subscribedViewModel != null)
+        {
+            _subscribedViewModel.IsMainWindowActive = false;
+            _subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribedViewModel = null;
+        }
+        else if (DataContext is MainViewModel vm)
         {
             vm.IsMainWindowActive = false;
-            vm.PropertyChanged -= OnViewModelPropertyChanged;
-            vm.PropertyChanged -= OnTrayStateChanged;
-            vm.RequestToggleCommonPhraseOverlay -= OnRequestToggleCommonPhraseOverlay;
-            vm.RequestCloseCommonPhraseOverlay -= OnRequestCloseCommonPhraseOverlay;
-            vm.RequestActivateMainWindow -= RestoreWindow;
         }
-        OnRequestCloseCommonPhraseOverlay();
 
-        if (_trayIconCreated)
-        {
-            Shell_NotifyIcon(NIM_DELETE, ref _trayData);
-            _trayIconCreated = false;
-        }
-        _trayIcon?.Dispose();
-        _trayIcon = null;
-        _recordingTrayIcon?.Dispose();
-        _recordingTrayIcon = null;
+        DataContext = null;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel vm)
         {
-            _generalPage = new GeneralPage { DataContext = vm.GeneralVm };
-            _environmentPage = new EnvironmentPage { DataContext = vm.EnvironmentVm };
-            _devicesPage = new DevicesPage { DataContext = vm.DevicesVm };
-            _integrationsPage = new IntegrationsPage { DataContext = vm.IntegrationsVm };
-            _mappingPage = new MappingPage { DataContext = vm.MappingVm };
-            _commonPhrasesPage = new CommonPhrasesPage { DataContext = vm.CommonPhrasesVm };
-            _appIntegrationPage = new AppIntegrationPage { DataContext = vm.AppIntegrationVm };
-            _aboutPage = new AboutPage { DataContext = vm.AboutVm };
-            _settingsPage = new SettingsPage { DataContext = vm.SettingsVm };
-
-            vm.PropertyChanged += OnViewModelPropertyChanged;
+            if (!ReferenceEquals(_subscribedViewModel, vm))
+            {
+                if (_subscribedViewModel != null)
+                {
+                    _subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+                }
+                _subscribedViewModel = vm;
+                _subscribedViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            }
             SwitchPage(vm.ActivePageName);
             UpdateWindowActiveState();
         }
-    }
-
-    private void OnRequestToggleCommonPhraseOverlay(Core.Models.RemoteModelType? model, Core.Config.CommonPhraseStore store)
-    {
-        if (DataContext is not MainViewModel vm) return;
-        long request = Interlocked.Increment(ref _commonPhraseOverlayRequest);
-        void ShowOverlay()
-        {
-            if (request != Volatile.Read(ref _commonPhraseOverlayRequest) || DataContext != vm) return;
-            nint targetHwnd = vm.CommonPhraseTargetWindowHandle;
-            if (targetHwnd == 0) return;
-            if (_commonPhraseOverlayWindow == null)
-            {
-                _commonPhraseOverlayWindow = new CommonPhraseOverlayWindow(
-                    model,
-                    store,
-                    targetHwnd,
-                    button => vm.InsertCommonPhrase(button),
-                    () => vm.CloseCommonPhraseOverlay());
-            }
-            else
-            {
-                _commonPhraseOverlayWindow.BindContent(model, store, targetHwnd);
-            }
-            _commonPhraseOverlayWindow.Show();
-        }
-
-        if (Dispatcher.CheckAccess()) ShowOverlay();
-        else Dispatcher.BeginInvoke(ShowOverlay);
-    }
-
-    private long _commonPhraseOverlayRequest;
-
-    private void OnRequestCloseCommonPhraseOverlay()
-    {
-        long request = Interlocked.Increment(ref _commonPhraseOverlayRequest);
-        void CloseOverlay()
-        {
-            if (request != Volatile.Read(ref _commonPhraseOverlayRequest)) return;
-            var window = _commonPhraseOverlayWindow;
-            _commonPhraseOverlayWindow = null;
-            window?.Close();
-        }
-
-        if (Dispatcher.CheckAccess()) CloseOverlay();
-        else Dispatcher.BeginInvoke(CloseOverlay);
     }
 
     private void OnWindowActivatedChanged(object? sender, EventArgs e)
@@ -576,18 +162,26 @@ public partial class MainWindow : Window
 
     private void SwitchPage(string pageName)
     {
-        PageContentContainer.Content = pageName switch
+        if (DataContext is not MainViewModel vm) return;
+
+        if (PageContentContainer.Content is FrameworkElement previousPage)
         {
-            "General" => _generalPage,
-            "Permissions" or "Environment" => _environmentPage,
-            "Devices" or "Connection" => _devicesPage,
-            "Integrations" => _integrationsPage,
-            "Mapping" => _mappingPage,
-            "CommonPhrases" => _commonPhrasesPage,
-            "AppIntegration" => _appIntegrationPage,
-            "About" => _aboutPage,
-            "Settings" => _settingsPage,
-            _ => _generalPage
-        };
+            previousPage.DataContext = null;
+        }
+        PageContentContainer.Content = CreatePage(pageName, vm);
     }
+
+    internal static UserControl CreatePage(string pageName, MainViewModel vm) => pageName switch
+    {
+        "General" => new GeneralPage { DataContext = vm.GeneralVm },
+        "Permissions" or "Environment" => new EnvironmentPage { DataContext = vm.EnvironmentVm },
+        "Devices" or "Connection" => new DevicesPage { DataContext = vm.DevicesVm },
+        "Integrations" => new IntegrationsPage { DataContext = vm.IntegrationsVm },
+        "Mapping" => new MappingPage { DataContext = vm.MappingVm },
+        "CommonPhrases" => new CommonPhrasesPage { DataContext = vm.CommonPhrasesVm },
+        "AppIntegration" => new AppIntegrationPage { DataContext = vm.AppIntegrationVm },
+        "About" => new AboutPage { DataContext = vm.AboutVm },
+        "Settings" => new SettingsPage { DataContext = vm.SettingsVm },
+        _ => new GeneralPage { DataContext = vm.GeneralVm }
+    };
 }

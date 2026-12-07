@@ -975,6 +975,11 @@ public partial class EnvironmentViewModel : ObservableObject
 
         if (BluetoothAdapterHelper.RestartAppAsAdministrator())
         {
+            if (System.Windows.Application.Current is App app)
+            {
+                app.ExitApplication();
+                return;
+            }
             if (System.Windows.Application.Current?.MainWindow is Views.MainWindow mw)
             {
                 mw.IsExplicitExit = true;

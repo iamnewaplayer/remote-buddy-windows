@@ -466,6 +466,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ApplyActiveWarningLocalization();
     }
 
+    private volatile bool _isMainWindowOpen;
+
+    public bool IsMainWindowOpen
+    {
+        get => _isMainWindowOpen;
+        set
+        {
+            _isMainWindowOpen = value;
+            if (!value && CurrentAudioLevel != 0f)
+            {
+                RunOnUi(() => CurrentAudioLevel = 0f);
+            }
+        }
+    }
+
     public bool IsMainWindowActive { get; set; }
 
     public bool IsModalConfirmationOpen { get; set; }
@@ -757,6 +772,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ? RestartOnboardingAsAdministrator(onboarding)
             : RestartAsAdministratorForTest();
         if (!restarted) return;
+
+        if (System.Windows.Application.Current is App app)
+        {
+            app.ExitApplication();
+            return;
+        }
 
         if (System.Windows.Application.Current?.MainWindow is Views.MainWindow mw)
         {
@@ -1633,6 +1654,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnAudioLevelChanged(ulong address, float level)
     {
+        if (!_isMainWindowOpen && ActiveOnboardingVm == null)
+            return;
+
         if (address != 0 && _bluetoothManager.VoiceDeviceAddress is { } activeOwner && activeOwner != 0 && activeOwner != address)
             return;
 

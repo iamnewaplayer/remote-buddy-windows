@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Windows;
+using RemoteBuddy.App.Services;
 using RemoteBuddy.App.ViewModels;
 using RemoteBuddy.App.Views;
 using RemoteBuddy.Core.Config;
@@ -19,9 +20,21 @@ public partial class App : Application
     private ConfigService? _configService;
     private MultiRemoteBluetoothManager? _bluetoothManager;
     private MainViewModel? _mainViewModel;
+    private TrayMessageHost? _trayHost;
+    private TrayMemoryManager? _memoryManager;
+    private MainWindow? _mainWindow;
     private Mutex? _instanceMutex;
     private EventWaitHandle? _showWindowEvent;
     private RegisteredWaitHandle? _showWindowWait;
+    private int _activeDialogCount;
+    private bool _uiThemeApplied;
+    private volatile bool _isExplicitExit;
+    private volatile bool _isSystemShutdown;
+    private volatile bool _isShuttingDown;
+
+    internal MainViewModel? MainViewModel => _mainViewModel;
+    internal nint BackgroundHostHwnd => _trayHost?.Handle ?? 0;
+    internal bool IsSystemShutdown => _isSystemShutdown;
 
     private void OnStartup(object sender, StartupEventArgs e)
     {
@@ -105,22 +118,39 @@ public partial class App : Application
 
         bool startMinimized = e.Args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
 
-        // Prevent shutdown when modal onboarding dialog closes
+        // Keep the background host alive when MainWindow is destroyed on minimize-to-tray
+        // or when modal dialogs close.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        SessionEnding += OnSessionEnding;
 
         RemoteBuddy.Platform.Windows.Audio.VirtualAudioAuditor.PrewarmEndpointCache();
         _configService = new ConfigService();
         AppLocalization.SetLanguage(_configService.Current.Language);
-        RefreshColorMode();
         _bluetoothManager = new MultiRemoteBluetoothManager(() => _configService.Current.VoiceAutoStopMinutes);
         _mainViewModel = new MainViewModel(_configService, _bluetoothManager);
-        _mainViewModel.GeneralVm.ColorModeChanged += RefreshColorMode;
+        _mainViewModel.GeneralVm.ColorModeChanged += RefreshColorModeIfApplied;
 
-        var mainWindow = new MainWindow { DataContext = _mainViewModel };
-        MainWindow = mainWindow;
+        _memoryManager = new TrayMemoryManager(
+            canTrimNow: CanTrimBackgroundMemory,
+            releaseUiCaches: ReleaseBackgroundUiCaches,
+            dispatcher: Dispatcher);
 
-        // Ensure HWND is initialized so RawInputReceiver is active for onboarding
-        new System.Windows.Interop.WindowInteropHelper(mainWindow).EnsureHandle();
+        // Create a lightweight hidden Win32 window for tray notifications, RawInput,
+        // clipboard ownership, and OS broadcasts without instantiating WPF MainWindow.
+        _trayHost = new TrayMessageHost(
+            _mainViewModel,
+            Dispatcher,
+            onShowMainWindow: ShowOrRestoreMainWindow,
+            onExitRequested: ExitApplication,
+            onSystemSettingsChanged: OnSystemSettingsChanged,
+            onSystemShutdownDetected: () => _isSystemShutdown = true,
+            onSystemShutdownConfirmed: () =>
+            {
+                _isSystemShutdown = true;
+                ExitApplication();
+            },
+            ensureUiThemeApplied: EnsureUiThemeApplied,
+            onTransientWindowClosed: ScheduleTransientMemoryTrimIfIdle);
 
         try
         {
@@ -140,9 +170,9 @@ public partial class App : Application
                                 wizard.Activate();
                                 return;
                             }
-                            if (MainWindow is MainWindow mw && _configService?.Current.NeedsInitialOnboarding == false)
+                            if (_configService?.Current.NeedsInitialOnboarding == false)
                             {
-                                mw.RestoreWindow();
+                                ShowOrRestoreMainWindow();
                             }
                         });
                     }
@@ -179,9 +209,7 @@ public partial class App : Application
             if (_configService.Current.NeedsInitialOnboarding)
             {
                 AppLogger.Info("First-time setup was not completed, shutting down application.", "App");
-                mainWindow.IsExplicitExit = true;
-                mainWindow.Close();
-                Shutdown();
+                ExitApplication();
                 return;
             }
         }
@@ -203,15 +231,154 @@ public partial class App : Application
         if (!showedInitialSetup && startupWizardMode is { } resumedMode)
             ShowWizardWindow(resumedMode, draft);
 
-        if (!startMinimized || (showedInitialSetup && _configService.Current.HasSkippedOnboarding))
+        bool shouldShowMainWindow = !startMinimized || (showedInitialSetup && _configService.Current.HasSkippedOnboarding);
+        if (shouldShowMainWindow)
         {
-            mainWindow.Show();
+            ShowOrRestoreMainWindow();
+        }
+        else
+        {
+            _memoryManager.ScheduleTrim(TrayMemoryManager.MinimizedStartupTrimDelay);
         }
 
-        ShutdownMode = ShutdownMode.OnMainWindowClose;
         _mainViewModel.ShowVoiceShortcutStartupNotice();
         _ = _mainViewModel.AboutVm.CheckForUpdateReminderAsync();
         AppLogger.Info("Application startup sequence completed successfully", "App");
+    }
+
+    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
+    {
+        _isSystemShutdown = true;
+    }
+
+    internal void ShowOrRestoreMainWindow()
+    {
+        if (_isShuttingDown || _mainViewModel == null) return;
+
+        if (!Dispatcher.CheckAccess())
+        {
+            if (!Dispatcher.HasShutdownStarted)
+            {
+                Dispatcher.BeginInvoke(ShowOrRestoreMainWindow);
+            }
+            return;
+        }
+
+        if (_configService?.Current.NeedsInitialOnboarding == true)
+        {
+            if (Windows.OfType<OnboardingWindow>().FirstOrDefault(w => w.IsVisible) is { } wizard)
+            {
+                if (wizard.WindowState == WindowState.Minimized) wizard.WindowState = WindowState.Normal;
+                wizard.Activate();
+            }
+            return;
+        }
+
+        _memoryManager?.CancelPendingTrim();
+        EnsureUiThemeApplied();
+
+        if (_mainWindow == null)
+        {
+            var window = new MainWindow { DataContext = _mainViewModel };
+            Volatile.Write(ref _mainWindow, window);
+            MainWindow = window;
+            _mainViewModel.IsMainWindowOpen = true;
+            window.Closed += OnMainWindowClosed;
+        }
+
+        _mainWindow.RestoreWindow();
+    }
+
+    private void OnMainWindowClosed(object? sender, EventArgs e)
+    {
+        if (sender is not MainWindow window) return;
+        window.Closed -= OnMainWindowClosed;
+
+        if (ReferenceEquals(_mainWindow, window))
+        {
+            Volatile.Write(ref _mainWindow, null);
+            if (ReferenceEquals(MainWindow, window))
+            {
+                MainWindow = null;
+            }
+            if (_mainViewModel != null)
+            {
+                _mainViewModel.IsMainWindowOpen = false;
+            }
+        }
+
+        if (window.ShouldExitOnClose || _isExplicitExit || _isSystemShutdown)
+        {
+            ExitApplication();
+        }
+        else
+        {
+            _memoryManager?.ScheduleTrim(TrayMemoryManager.WindowClosedTrimDelay);
+        }
+    }
+
+    internal void ExitApplication()
+    {
+        if (_isShuttingDown) return;
+        _isShuttingDown = true;
+        _isExplicitExit = true;
+        _memoryManager?.CancelPendingTrim();
+
+        if (!Dispatcher.CheckAccess())
+        {
+            if (!Dispatcher.HasShutdownStarted)
+            {
+                Dispatcher.BeginInvoke(CompleteShutdownOnUi);
+            }
+            return;
+        }
+
+        CompleteShutdownOnUi();
+    }
+
+    private void CompleteShutdownOnUi()
+    {
+        _mainViewModel?.CommonPhraseInserterForTest.RestorePendingClipboard();
+
+        if (_mainWindow is { } mw)
+        {
+            mw.IsExplicitExit = true;
+            try { mw.Close(); } catch { }
+        }
+
+        if (!Dispatcher.HasShutdownStarted)
+        {
+            Shutdown();
+        }
+    }
+
+    private bool CanTrimBackgroundMemory() =>
+        !_isExplicitExit &&
+        !_isShuttingDown &&
+        !_isSystemShutdown &&
+        Volatile.Read(ref _mainWindow) == null &&
+        Volatile.Read(ref _activeDialogCount) == 0 &&
+        _trayHost is { HasTransientWindowsOpen: false } &&
+        _mainViewModel is { IsVoiceActive: false };
+
+    private void ReleaseBackgroundUiCaches()
+    {
+        _mainViewModel?.MappingVm.ReleaseUiCaches();
+    }
+
+    private void ScheduleTransientMemoryTrimIfIdle()
+    {
+        if (!_isShuttingDown && Volatile.Read(ref _mainWindow) == null && Volatile.Read(ref _activeDialogCount) == 0)
+        {
+            _memoryManager?.ScheduleTrim(TrayMemoryManager.TransientWindowClosedTrimDelay);
+        }
+    }
+
+    internal void EnsureUiThemeApplied()
+    {
+        if (_uiThemeApplied || _configService == null) return;
+        _uiThemeApplied = true;
+        RemoteBuddy.App.Resources.UiTheme.Apply(this, _configService.Current.ColorMode);
     }
 
     internal static WizardMode? GetStartupWizardMode(bool needsInitialSetup, WizardMode? draftMode) =>
@@ -225,14 +392,18 @@ public partial class App : Application
         if (_configService == null || _bluetoothManager == null || _mainViewModel == null) return;
 
         AppLogger.Info($"Showing wizard dialog window: Mode={mode}", "App");
+        _memoryManager?.CancelPendingTrim();
+        EnsureUiThemeApplied();
+        Interlocked.Increment(ref _activeDialogCount);
+
         var onboardingVm = new OnboardingViewModel(_configService, _bluetoothManager, mode);
         if (draft != null) onboardingVm.ResumeAfterElevation(draft);
         _mainViewModel.ActiveOnboardingVm = onboardingVm;
 
         var onboardingWin = new OnboardingWindow { DataContext = onboardingVm };
-        if (MainWindow is { IsVisible: true })
+        if (_mainWindow is { IsVisible: true } activeMain)
         {
-            onboardingWin.Owner = MainWindow;
+            onboardingWin.Owner = activeMain;
         }
 
         onboardingVm.RequestClose += () => onboardingWin.Close();
@@ -243,6 +414,7 @@ public partial class App : Application
         }
         finally
         {
+            Interlocked.Decrement(ref _activeDialogCount);
             onboardingVm.Dispose();
             _mainViewModel.ActiveOnboardingVm = null;
             _bluetoothManager.SetAutoReconnectTargets(_configService.Current.Devices.Select(d => d.BluetoothAddress));
@@ -251,6 +423,7 @@ public partial class App : Application
             _mainViewModel.MappingVm.LoadMappings();
             _mainViewModel.GeneralVm.RefreshState();
             _mainViewModel.UpdateVoiceKeyGuard();
+            ScheduleTransientMemoryTrimIfIdle();
         }
     }
 
@@ -260,51 +433,62 @@ public partial class App : Application
         if (Windows.OfType<NewRemoteProbeWindow>().Any(w => w.IsVisible)) return;
 
         AppLogger.Info("Opening Detect New Remote probe wizard", "App");
-        RunWithProbeSuspension(
-            _mainViewModel,
-            runProbe: () =>
-            {
-                WindowsNewRemoteProbeBackend? backend = null;
-                NewRemoteProbeViewModel? probeVm = null;
-                try
+        _memoryManager?.CancelPendingTrim();
+        EnsureUiThemeApplied();
+        Interlocked.Increment(ref _activeDialogCount);
+        try
+        {
+            RunWithProbeSuspension(
+                _mainViewModel,
+                runProbe: () =>
                 {
-                    backend = new WindowsNewRemoteProbeBackend();
-                    probeVm = new NewRemoteProbeViewModel(
-                        backend,
-                        AboutViewModel.ResolveAppVersion(),
-                        Environment.Is64BitProcess ? "x64" : "x86");
-                    backend = null;
-
-                    var probeWin = new NewRemoteProbeWindow { DataContext = probeVm };
-                    var effectiveOwner = owner ?? (MainWindow is { IsVisible: true } ? MainWindow : null);
-                    if (effectiveOwner != null)
+                    WindowsNewRemoteProbeBackend? backend = null;
+                    NewRemoteProbeViewModel? probeVm = null;
+                    try
                     {
-                        probeWin.Owner = effectiveOwner;
-                    }
+                        backend = new WindowsNewRemoteProbeBackend();
+                        probeVm = new NewRemoteProbeViewModel(
+                            backend,
+                            AboutViewModel.ResolveAppVersion(),
+                            Environment.Is64BitProcess ? "x64" : "x86");
+                        backend = null;
 
-                    probeVm.RequestClose += () => probeWin.Close();
-                    probeWin.ShowDialog();
-                }
-                finally
+                        var probeWin = new NewRemoteProbeWindow { DataContext = probeVm };
+                        var effectiveOwner = owner ?? (_mainWindow is { IsVisible: true } ? _mainWindow : null);
+                        if (effectiveOwner != null)
+                        {
+                            probeWin.Owner = effectiveOwner;
+                        }
+
+                        probeVm.RequestClose += () => probeWin.Close();
+                        probeWin.ShowDialog();
+                    }
+                    finally
+                    {
+                        probeVm?.StopAll();
+                        probeVm?.Dispose();
+                        backend?.Dispose();
+                    }
+                },
+                resolveRestoreHwnd: () =>
                 {
-                    probeVm?.StopAll();
-                    probeVm?.Dispose();
-                    backend?.Dispose();
-                }
-            },
-            resolveRestoreHwnd: () =>
-            {
-                nint restoreHwnd = 0;
-                if (owner is { IsLoaded: true })
-                {
-                    restoreHwnd = new System.Windows.Interop.WindowInteropHelper(owner).Handle;
-                }
-                if (restoreHwnd == 0 && MainWindow != null)
-                {
-                    restoreHwnd = new System.Windows.Interop.WindowInteropHelper(MainWindow).Handle;
-                }
-                return restoreHwnd;
-            });
+                    nint restoreHwnd = 0;
+                    if (owner is OnboardingWindow { IsLoaded: true })
+                    {
+                        restoreHwnd = new System.Windows.Interop.WindowInteropHelper(owner).Handle;
+                    }
+                    if (restoreHwnd == 0)
+                    {
+                        restoreHwnd = BackgroundHostHwnd;
+                    }
+                    return restoreHwnd;
+                });
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _activeDialogCount);
+            ScheduleTransientMemoryTrimIfIdle();
+        }
     }
 
     internal static void RunWithProbeSuspension(
@@ -344,7 +528,7 @@ public partial class App : Application
     internal void OnSystemColorModeChanged()
     {
         if (_configService?.Current.ColorMode == RemoteBuddy.Core.Models.ColorMode.System)
-            RefreshColorMode();
+            RefreshColorModeIfApplied();
     }
 
     internal void OnSystemSettingsChanged()
@@ -353,7 +537,13 @@ public partial class App : Application
         AppLocalization.RefreshSystemLanguage();
     }
 
-    private void RefreshColorMode() => RemoteBuddy.App.Resources.UiTheme.Apply(this, _configService!.Current.ColorMode);
+    private void RefreshColorModeIfApplied()
+    {
+        if (_uiThemeApplied && _configService != null)
+        {
+            RemoteBuddy.App.Resources.UiTheme.Apply(this, _configService.Current.ColorMode);
+        }
+    }
 
     private void RunReleaseSmokeTest()
     {
@@ -374,11 +564,16 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         AppLogger.Info($"=== Application Exiting (ExitCode: {e.ApplicationExitCode}) ===", "App");
+        SessionEnding -= OnSessionEnding;
+        _memoryManager?.Dispose();
+        _memoryManager = null;
         _showWindowWait?.Unregister(null);
         _showWindowWait = null;
         _showWindowEvent?.Dispose();
         _showWindowEvent = null;
-        if (_mainViewModel != null) _mainViewModel.GeneralVm.ColorModeChanged -= RefreshColorMode;
+        if (_mainViewModel != null) _mainViewModel.GeneralVm.ColorModeChanged -= RefreshColorModeIfApplied;
+        _trayHost?.Dispose();
+        _trayHost = null;
         _mainViewModel?.Dispose();
         _bluetoothManager?.Dispose();
         RemoteBuddy.Platform.Windows.Audio.VirtualAudioAuditor.Shutdown();

@@ -69,7 +69,7 @@ Remote Buddy captures remote input via Windows Bluetooth and input APIs and disp
 
 ## Quick Start
 
-1. **Download and extract everything**: Download `Remote_Buddy_Windows_*_x64.zip` from the [website downloads page](https://remote.zfdang.com/downloads/index.en.html#platform-windows) or [GitHub Releases](https://github.com/zfdang/remote-buddy-windows/releases/latest) (self-contained single-file portable build on .NET 10 LTS—no separate runtime install needed) and extract **all files** into a permanent folder (e.g., `D:\Tools\RemoteBuddy`).
+1. **Download and extract everything**: Download `Remote_Buddy_Windows_*_x64.zip` from the [website downloads page](https://remote.zfdang.com/downloads/index.en.html#platform-windows) or [GitHub Releases](https://github.com/zfdang/remote-buddy-windows/releases/latest) (self-contained single-file portable build on .NET 10 LTS—no separate runtime install needed) and extract **all files** into a permanent folder (e.g., `D:\Tools\RemoteBuddy`). When launch-at-startup is enabled while running as Administrator, Remote Buddy registers a Windows Task Scheduler logon task so it starts elevated without UAC prompts; to prevent non-admin processes under the same account from replacing the executable, placing it in an administrator-controlled folder (such as `C:\Program Files\RemoteBuddy` copied with admin privileges) is recommended.
 2. **Launch Remote Buddy**: Open `RemoteBuddy.App.exe` (if SmartScreen appears on first launch, choose **More info → Run anyway**).
    > 💡 **Why administrator privileges are recommended**:
    > - Allows the app to configure BthPort ETW to capture ordinary buttons on Chromecast G9N9N and Back / Volume+ / Volume- on Xiaomi RC003.

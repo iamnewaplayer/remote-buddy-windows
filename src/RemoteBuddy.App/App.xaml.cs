@@ -10,6 +10,7 @@ using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Platform.Windows.Bluetooth;
 using RemoteBuddy.Platform.Windows.Input;
+using RemoteBuddy.Platform.Windows.Services;
 
 namespace RemoteBuddy.App;
 
@@ -61,30 +62,17 @@ public partial class App : Application
             return;
         }
 
-        var mutex = new Mutex(false, @"Local\RemoteBuddy.Windows.Main");
         bool elevationRelaunch = Array.Exists(e.Args, arg =>
             string.Equals(arg, BluetoothAdapterHelper.ElevationRelaunchArgument, StringComparison.OrdinalIgnoreCase));
-        try
+        if (!SingleInstanceIpc.TryAcquireInstanceMutex(
+                @"Local\RemoteBuddy.Windows.Main",
+                elevationRelaunch ? TimeSpan.FromSeconds(15) : TimeSpan.Zero,
+                out var mutex))
         {
-            if (!mutex.WaitOne(elevationRelaunch ? TimeSpan.FromSeconds(15) : TimeSpan.Zero))
-            {
-                mutex.Dispose();
-                try
-                {
-                    if (EventWaitHandle.TryOpenExisting(ShowWindowEventName, out var showEvent))
-                    {
-                        using (showEvent) showEvent.Set();
-                    }
-                }
-                catch { }
-                AppLogger.Info("Remote Buddy is already running in this Windows session; signaled window restore.", "App");
-                Shutdown(0);
-                return;
-            }
-        }
-        catch (AbandonedMutexException)
-        {
-            // The previous instance stopped without releasing ownership.
+            SingleInstanceIpc.TrySignalShowWindowEvent(ShowWindowEventName);
+            AppLogger.Info("Remote Buddy is already running in this Windows session; signaled window restore.", "App");
+            Shutdown(0);
+            return;
         }
         _instanceMutex = mutex;
 
@@ -126,6 +114,7 @@ public partial class App : Application
         RemoteBuddy.Platform.Windows.Audio.VirtualAudioAuditor.PrewarmEndpointCache();
         _configService = new ConfigService();
         AppLocalization.SetLanguage(_configService.Current.Language);
+        StartupService.TryUpgradeStartupToElevatedIfNeeded();
         _bluetoothManager = new MultiRemoteBluetoothManager(() => _configService.Current.VoiceAutoStopMinutes);
         _mainViewModel = new MainViewModel(_configService, _bluetoothManager);
         _mainViewModel.GeneralVm.ColorModeChanged += RefreshColorModeIfApplied;
@@ -154,7 +143,7 @@ public partial class App : Application
 
         try
         {
-            _showWindowEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowWindowEventName);
+            _showWindowEvent = SingleInstanceIpc.CreateShowWindowEvent(ShowWindowEventName);
             _showWindowWait = ThreadPool.RegisterWaitForSingleObject(
                 _showWindowEvent,
                 (_, timedOut) =>

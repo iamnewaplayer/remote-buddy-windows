@@ -1080,8 +1080,14 @@ public partial class SettingsViewModel : ObservableObject
         {
             if (SetProperty(ref _launchAtStartup, value))
             {
-                StartupService.SetLaunchAtStartup(value);
-                _config.Update(cfg => cfg.LaunchAtStartup = value);
+                bool effective = StartupService.SetLaunchAtStartup(value)
+                    ? value
+                    : StartupService.IsLaunchAtStartupEnabled();
+                if (effective != _launchAtStartup)
+                {
+                    SetProperty(ref _launchAtStartup, effective, nameof(LaunchAtStartup));
+                }
+                _config.Update(cfg => cfg.LaunchAtStartup = effective);
                 PreferencesChanged?.Invoke();
             }
         }
@@ -1267,8 +1273,14 @@ public partial class GeneralViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _launchAtStartup, value))
             {
-                StartupService.SetLaunchAtStartup(value);
-                _config.Update(cfg => cfg.LaunchAtStartup = value);
+                bool effective = StartupService.SetLaunchAtStartup(value)
+                    ? value
+                    : StartupService.IsLaunchAtStartupEnabled();
+                if (effective != _launchAtStartup)
+                {
+                    SetProperty(ref _launchAtStartup, effective, nameof(LaunchAtStartup));
+                }
+                _config.Update(cfg => cfg.LaunchAtStartup = effective);
                 PreferencesChanged?.Invoke();
             }
         }

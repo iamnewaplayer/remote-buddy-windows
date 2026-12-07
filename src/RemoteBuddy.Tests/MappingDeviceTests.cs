@@ -576,6 +576,28 @@ public class MappingDeviceTests
     }
 
     [Fact]
+    public void ZtkaIr57UsesG9N9NLayoutAndInputButton()
+    {
+        var config = new ConfigService(Path.Combine(Path.GetTempPath(), $"vib-ztka-{Guid.NewGuid():N}.json"));
+        var ztka = new RemoteDevice { Id = "ztka", Name = "Google TV Remote", ModelType = RemoteModelType.GoogleZTKAIR57 };
+        config.Current.Devices.Add(ztka);
+        config.Current.SelectedDeviceId = ztka.Id;
+
+        Assert.True(ztka.IsG9N9N);
+        Assert.True(ztka.IsG9N9NLayout);
+        Assert.False(ztka.IsGY3LELayout);
+        Assert.False(ztka.IsXiaomi);
+
+        var vm = new MappingViewModel(config);
+        Assert.True(vm.IsG9N9N);
+        Assert.True(vm.IsG9N9NLayout);
+        Assert.False(vm.IsGY3LELayout);
+        Assert.False(vm.IsXiaomi);
+        Assert.Contains(vm.CurrentMappings, m => m.Button == RemoteButton.Input);
+        Assert.DoesNotContain(vm.CurrentMappings, m => m.Button == RemoteButton.Custom);
+    }
+
+    [Fact]
     public void SyncDevicesCollection_DoesNotDuplicateWhenComboBoxClearsSelectionOnCollectionChange()
     {
         var path = Path.Combine(Path.GetTempPath(), $"vib-reentrant-{Guid.NewGuid():N}.json");

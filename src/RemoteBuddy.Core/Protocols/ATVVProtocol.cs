@@ -1,7 +1,15 @@
 ﻿// Copyright (C) 2026 Remote Buddy Contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Buffers.Binary;
+
 namespace RemoteBuddy.Core.Protocols;
+
+public enum ATVVFrameFormat
+{
+    RawAdpcm,
+    InBandSixByteHeader
+}
 
 public record ATVVCapabilities(
     ushort Version,
@@ -13,6 +21,16 @@ public record ATVVCapabilities(
 )
 {
     public int FrameSize => ReportedFrameSize ?? 120;
+
+    /// <summary>
+    /// ZTKA-IR57 reports a 134-byte frame whose first 6 bytes carry the ADPCM
+    /// predictor/stepIndex inline. All other known models use raw ADPCM frames.
+    /// </summary>
+    public ATVVFrameFormat FrameFormat =>
+        FrameSize == InBandHeaderFrameSize ? ATVVFrameFormat.InBandSixByteHeader : ATVVFrameFormat.RawAdpcm;
+
+    public const int InBandHeaderFrameSize = 134;
+    public const int InBandHeaderLength = 6;
 }
 
 public static class ATVVProtocol
@@ -154,6 +172,63 @@ public static class ATVVProtocol
 
         return true;
     }
+
+    /// <summary>
+    /// ZTKA-IR57 frames carry the ADPCM predictor/stepIndex in a 6-byte in-band
+    /// header instead of relying on a separate AudioSync control packet.
+    /// </summary>
+    public static bool TryReadInBandHeader(
+        ReadOnlySpan<byte> frame,
+        out short predictor,
+        out byte stepIndex,
+        out ReadOnlySpan<byte> adpcm)
+    {
+        predictor = 0;
+        stepIndex = 0;
+        adpcm = default;
+        int headerLength = ATVVCapabilities.InBandHeaderLength;
+        if (frame.Length <= headerLength) return false;
+
+        predictor = BinaryPrimitives.ReadInt16BigEndian(frame.Slice(3, 2));
+        stepIndex = frame[5];
+        adpcm = frame[headerLength..];
+        return true;
+    }
+
+    /// <summary>
+    /// Linear 8 kHz -&gt; 16 kHz interpolation for the fixed 16 kHz WASAPI output.
+    /// </summary>
+    public static int Upsample8kTo16k(ReadOnlySpan<short> samples, int previousInput, Span<short> output, out int finalInput)
+    {
+        finalInput = previousInput;
+        if (samples.IsEmpty || output.Length < samples.Length * 2) return 0;
+
+        for (int i = 0; i < samples.Length; i++)
+        {
+            short current = samples[i];
+            short midpoint = (short)((previousInput + current) / 2);
+            output[i * 2] = midpoint;
+            output[i * 2 + 1] = current;
+            previousInput = current;
+        }
+
+        finalInput = previousInput;
+        return samples.Length * 2;
+    }
+
+    /// <summary>
+    /// Mirrors the Google ATVV capability gate: codec 0x01 (8 kHz) and 0x02
+    /// (16 kHz) are accepted only when advertised and selected by the remote.
+    /// </summary>
+    public static bool AcceptsCapabilities(ATVVCapabilities? caps) =>
+        caps is not null &&
+        caps.Version == 0x0100 &&
+        caps.FrameSize is >= 1 and <= 512 &&
+        ((caps.Codecs & 0x02) != 0 && caps.SelectedCodec == 0x02 ||
+         (caps.Codecs & 0x01) != 0 && caps.SelectedCodec == 0x01);
+
+    public static bool IsSupportedAudioStartCodec(byte codec, ATVVCapabilities? caps) =>
+        codec is 0x01 or 0x02 && (caps is null || caps.SelectedCodec == codec);
 }
 
 public sealed class ATVVFrameAccumulator
@@ -174,13 +249,15 @@ public sealed class ATVVFrameAccumulator
     public int PendingCount => _count;
     public bool IsAwaitingResync => _awaitingResync;
 
-    public void NotifyPacketLoss()
+    public void NotifyPacketLoss(bool allowImmediateRestart = false)
     {
         _offset = 0;
         _count = 0;
         _pendingSync = null;
         _framesBeforeSync = 0;
-        _awaitingResync = true;
+        // In-band-header frames carry predictor/stepIndex in every frame and can
+        // resume at the next complete frame without waiting for AudioSync (0x0A).
+        _awaitingResync = !allowImmediateRestart;
     }
 
     public void Synchronize(short predictor, byte stepIndex)

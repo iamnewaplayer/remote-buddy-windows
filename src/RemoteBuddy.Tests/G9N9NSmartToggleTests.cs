@@ -334,7 +334,8 @@ public class G9N9NSmartToggleTests
             closes.Add((session, Monitor.IsEntered(stateLock)));
             return Task.CompletedTask;
         };
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x01, 0x01, 104]);
+        // 0x01 is a valid 8 kHz codec (ZTKA-IR57); 0x03 is genuinely unsupported.
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x01, 0x03, 104]);
 
         Assert.Equal([((byte)104, false)], closes);
         Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);

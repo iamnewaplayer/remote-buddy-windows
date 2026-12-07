@@ -923,6 +923,23 @@ public class AudioDecoderAndProtocolTests
     }
 
     [Fact]
+    public void ATVVFrameAccumulator_InBandHeaderResumesImmediatelyAfterPacketLoss()
+    {
+        var acc = new ATVVFrameAccumulator();
+        int emittedFrames = 0;
+
+        acc.Append(new byte[40], 134, _ => emittedFrames++);
+        acc.NotifyPacketLoss(allowImmediateRestart: true);
+        Assert.False(acc.IsAwaitingResync);
+        Assert.Equal(0, acc.PendingCount);
+
+        // ZTKA-IR57 has no out-of-band AudioSync; the next complete frame must play.
+        acc.Append(new byte[134], 134, _ => emittedFrames++);
+        Assert.Equal(1, emittedFrames);
+        Assert.Equal(0, acc.PendingCount);
+    }
+
+    [Fact]
     public async Task WinRtBluetoothManager_AudioQueueDrop_DropsMisalignedDataAndResyncsOnAudioSync()
     {
         if (!OperatingSystem.IsWindows()) return;

@@ -17,6 +17,7 @@ public enum RemoteModelType
     XiaomiARN9,
     GoogleG9N9N,
     GoogleGY3LE,
+    GoogleZTKAIR57,
     T1Remote
 }
 
@@ -202,9 +203,9 @@ public partial class RemoteDevice : ObservableObject
     public IReadOnlyList<string> UsageGuideSteps => Definition.GetUsageGuide().Steps;
 
     [JsonIgnore]
-    public bool IsG9N9N => ModelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE;
+    public bool IsG9N9N => ModelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE or RemoteModelType.GoogleZTKAIR57;
     [JsonIgnore]
-    public bool IsG9N9NLayout => ModelType == RemoteModelType.GoogleG9N9N;
+    public bool IsG9N9NLayout => ModelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleZTKAIR57;
     [JsonIgnore]
     public bool IsGY3LELayout => ModelType == RemoteModelType.GoogleGY3LE;
     [JsonIgnore]

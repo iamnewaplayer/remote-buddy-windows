@@ -83,7 +83,8 @@ public sealed class GoogleG9N9NRemote : RemoteDefinitionBase
     public override bool MatchesDisModelNumber(string? modelNumber) =>
         G9N9NProtocol.IdentifyModelFromDisModelNumber(modelNumber) == ModelType;
 
-    public override bool CanRefineModelTypeFrom(RemoteModelType currentModel) => true;
+    public override bool CanRefineModelTypeFrom(RemoteModelType currentModel) =>
+        currentModel != RemoteModelType.GoogleZTKAIR57;
 
     public override RemoteHidDecodeResult DecodeHidReport(ReadOnlySpan<byte> report)
     {

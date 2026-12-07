@@ -16,7 +16,8 @@ public enum EtwProtocolKind
     GoogleG9N9N = 0,
     Xiaomi = 1,
     T1Remote = 2,
-    GoogleGY3LE = 3
+    GoogleGY3LE = 3,
+    GoogleZTKAIR57 = 4
 }
 
 public readonly record struct EtwButtonSource(
@@ -65,7 +66,8 @@ public sealed class ChromecastEtwReceiver : IDisposable
         ConsumerUsage2Byte,
         ConsumerUsage3Byte,
         ReportId3Byte,
-        Release2Byte
+        Release2Byte,
+        ZtkaCompact
     }
 
     private enum G9N9NAttributeDecision
@@ -1281,17 +1283,19 @@ public sealed class ChromecastEtwReceiver : IDisposable
     {
         RemoteEtwStrategy.GoogleG9N9N => EtwProtocolKind.GoogleG9N9N,
         RemoteEtwStrategy.GoogleGY3LE => EtwProtocolKind.GoogleGY3LE,
+        RemoteEtwStrategy.GoogleZTKAIR57 => EtwProtocolKind.GoogleZTKAIR57,
         RemoteEtwStrategy.T1Remote => EtwProtocolKind.T1Remote,
         _ => EtwProtocolKind.Xiaomi
     };
 
     private static bool IsGoogleProtocol(EtwProtocolKind protocol) =>
-        protocol is EtwProtocolKind.GoogleG9N9N or EtwProtocolKind.GoogleGY3LE;
+        protocol is EtwProtocolKind.GoogleG9N9N or EtwProtocolKind.GoogleGY3LE or EtwProtocolKind.GoogleZTKAIR57;
 
     private static RemoteModelType ToRemoteModelType(EtwProtocolKind protocol) => protocol switch
     {
         EtwProtocolKind.GoogleG9N9N => RemoteModelType.GoogleG9N9N,
         EtwProtocolKind.GoogleGY3LE => RemoteModelType.GoogleGY3LE,
+        EtwProtocolKind.GoogleZTKAIR57 => RemoteModelType.GoogleZTKAIR57,
         EtwProtocolKind.T1Remote => RemoteModelType.T1Remote,
         EtwProtocolKind.Xiaomi => RemoteModelType.XiaomiRC003,
         _ => RemoteModelType.Unknown
@@ -1554,6 +1558,18 @@ public sealed class ChromecastEtwReceiver : IDisposable
         format = G9N9NReportFormat.Unknown;
 
         if (report.IsEmpty) return false;
+
+        // ZTKA-IR57 uses compact 2-byte key IDs (0x01-0x0D) instead of consumer usages.
+        // Decode those before the G9N9N/GY3LE indexed/consumer paths to avoid mis-mapping.
+        if (modelType == RemoteModelType.GoogleZTKAIR57)
+        {
+            if (ZTKAIR57Protocol.TryDecodeEtwPayload(report, out button, out isDown))
+            {
+                format = G9N9NReportFormat.ZtkaCompact;
+                return true;
+            }
+            return false;
+        }
 
         // Match 8-byte indexed reports first so Up (0x03) and Home (0x0A) are not filtered out as mouse/ATVV headers.
         if (report is [_, 0, 0, 0, 0, 0, 0, 0])

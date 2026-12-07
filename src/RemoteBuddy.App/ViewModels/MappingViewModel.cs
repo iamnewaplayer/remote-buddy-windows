@@ -447,8 +447,8 @@ public partial class MappingViewModel : ObservableObject
 
     public bool HasTriggerTimingHint => !string.IsNullOrEmpty(TriggerTimingHint);
 
-    public bool IsG9N9N => SelectedDevice?.ModelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE;
-    public bool IsG9N9NLayout => SelectedDevice?.ModelType == RemoteModelType.GoogleG9N9N;
+    public bool IsG9N9N => SelectedDevice?.ModelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleGY3LE or RemoteModelType.GoogleZTKAIR57;
+    public bool IsG9N9NLayout => SelectedDevice?.ModelType is RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleZTKAIR57;
     public bool IsGY3LELayout => SelectedDevice?.ModelType == RemoteModelType.GoogleGY3LE;
     public bool IsT1 => SelectedDevice?.ModelType == RemoteModelType.T1Remote;
     public bool IsXiaomi => SelectedDevice != null && !IsG9N9N && !IsT1;
@@ -1165,7 +1165,7 @@ public partial class MappingViewModel : ObservableObject
                     RemoteButton.Power, RemoteButton.Up, RemoteButton.Left, RemoteButton.Ok, RemoteButton.Right, RemoteButton.Down,
                     RemoteButton.Back, RemoteButton.Home, RemoteButton.Menu, RemoteButton.VolumeUp, RemoteButton.VolumeDown, RemoteButton.LiveTv
                 ],
-            RemoteModelType.GoogleG9N9N =>
+            RemoteModelType.GoogleG9N9N or RemoteModelType.GoogleZTKAIR57 =>
                 [
                     RemoteButton.Power, RemoteButton.Up, RemoteButton.Left, RemoteButton.Ok, RemoteButton.Right, RemoteButton.Down,
                     RemoteButton.Back, RemoteButton.Home, RemoteButton.VolumeUp, RemoteButton.VolumeDown, RemoteButton.Mute,

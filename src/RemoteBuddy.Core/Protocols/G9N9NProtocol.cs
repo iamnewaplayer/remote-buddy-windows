@@ -31,6 +31,7 @@ public static class G9N9NProtocol
         if (string.IsNullOrWhiteSpace(modelNumber)) return null;
         string trimmed = modelNumber.Trim();
         if (trimmed.Equals("GY3LE", StringComparison.OrdinalIgnoreCase)) return RemoteModelType.GoogleGY3LE;
+        if (ZTKAIR57Protocol.IsMatchingModelNumber(trimmed)) return RemoteModelType.GoogleZTKAIR57;
         if (trimmed.Equals("G9N9N", StringComparison.OrdinalIgnoreCase)) return RemoteModelType.GoogleG9N9N;
         return null;
     }

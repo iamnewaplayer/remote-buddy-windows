@@ -5,6 +5,7 @@ using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Protocols;
 using RemoteBuddy.Core.Remotes.GoogleG9N9N;
 using RemoteBuddy.Core.Remotes.GoogleGY3LE;
+using RemoteBuddy.Core.Remotes.GoogleZTKAIR57;
 using RemoteBuddy.Core.Remotes.T1Remote;
 using RemoteBuddy.Core.Remotes.Xiaomi;
 
@@ -19,6 +20,7 @@ public static class RemoteCatalog
 
     // Registration order defines first-match precedence for DetectModelTypeByName and HID PID/keyword inference:
     // specific models (T1, XiaomiARN9, XiaomiRC003, GoogleGY3LE) must precede broader siblings (XiaomiRC001, GoogleG9N9N).
+    // ZTKA-IR57 shares 18D1:9451 with GY3LE and is BLE/DIS-only, so it follows GY3LE and declares no ProductIds.
     public static IReadOnlyList<IRemoteDefinition> All { get; } =
     [
         new T1RemoteDefinition(),
@@ -26,6 +28,7 @@ public static class RemoteCatalog
         new XiaomiRC003Remote(),
         new XiaomiRC001Remote(),
         new GoogleGY3LERemote(),
+        new GoogleZTKAIR57Remote(),
         new GoogleG9N9NRemote()
     ];
 
@@ -71,24 +74,28 @@ public static class RemoteCatalog
 
     public static RemoteModelType? RefineModelTypeFromHardware(RemoteModelType currentModel, RemoteDeviceInformation? info)
     {
-        if (info?.PnpId is { } pnp)
+        // DIS ModelNumber (2A24) is more specific than PnP ID. For 18D1:9451 it
+        // distinguishes ZTKA-IR57 from GY3LE, which share the same VID/PID.
+        if (!string.IsNullOrWhiteSpace(info?.ModelNumber))
         {
             foreach (var definition in All)
             {
                 if (definition.CanRefineModelTypeFrom(currentModel) &&
-                    definition.MatchesPnpId(pnp.VendorId, pnp.ProductId))
+                    definition.MatchesDisModelNumber(info.ModelNumber) &&
+                    definition.ModelType != currentModel)
                 {
                     return definition.ModelType;
                 }
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(info?.ModelNumber))
+        if (info?.PnpId is { } pnp)
         {
             foreach (var definition in All)
             {
                 if (definition.CanRefineModelTypeFrom(currentModel) &&
-                    definition.MatchesDisModelNumber(info.ModelNumber))
+                    definition.MatchesPnpId(pnp.VendorId, pnp.ProductId) &&
+                    definition.ModelType != currentModel)
                 {
                     return definition.ModelType;
                 }

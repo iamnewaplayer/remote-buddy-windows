@@ -182,6 +182,76 @@ public class StartupServiceTests
     }
 
     [Fact]
+    public void SetLaunchAtStartup_AsStandardUser_RemovesStaleOtherDirectoryTaskBeforeWritingRunKey()
+    {
+        var staleTask = new ScheduledTaskInfo(true, true, @"D:\Tools\RemoteBuddy-v1\RemoteBuddy.App.exe", "--minimized", true, SampleSid);
+        var backend = new FakeStartupBackend
+        {
+            Admin = false,
+            CurrentExe = @"D:\Tools\RemoteBuddy-v2\RemoteBuddy.App.exe",
+            ScheduledTask = staleTask
+        };
+
+        Assert.False(StartupService.IsLaunchAtStartupEnabled(backend));
+        Assert.True(StartupService.SetLaunchAtStartup(true, backend));
+        Assert.Equal(1, backend.DeleteTaskCalls);
+        Assert.True(backend.LastDeleteTaskPromptElevation);
+        Assert.False(backend.ScheduledTask.Exists);
+        Assert.Equal(1, backend.WriteRunCalls);
+        Assert.Equal("\"D:\\Tools\\RemoteBuddy-v2\\RemoteBuddy.App.exe\" --minimized", backend.RunRegistryValue);
+        Assert.True(StartupService.IsLaunchAtStartupEnabled(backend));
+    }
+
+    [Fact]
+    public void SetLaunchAtStartup_AsStandardUser_AbortsRunWriteWhenStaleTaskRemovalIsCancelled()
+    {
+        var staleTask = new ScheduledTaskInfo(true, true, @"D:\Tools\RemoteBuddy-v1\RemoteBuddy.App.exe", "--minimized", true, SampleSid);
+        var backend = new FakeStartupBackend
+        {
+            Admin = false,
+            CurrentExe = @"D:\Tools\RemoteBuddy-v2\RemoteBuddy.App.exe",
+            ScheduledTask = staleTask,
+            DeleteTaskSucceeds = false
+        };
+
+        Assert.False(StartupService.SetLaunchAtStartup(true, backend));
+        Assert.Equal(1, backend.DeleteTaskCalls);
+        Assert.True(backend.LastDeleteTaskPromptElevation);
+        Assert.Equal(0, backend.WriteRunCalls);
+        Assert.Null(backend.RunRegistryValue);
+        Assert.True(backend.ScheduledTask.Exists);
+        Assert.False(StartupService.IsLaunchAtStartupEnabled(backend));
+    }
+
+    [Fact]
+    public void SetLaunchAtStartup_AsStandardUser_LeavesDisabledOrThirdPartyTaskUntouched()
+    {
+        var disabledStaleTask = new ScheduledTaskInfo(true, false, @"D:\Tools\RemoteBuddy-v1\RemoteBuddy.App.exe", "--minimized", true, SampleSid);
+        var disabledBackend = new FakeStartupBackend
+        {
+            Admin = false,
+            CurrentExe = @"D:\Tools\RemoteBuddy-v2\RemoteBuddy.App.exe",
+            ScheduledTask = disabledStaleTask
+        };
+
+        Assert.True(StartupService.SetLaunchAtStartup(true, disabledBackend));
+        Assert.Equal(0, disabledBackend.DeleteTaskCalls);
+        Assert.Equal(1, disabledBackend.WriteRunCalls);
+
+        var thirdPartyTask = new ScheduledTaskInfo(true, true, @"C:\ThirdParty\OtherTool.exe", "", true, SampleSid);
+        var thirdPartyBackend = new FakeStartupBackend
+        {
+            Admin = false,
+            CurrentExe = @"D:\Tools\RemoteBuddy-v2\RemoteBuddy.App.exe",
+            ScheduledTask = thirdPartyTask
+        };
+
+        Assert.True(StartupService.SetLaunchAtStartup(true, thirdPartyBackend));
+        Assert.Equal(0, thirdPartyBackend.DeleteTaskCalls);
+        Assert.Equal(1, thirdPartyBackend.WriteRunCalls);
+    }
+
+    [Fact]
     public void SetLaunchAtStartup_Disable_HandlesAccessDeniedAndPreservesEnabledStateOnCancel()
     {
         var adminBackend = new FakeStartupBackend

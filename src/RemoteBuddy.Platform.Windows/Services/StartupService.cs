@@ -131,6 +131,23 @@ public static class StartupService
                 {
                     return true;
                 }
+                if (existingTask.Exists && existingTask.Enabled &&
+                    IsOwnedScheduledTask(existingTask, exePath) &&
+                    !IsRegisteredPathMatch(existingTask.CommandPath, exePath))
+                {
+                    // Another Remote Buddy copy in a different folder owns an active scheduled task.
+                    // Remove it before registering the HKCU Run entry so logon does not launch both versions.
+                    if (!backend.DeleteScheduledTask(promptElevationIfNeeded: true))
+                    {
+                        AppLogger.Warn(
+                            $"Could not remove stale startup scheduled task for '{existingTask.CommandPath}'; skipping HKCU Run registration to avoid launching two versions at logon.",
+                            "StartupService");
+                        return false;
+                    }
+                    AppLogger.Info(
+                        $"Removed stale startup scheduled task for '{existingTask.CommandPath}' before registering '{exePath}'.",
+                        "StartupService");
+                }
             }
 
             if (backend.WriteRunRegistryValue($"\"{exePath}\" {StartupArguments}"))

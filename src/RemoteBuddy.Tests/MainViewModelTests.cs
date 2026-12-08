@@ -403,6 +403,13 @@ public class MainViewModelTests
 
         Assert.Empty(AppComposerFocus.BuildBottomComposerProbePoints(0, 0, 150, 400, 1.0));
         Assert.Empty(AppComposerFocus.BuildBottomComposerProbePoints(0, 0, 800, 120, 1.0));
+
+        Assert.True(AppComposerFocus.TryComputeClickPoint(100, 800, 600, 80, out int clickX, out int clickY));
+        Assert.Equal(400, clickX);
+        Assert.Equal(840, clickY);
+        Assert.False(AppComposerFocus.TryComputeClickPoint(100, 800, 2, 80, out _, out _));
+        Assert.False(AppComposerFocus.TryComputeClickPoint(double.PositiveInfinity, 0, 100, 40, out _, out _));
+        Assert.False(AppComposerFocus.TryComputeClickPoint(0, 0, double.NaN, 40, out _, out _));
     }
 
     [Fact]

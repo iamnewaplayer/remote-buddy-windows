@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Platform.Windows.Input;
 
 namespace RemoteBuddy.App.Services;
 
@@ -158,12 +159,14 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             new PropertyCondition(AutomationElement.IsOffscreenProperty, false)));
         AppLogger.Info($"Application integration input controls: app={target.IntegrationId}, candidates={candidates.Count}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
 
+        double maxContainerHeight = GetMaxComposerContainerHeight(target.Window);
         var composer = SelectComposerFromCollection(
             target,
             candidates,
             walker,
             MaximumElements,
             isWorkBuddy,
+            maxContainerHeight,
             () => IsForeground(target),
             logCandidates: true,
             out int matchingControls,
@@ -188,7 +191,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             return AppFocusResult.ComposerUnavailable;
         }
 
-        return FocusResolvedComposer(target, composer, CheckTarget);
+        return FocusResolvedComposer(target, composer, CheckTarget, elapsed);
     }
 
     private static Condition BuildInputCondition(bool isWorkBuddy)
@@ -207,23 +210,20 @@ internal sealed class AppComposerFocus : IAppComposerFocus
     private AppFocusResult FocusResolvedComposer(
         AppFocusTarget target,
         AutomationElement composer,
-        Func<AppFocusResult?> checkTarget)
+        Func<AppFocusResult?> checkTarget,
+        Stopwatch elapsed)
     {
         StoreCachedComposer(target, composer);
-        if (checkTarget() is { } beforeFocus) return beforeFocus;
-        if (HasEditableFocus(out _)) return AppFocusResult.ExistingInput;
-        if (checkTarget() is { } afterFocusCheck) return afterFocusCheck;
-
-        composer.SetFocus();
-        for (int attempt = 0; attempt < 4; attempt++)
+        var result = TryFocusElement(target, composer, checkTarget, out string focusMethod);
+        if (result == AppFocusResult.ComposerFocused)
         {
-            if (checkTarget() is { } afterFocus) return afterFocus;
-            if (composer.Current.HasKeyboardFocus || FocusIsWithin(composer))
-                return AppFocusResult.ComposerFocused;
-            if (attempt < 3) Thread.Sleep(15);
+            AppLogger.Info($"Application integration focused: app={target.IntegrationId}, method={focusMethod}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
         }
-        AppLogger.Info($"Application integration focus unconfirmed: app={target.IntegrationId}", "AppComposerFocus");
-        return AppFocusResult.ComposerUnavailable;
+        else if (result == AppFocusResult.ComposerUnavailable)
+        {
+            AppLogger.Info($"Application integration focus unconfirmed: app={target.IntegrationId}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
+        }
+        return result;
     }
 
     private AppFocusResult? TryFindComposerByBottomProbe(
@@ -236,6 +236,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             return null;
 
         int windowHeight = rect.Bottom - rect.Top;
+        double maxContainerHeight = windowHeight * 0.45;
         var probes = BuildBottomComposerProbePoints(
             rect.Left, rect.Top, rect.Right, rect.Bottom, GetDpiScale(target.Window));
         if (probes.Count == 0)
@@ -247,6 +248,8 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             new PropertyCondition(AutomationElement.IsEnabledProperty, true),
             new PropertyCondition(AutomationElement.IsOffscreenProperty, false));
 
+        long totalFromPointMs = 0;
+        long totalSubtreeMs = 0;
         for (int index = 0; index < probes.Count; index++)
         {
             if (checkTarget() is { } duringProbe) return duringProbe;
@@ -256,6 +259,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             if (hwndAtPoint == 0 || GetAncestor(hwndAtPoint, GaRoot) != target.Window)
                 continue;
 
+            long t0 = elapsed.ElapsedMilliseconds;
             AutomationElement? hit;
             try
             {
@@ -264,8 +268,10 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or
                 InvalidOperationException or UnauthorizedAccessException or ArgumentException)
             {
+                totalFromPointMs += elapsed.ElapsedMilliseconds - t0;
                 continue;
             }
+            totalFromPointMs += elapsed.ElapsedMilliseconds - t0;
 
             if (hit == null) continue;
 
@@ -277,6 +283,8 @@ internal sealed class AppComposerFocus : IAppComposerFocus
                 AutomationElement? current = hit;
                 for (int depth = 0; current != null && depth <= 3; depth++)
                 {
+                    if (checkTarget() is { } duringWalk) return duringWalk;
+
                     var item = current.Current;
                     var type = item.ControlType;
                     if (type == ControlType.Window || type == ControlType.Document)
@@ -292,15 +300,16 @@ internal sealed class AppComposerFocus : IAppComposerFocus
                         if (isCandidateInput &&
                             (isWorkBuddy || ComposerScore(target.IntegrationId, item.AutomationId, item.Name) > 0))
                         {
-                            AppLogger.Info($"Application integration bottom probe hit: app={target.IntegrationId}, probe={index}, depth={depth}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
-                            return FocusResolvedComposer(target, current, checkTarget);
+                            AppLogger.Info($"Application integration bottom probe hit: app={target.IntegrationId}, probe={index}, depth={depth}, fromPointMs={totalFromPointMs}, subtreeMs={totalSubtreeMs}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
+                            return FocusResolvedComposer(target, current, checkTarget, elapsed);
                         }
                     }
 
                     var bounds = item.BoundingRectangle;
                     if (type != ControlType.Text && type != ControlType.Button && type != ControlType.Image &&
-                        !bounds.IsEmpty && bounds.Height > 0 && bounds.Height <= windowHeight * 0.45)
+                        !bounds.IsEmpty && bounds.Height > 0 && bounds.Height <= maxContainerHeight)
                     {
+                        long s0 = elapsed.ElapsedMilliseconds;
                         var subtreeCandidates = current.FindAll(TreeScope.Descendants, subtreeCondition);
                         var found = SelectComposerFromCollection(
                             target,
@@ -308,14 +317,16 @@ internal sealed class AppComposerFocus : IAppComposerFocus
                             walker,
                             12,
                             isWorkBuddy,
+                            maxContainerHeight,
                             () => IsForeground(target),
                             logCandidates: false,
                             out _,
                             out _);
+                        totalSubtreeMs += elapsed.ElapsedMilliseconds - s0;
                         if (found != null)
                         {
-                            AppLogger.Info($"Application integration bottom probe hit: app={target.IntegrationId}, probe={index}, subtreeDepth={depth}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
-                            return FocusResolvedComposer(target, found, checkTarget);
+                            AppLogger.Info($"Application integration bottom probe hit: app={target.IntegrationId}, probe={index}, subtreeDepth={depth}, fromPointMs={totalFromPointMs}, subtreeMs={totalSubtreeMs}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
+                            return FocusResolvedComposer(target, found, checkTarget, elapsed);
                         }
                     }
 
@@ -329,7 +340,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             }
         }
 
-        AppLogger.Info($"Application integration bottom probe miss: app={target.IntegrationId}, probes={probes.Count}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
+        AppLogger.Info($"Application integration bottom probe miss: app={target.IntegrationId}, probes={probes.Count}, fromPointMs={totalFromPointMs}, subtreeMs={totalSubtreeMs}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
         return null;
     }
 
@@ -339,6 +350,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         TreeWalker walker,
         int maxCount,
         bool isWorkBuddy,
+        double maxContainerHeight,
         Func<bool> checkForeground,
         bool logCandidates,
         out int matchingControls,
@@ -349,7 +361,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
 
         if (isWorkBuddy)
         {
-            var workBuddyEdits = new List<(AutomationElement Element, WorkBuddyEditCandidate Info)>();
+            var validEdits = new List<(AutomationElement Element, int ExplicitScore, double Bottom)>();
             for (int index = 0; index < candidates.Count && index < maxCount; index++)
             {
                 if (!checkForeground()) break;
@@ -361,20 +373,31 @@ internal sealed class AppComposerFocus : IAppComposerFocus
                 if (IsExcluded(Normalize(item.AutomationId)) || IsExcluded(Normalize(item.Name))) continue;
 
                 int explicitScore = ComposerScore(target.IntegrationId, item.AutomationId, item.Name);
-                bool hasButton = explicitScore == 0 && checkForeground() && HasWorkBuddyComposerControls(element, walker);
                 double bottom = item.BoundingRectangle.IsEmpty ? double.NaN : item.BoundingRectangle.Bottom;
-                workBuddyEdits.Add((element, new WorkBuddyEditCandidate(workBuddyEdits.Count, explicitScore > 0, hasButton, bottom)));
+                validEdits.Add((element, explicitScore, bottom));
                 matchingControls++;
                 if (logCandidates && matchingControls <= 4)
                 {
                     AppLogger.Info(
-                        $"Application integration candidate: app={target.IntegrationId}, type={type.ProgrammaticName}, focusable={item.IsKeyboardFocusable}, explicit={explicitScore > 0}, hasBtn={hasButton}",
+                        $"Application integration candidate: app={target.IntegrationId}, type={type.ProgrammaticName}, focusable={item.IsKeyboardFocusable}, explicit={explicitScore > 0}",
                         "AppComposerFocus");
                 }
             }
 
-            int winnerIndex = SelectWorkBuddyCandidateIndex(workBuddyEdits.Select(entry => entry.Info).ToList());
-            return winnerIndex >= 0 ? workBuddyEdits[winnerIndex].Element : null;
+            if (validEdits.Count == 0) return null;
+            if (validEdits.Count == 1) return validEdits[0].Element;
+
+            var scored = new List<WorkBuddyEditCandidate>(validEdits.Count);
+            for (int i = 0; i < validEdits.Count; i++)
+            {
+                var entry = validEdits[i];
+                bool hasButton = entry.ExplicitScore == 0 && checkForeground() &&
+                    HasWorkBuddyComposerControls(entry.Element, walker, maxContainerHeight);
+                scored.Add(new WorkBuddyEditCandidate(i, entry.ExplicitScore > 0, hasButton, entry.Bottom));
+            }
+
+            int winnerIndex = SelectWorkBuddyCandidateIndex(scored);
+            return winnerIndex >= 0 ? validEdits[winnerIndex].Element : null;
         }
 
         AutomationElement? composer = null;
@@ -491,35 +514,221 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         try
         {
             var cur = cached.Current;
-            if (cur.ProcessId != target.ProcessId || !cur.IsEnabled || cur.IsOffscreen ||
-                cur.IsPassword || !IsEditable(cached, cur.ControlType))
+            if (!cur.IsEnabled || cur.IsOffscreen)
             {
+                AppLogger.Info(
+                    $"Application integration cache evict: app={target.IntegrationId}, reason=validation, enabled={cur.IsEnabled}, offscreen={cur.IsOffscreen}, elapsedMs={elapsed.ElapsedMilliseconds}",
+                    "AppComposerFocus");
                 EvictCachedComposer(target);
                 return null;
             }
 
-            if (checkTarget() is { } beforeFocus) return beforeFocus;
+            if (checkTarget() is { } beforeFocus)
+            {
+                AppLogger.Info(
+                    $"Application integration cache stopped: app={target.IntegrationId}, stage=validate, result={beforeFocus}, elapsedMs={elapsed.ElapsedMilliseconds}",
+                    "AppComposerFocus");
+                return beforeFocus;
+            }
 
-            cached.SetFocus();
-            for (int attempt = 0; attempt < 4; attempt++)
+            var focusResult = TryFocusElement(target, cached, checkTarget, out string focusMethod);
+            if (focusResult is AppFocusResult.ComposerFocused or AppFocusResult.ExistingInput)
+            {
+                AppLogger.Info(
+                    $"Application integration cache hit: app={target.IntegrationId}, method={focusMethod}, result={focusResult}, elapsedMs={elapsed.ElapsedMilliseconds}",
+                    "AppComposerFocus");
+                return focusResult;
+            }
+
+            if (focusResult is AppFocusResult.TimedOut or AppFocusResult.ForegroundChanged)
+            {
+                AppLogger.Info(
+                    $"Application integration cache stopped: app={target.IntegrationId}, stage=focus, result={focusResult}, elapsedMs={elapsed.ElapsedMilliseconds}",
+                    "AppComposerFocus");
+                return focusResult;
+            }
+
+            AppLogger.Info(
+                $"Application integration cache evict: app={target.IntegrationId}, reason=unconfirmed, elapsedMs={elapsed.ElapsedMilliseconds}",
+                "AppComposerFocus");
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or COMException or
+            InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+        {
+            AppLogger.Info(
+                $"Application integration cache evict: app={target.IntegrationId}, reason=exception, exType={ex.GetType().Name}, code=0x{ex.HResult:X8}, elapsedMs={elapsed.ElapsedMilliseconds}",
+                "AppComposerFocus");
+        }
+
+        EvictCachedComposer(target);
+        return null;
+    }
+
+    private static AppFocusResult TryFocusElement(
+        AppFocusTarget target,
+        AutomationElement composer,
+        Func<AppFocusResult?> checkTarget,
+        out string focusMethod)
+    {
+        focusMethod = "none";
+        if (checkTarget() is { } beforeFocus) return beforeFocus;
+        if (HasEditableFocus(out _))
+        {
+            focusMethod = "existingInput";
+            return AppFocusResult.ExistingInput;
+        }
+
+        ControlType? controlType = null;
+        try
+        {
+            controlType = composer.Current.ControlType;
+            composer.SetFocus();
+            for (int attempt = 0; attempt < 3; attempt++)
             {
                 if (checkTarget() is { } afterFocus) return afterFocus;
-                if (cached.Current.HasKeyboardFocus || FocusIsWithin(cached))
+                if (composer.Current.HasKeyboardFocus || FocusIsWithin(composer))
                 {
-                    AppLogger.Info($"Application integration cache hit: app={target.IntegrationId}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
+                    focusMethod = "setFocus";
                     return AppFocusResult.ComposerFocused;
                 }
-                if (attempt < 3) Thread.Sleep(15);
+                if (attempt < 2) Thread.Sleep(15);
             }
         }
         catch (Exception ex) when (ex is ElementNotAvailableException or COMException or
             InvalidOperationException or UnauthorizedAccessException or ArgumentException)
         {
-            // Stale element; evict and fall through to full scan.
+            if (controlType == null)
+            {
+                return AppFocusResult.ComposerUnavailable;
+            }
         }
 
-        EvictCachedComposer(target);
-        return null;
+        if (checkTarget() is { } beforeClick) return beforeClick;
+        if (controlType != ControlType.Edit)
+            return AppFocusResult.ComposerUnavailable;
+
+        if (!TryGetClickPointForElement(composer, out int clickX, out int clickY))
+            return AppFocusResult.ComposerUnavailable;
+
+        nint hwndAtPoint = WindowFromPoint(new POINT { X = clickX, Y = clickY });
+        if (hwndAtPoint == 0 || GetAncestor(hwndAtPoint, GaRoot) != target.Window)
+            return AppFocusResult.ComposerUnavailable;
+
+        if (checkTarget() is { } beforeSendClick) return beforeSendClick;
+        if (HasEditableFocus(out _))
+        {
+            focusMethod = "existingInput";
+            return AppFocusResult.ExistingInput;
+        }
+
+        if (!SendSyntheticLeftClickPreservingCursor(clickX, clickY))
+            return AppFocusResult.ComposerUnavailable;
+
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            if (checkTarget() is { } afterClick) return afterClick;
+            if (composer.Current.HasKeyboardFocus || FocusIsWithin(composer) || HasEditableFocus(out _))
+            {
+                focusMethod = "clickFallback";
+                return AppFocusResult.ComposerFocused;
+            }
+            if (attempt < 3) Thread.Sleep(15);
+        }
+
+        return AppFocusResult.ComposerUnavailable;
+    }
+
+    private static bool TryGetClickPointForElement(AutomationElement composer, out int x, out int y)
+    {
+        try
+        {
+            if (composer.TryGetClickablePoint(out var clickable) &&
+                double.IsFinite(clickable.X) && double.IsFinite(clickable.Y))
+            {
+                x = (int)Math.Round(clickable.X);
+                y = (int)Math.Round(clickable.Y);
+                return true;
+            }
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or COMException or
+            InvalidOperationException or ArgumentException)
+        {
+            // Fall back to bounding rectangle center below.
+        }
+
+        try
+        {
+            var rect = composer.Current.BoundingRectangle;
+            return TryComputeClickPoint(rect.Left, rect.Top, rect.Width, rect.Height, out x, out y);
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or COMException or
+            InvalidOperationException or ArgumentException)
+        {
+            x = 0;
+            y = 0;
+            return false;
+        }
+    }
+
+    internal static bool TryComputeClickPoint(double left, double top, double width, double height, out int x, out int y)
+    {
+        if (!double.IsFinite(left) || !double.IsFinite(top) ||
+            !double.IsFinite(width) || !double.IsFinite(height) ||
+            width < 4 || height < 4)
+        {
+            x = 0;
+            y = 0;
+            return false;
+        }
+
+        x = (int)Math.Round(left + width / 2.0);
+        y = (int)Math.Round(top + height / 2.0);
+        return true;
+    }
+
+    private static bool SendSyntheticLeftClickPreservingCursor(int x, int y)
+    {
+        bool hasSavedCursor = GetCursorPos(out var savedCursor);
+        try
+        {
+            if (!SetCursorPos(x, y)) return false;
+
+            var inputs = new[]
+            {
+                new INPUT
+                {
+                    type = NativeInputSender.INPUT_MOUSE,
+                    u = new InputUnion
+                    {
+                        mi = new MOUSEINPUT
+                        {
+                            dwFlags = MouseEventFLeftDown,
+                            dwExtraInfo = NativeInputSender.SyntheticEventMarker
+                        }
+                    }
+                },
+                new INPUT
+                {
+                    type = NativeInputSender.INPUT_MOUSE,
+                    u = new InputUnion
+                    {
+                        mi = new MOUSEINPUT
+                        {
+                            dwFlags = MouseEventFLeftUp,
+                            dwExtraInfo = NativeInputSender.SyntheticEventMarker
+                        }
+                    }
+                }
+            };
+            return NativeInputSender.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == inputs.Length;
+        }
+        finally
+        {
+            if (hasSavedCursor)
+            {
+                SetCursorPos(savedCursor.X, savedCursor.Y);
+            }
+        }
     }
 
     private bool TryGetCachedComposer(AppFocusTarget target, out AutomationElement? element)
@@ -661,15 +870,25 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         return common || specific ? 1 : 0;
     }
 
-    private static bool HasWorkBuddyComposerControls(AutomationElement editor, TreeWalker walker)
+    private static double GetMaxComposerContainerHeight(nint window) =>
+        GetWindowRect(window, out var rect) && (rect.Bottom - rect.Top) > 0
+            ? (rect.Bottom - rect.Top) * 0.45
+            : 360;
+
+    private static bool HasWorkBuddyComposerControls(AutomationElement editor, TreeWalker walker, double maxContainerHeight)
     {
         var container = editor;
         for (int depth = 0; depth < 2; depth++)
         {
             container = walker.GetParent(container);
             if (container == null) return false;
-            var containerType = container.Current.ControlType;
+            var cur = container.Current;
+            var containerType = cur.ControlType;
             if (containerType == ControlType.Window || containerType == ControlType.Document)
+                return false;
+
+            var bounds = cur.BoundingRectangle;
+            if (bounds.IsEmpty || bounds.Height <= 0 || bounds.Height > maxContainerHeight)
                 return false;
 
             if (ContainsWorkBuddyComposerButton(container, TreeScope.Children) ||
@@ -721,6 +940,8 @@ internal sealed class AppComposerFocus : IAppComposerFocus
     }
 
     private const uint GaRoot = 2;
+    private const uint MouseEventFLeftDown = 0x0002;
+    private const uint MouseEventFLeftUp = 0x0004;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT
@@ -756,4 +977,12 @@ internal sealed class AppComposerFocus : IAppComposerFocus
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetCursorPos(int x, int y);
 }

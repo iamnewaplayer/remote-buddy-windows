@@ -6,6 +6,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Integrations;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Platform.Windows.Input;
@@ -22,18 +23,13 @@ internal static class WindowsApplicationLauncher
         string[] CandidatePaths,
         string? UriFallback = null);
 
-    private static readonly IReadOnlyDictionary<PresetApplication, PresetSpec> PresetSpecs =
-        new Dictionary<PresetApplication, PresetSpec>
+    private static readonly IReadOnlyDictionary<PresetApplication, PresetSpec> PresetSpecs = BuildPresetSpecs();
+
+    private static Dictionary<PresetApplication, PresetSpec> BuildPresetSpecs()
+    {
+        var specs = new Dictionary<PresetApplication, PresetSpec>
         {
             [PresetApplication.RemoteBuddy] = new(["RemoteBuddy.App"], ["RemoteBuddy.App.exe"], []),
-            [PresetApplication.WeChat] = new(
-                ["WeChat", "Weixin"],
-                ["WeChat.exe", "Weixin.exe"],
-                [
-                    @"%ProgramFiles%\Tencent\WeChat\WeChat.exe",
-                    @"%ProgramFiles(x86)%\Tencent\WeChat\WeChat.exe",
-                    @"%ProgramFiles%\Tencent\Weixin\Weixin.exe"
-                ]),
             [PresetApplication.WeCom] = new(
                 ["WXWork"],
                 ["WXWork.exe"],
@@ -62,42 +58,6 @@ internal static class WindowsApplicationLauncher
                 [
                     @"%LocalAppData%\slack\slack.exe",
                     @"%ProgramFiles%\Slack\slack.exe"
-                ]),
-            [PresetApplication.ChatGPT] = new(
-                ["ChatGPT"],
-                ["ChatGPT.exe"],
-                [
-                    @"%LocalAppData%\Programs\ChatGPT\ChatGPT.exe",
-                    @"%ProgramFiles%\OpenAI\ChatGPT\ChatGPT.exe"
-                ]),
-            [PresetApplication.Claude] = new(
-                ["Claude"],
-                ["Claude.exe"],
-                [
-                    @"%LocalAppData%\AnthropicClaude\Claude.exe",
-                    @"%LocalAppData%\Programs\Claude\Claude.exe"
-                ]),
-            [PresetApplication.DeepSeek] = new(
-                ["DeepSeek", "DeepSeek Harness"],
-                ["DeepSeek.exe"],
-                [
-                    @"%LocalAppData%\Programs\DeepSeek\DeepSeek.exe"
-                ]),
-            // WorkBuddy.exe is only the launcher; the foreground window belongs to
-            // versions\<version>\WorkBuddy-app.exe, reported as process WorkBuddy-app.
-            [PresetApplication.WorkBuddy] = new(
-                ["WorkBuddy-app", "WorkBuddy"],
-                ["WorkBuddy-app.exe", "WorkBuddy.exe"],
-                [
-                    @"%LocalAppData%\Programs\WorkBuddy\WorkBuddy.exe",
-                    @"%ProgramFiles%\WorkBuddy\WorkBuddy.exe"
-                ]),
-            [PresetApplication.Antigravity] = new(
-                ["Antigravity", "Antigravity Agent"],
-                ["Antigravity.exe"],
-                [
-                    @"%LocalAppData%\Programs\Antigravity\Antigravity.exe",
-                    @"%ProgramFiles%\Antigravity\Antigravity.exe"
                 ]),
             [PresetApplication.Cursor] = new(
                 ["Cursor"],
@@ -155,6 +115,17 @@ internal static class WindowsApplicationLauncher
                     @"%SystemRoot%\explorer.exe"
                 ])
         };
+
+        foreach (var integration in AppIntegrationCatalog.All)
+        {
+            specs[integration.PresetApplication] = new(
+                integration.Launch.ProcessNames.ToArray(),
+                integration.Launch.ExecutableNames.ToArray(),
+                integration.Launch.CandidatePaths.ToArray());
+        }
+
+        return specs;
+    }
 
     private static readonly object CacheLock = new();
     private static HashSet<PresetApplication>? _cachedInstalled;
@@ -439,17 +410,19 @@ internal static class WindowsApplicationLauncher
         shortcutPath = null;
         if (!OperatingSystem.IsWindows()) return false;
 
-        string[] keywords = app switch
-        {
-            PresetApplication.WeChat => ["WeChat", "微信"],
-            PresetApplication.WeCom => ["WeCom", "企业微信", "WXWork"],
-            PresetApplication.Feishu => ["Feishu", "飞书", "Lark"],
-            PresetApplication.DingTalk => ["DingTalk", "钉钉"],
-            PresetApplication.VSCode => ["Visual Studio Code"],
-            PresetApplication.WindowsTerminal => ["Terminal", "终端"],
-            PresetApplication.NeteaseMusic => ["网易云音乐", "CloudMusic"],
-            _ => [app.ToString(), .. processNames]
-        };
+        string[] keywords = AppIntegrationCatalog.TryGetByPresetApplication(app, out var integration) &&
+                            integration.Launch.StartMenuKeywords is { Count: > 0 }
+            ? [.. integration.Launch.StartMenuKeywords]
+            : app switch
+            {
+                PresetApplication.WeCom => ["WeCom", "企业微信", "WXWork"],
+                PresetApplication.Feishu => ["Feishu", "飞书", "Lark"],
+                PresetApplication.DingTalk => ["DingTalk", "钉钉"],
+                PresetApplication.VSCode => ["Visual Studio Code"],
+                PresetApplication.WindowsTerminal => ["Terminal", "终端"],
+                PresetApplication.NeteaseMusic => ["网易云音乐", "CloudMusic"],
+                _ => [app.ToString(), .. processNames]
+            };
 
         string[] roots =
         [

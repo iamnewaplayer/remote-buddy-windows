@@ -6,6 +6,7 @@ using RemoteBuddy.App.ViewModels;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Integrations;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Platform.Windows.Input;
 using Xunit;
@@ -347,13 +348,13 @@ public class MainViewModelTests
         Assert.Equal("chatgpt", AppComposerFocus.GetIntegrationId("ChatGPT"));
         Assert.Null(AppComposerFocus.GetIntegrationId("WeType"));
         Assert.Null(AppComposerFocus.GetIntegrationId("msedge"));
-        Assert.True(AppComposerFocus.ComposerScore("chatgpt", "prompt-textarea", "Ask anything") > 0);
-        Assert.True(AppComposerFocus.ComposerScore("antigravity", "", "Message input") > 0);
-        Assert.True(AppComposerFocus.ComposerScore("deepseek", "", "描述你想要构建的内容, / 调用指令, @ 文件或对话") > 0);
-        Assert.Equal(0, AppComposerFocus.ComposerScore("deepseek", "", "搜索会话名称"));
-        Assert.Equal(0, AppComposerFocus.ComposerScore("wechat", "chat-input-field", "搜索"));
-        Assert.Equal(0, AppComposerFocus.ComposerScore("claude", "", "Password"));
-        Assert.Equal(0, AppComposerFocus.ComposerScore("chatgpt", "", "Type here"));
+        Assert.True(AppIntegrationCatalog.ScoreComposer("chatgpt", "prompt-textarea", "Ask anything") > 0);
+        Assert.True(AppIntegrationCatalog.ScoreComposer("antigravity", "", "Message input") > 0);
+        Assert.True(AppIntegrationCatalog.ScoreComposer("deepseek", "", "描述你想要构建的内容, / 调用指令, @ 文件或对话") > 0);
+        Assert.Equal(0, AppIntegrationCatalog.ScoreComposer("deepseek", "", "搜索会话名称"));
+        Assert.Equal(0, AppIntegrationCatalog.ScoreComposer("wechat", "chat-input-field", "搜索"));
+        Assert.Equal(0, AppIntegrationCatalog.ScoreComposer("claude", "", "Password"));
+        Assert.Equal(0, AppIntegrationCatalog.ScoreComposer("chatgpt", "", "Type here"));
     }
 
     [Fact]
@@ -442,13 +443,13 @@ public class MainViewModelTests
         ], windowTop: 0, windowHeight: 0);
         Assert.Equal(-1, rejectsMissingWindowBounds);
 
-        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["语音输入 Ctrl+D 或长按 Alt"]));
-        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["Voice input Ctrl+D"]));
-        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["发送"]));
-        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["Send message"]));
-        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["停止"]));
-        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["Stop generating"]));
-        Assert.False(AppComposerFocus.HasWorkBuddyComposerButton(["搜索", "新建任务"]));
+        Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["语音输入 Ctrl+D 或长按 Alt"]));
+        Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["Voice input Ctrl+D"]));
+        Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["发送"]));
+        Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["Send message"]));
+        Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["停止"]));
+        Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["Stop generating"]));
+        Assert.False(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["搜索", "新建任务"]));
     }
 
     [Fact]
@@ -467,14 +468,14 @@ public class MainViewModelTests
     [Fact]
     public void AppIntegration_MatchesChatGptCodexComposerAndButtons()
     {
-        Assert.True(AppComposerFocus.ComposerScore("chatgpt", "", "随心输入") > 0);
-        Assert.True(AppComposerFocus.ComposerScore("chatgpt", "", "Ask Codex anything") > 0);
-        Assert.Equal(0, AppComposerFocus.ComposerScore("chatgpt", "", "Type here"));
+        Assert.True(AppIntegrationCatalog.ScoreComposer("chatgpt", "", "随心输入") > 0);
+        Assert.True(AppIntegrationCatalog.ScoreComposer("chatgpt", "", "Ask Codex anything") > 0);
+        Assert.Equal(0, AppIntegrationCatalog.ScoreComposer("chatgpt", "", "Type here"));
 
-        Assert.True(AppComposerFocus.HasChatGptComposerButtons(["听写", "发送"]));
-        Assert.True(AppComposerFocus.HasChatGptComposerButtons(["Dictate", "Stop"]));
-        Assert.False(AppComposerFocus.HasChatGptComposerButtons(["发送"]));
-        Assert.False(AppComposerFocus.HasChatGptComposerButtons(["听写"]));
+        Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.VoiceAndSendButtons, ["听写", "发送"]));
+        Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.VoiceAndSendButtons, ["Dictate", "Stop"]));
+        Assert.False(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.VoiceAndSendButtons, ["发送"]));
+        Assert.False(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.VoiceAndSendButtons, ["听写"]));
 
         Assert.Equal(-1, AppComposerFocus.SelectChatGptFallbackEditIndex(
         [

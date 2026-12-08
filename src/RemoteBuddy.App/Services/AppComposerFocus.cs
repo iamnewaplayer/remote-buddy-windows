@@ -4,6 +4,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using RemoteBuddy.Core.Diagnostics;
+using RemoteBuddy.Core.Integrations;
 using RemoteBuddy.Platform.Windows.Input;
 
 namespace RemoteBuddy.App.Services;
@@ -43,23 +44,6 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         () => NativeUiAutomation.Create(connectionTimeoutMs: UiaConnectionTimeoutMs, transactionTimeoutMs: UiaTransactionTimeoutMs),
         LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private static readonly Dictionary<string, string> ProcessIntegrations = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["WeChat"] = "wechat",
-        ["Weixin"] = "wechat",
-        ["Antigravity"] = "antigravity",
-        ["Antigravity Agent"] = "antigravity",
-        ["ChatGPT"] = "chatgpt",
-        ["Claude"] = "claude",
-        ["DeepSeek"] = "deepseek",
-        ["DeepSeek Harness"] = "deepseek",
-        ["WorkBuddy"] = "workbuddy",
-        // Electron-style installers keep WorkBuddy.exe as a launcher in the install
-        // root; the window that actually takes foreground is versioned
-        // versions\<version>\WorkBuddy-app.exe, whose process name is WorkBuddy-app.
-        ["WorkBuddy-app"] = "workbuddy"
-    };
-
     public AppFocusTarget? Capture(IReadOnlyDictionary<string, bool>? enabledIntegrations) =>
         CaptureInternal(enabledIntegrations, ignoreIntegrationFilter: false);
 
@@ -96,7 +80,8 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         }
     }
 
-    internal static string? GetIntegrationId(string processName) => ProcessIntegrations.GetValueOrDefault(processName);
+    internal static string? GetIntegrationId(string processName) =>
+        AppIntegrationCatalog.TryGetByProcessName(processName, out var definition) ? definition.Id : null;
 
     public bool IsForeground(AppFocusTarget target) =>
         GetForegroundWindow() == target.Window &&
@@ -167,9 +152,11 @@ internal sealed class AppComposerFocus : IAppComposerFocus
 
         var controlWalker = uia.ControlViewWalker;
         var buttonNameCacheRequest = CreateButtonNameCacheRequest(uia);
-        bool isWorkBuddy = target.IntegrationId == "workbuddy";
+        var profile = AppIntegrationCatalog.TryGetById(target.IntegrationId, out var integration)
+            ? integration.Focus
+            : ComposerFocusProfile.Generic;
         var root = uia.ElementFromHandle(target.Window);
-        var fullCondition = BuildEnabledOnscreenInputCondition(uia, isWorkBuddy);
+        var fullCondition = BuildEnabledOnscreenInputCondition(uia, profile.ScanControlKinds);
         var candidates = root.FindAllBuildCache(UiaIds.TreeScopeDescendants, fullCondition, candidateCacheRequest);
         AppLogger.Info($"Application integration input controls: app={target.IntegrationId}, candidates={candidates.Length}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
 
@@ -179,9 +166,9 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             controlWalker,
             buttonNameCacheRequest,
             target,
+            profile,
             candidates,
             MaximumElements,
-            isWorkBuddy,
             maxContainerHeight,
             () => IsForeground(target),
             logCandidates: true,
@@ -240,27 +227,57 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         return cache;
     }
 
-    private static IUIAutomationCondition BuildEnabledOnscreenInputCondition(IUIAutomation uia, bool isWorkBuddy)
+    private static IUIAutomationCondition BuildEnabledOnscreenInputCondition(
+        IUIAutomation uia,
+        IReadOnlyList<ComposerControlKind> scanControlKinds)
     {
-        var inputCondition = BuildInputCondition(uia, isWorkBuddy);
+        var inputCondition = BuildInputCondition(uia, scanControlKinds);
         var enabledCondition = uia.CreatePropertyCondition(UiaIds.PropertyIsEnabled, true);
         var onscreenCondition = uia.CreatePropertyCondition(UiaIds.PropertyIsOffscreen, false);
         return uia.CreateAndConditionFromArray([inputCondition, enabledCondition, onscreenCondition]);
     }
 
-    private static IUIAutomationCondition BuildInputCondition(IUIAutomation uia, bool isWorkBuddy)
+    private static IUIAutomationCondition BuildInputCondition(
+        IUIAutomation uia,
+        IReadOnlyList<ComposerControlKind> scanControlKinds)
     {
-        var editType = uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeEdit);
-        if (isWorkBuddy)
-            return editType;
+        var conditions = new List<IUIAutomationCondition>(scanControlKinds.Count);
+        var valuePatternKinds = new List<IUIAutomationCondition>(2);
 
-        var comboType = uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeComboBox);
-        var customOrDoc = uia.CreateOrCondition(
-            uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeCustom),
-            uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeDocument));
-        var valueAvailable = uia.CreatePropertyCondition(UiaIds.PropertyIsValuePatternAvailable, true);
-        var valueInput = uia.CreateAndCondition(customOrDoc, valueAvailable);
-        return uia.CreateOrConditionFromArray([editType, comboType, valueInput]);
+        foreach (var kind in scanControlKinds)
+        {
+            switch (kind)
+            {
+                case ComposerControlKind.Edit:
+                    conditions.Add(uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeEdit));
+                    break;
+                case ComposerControlKind.ComboBox:
+                    conditions.Add(uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeComboBox));
+                    break;
+                case ComposerControlKind.Custom:
+                    valuePatternKinds.Add(uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeCustom));
+                    break;
+                case ComposerControlKind.Document:
+                    valuePatternKinds.Add(uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeDocument));
+                    break;
+            }
+        }
+
+        if (valuePatternKinds.Count > 0)
+        {
+            var kindCondition = valuePatternKinds.Count == 1
+                ? valuePatternKinds[0]
+                : uia.CreateOrConditionFromArray([.. valuePatternKinds]);
+            var valueAvailable = uia.CreatePropertyCondition(UiaIds.PropertyIsValuePatternAvailable, true);
+            conditions.Add(uia.CreateAndCondition(kindCondition, valueAvailable));
+        }
+
+        if (conditions.Count == 0)
+            return uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeEdit);
+
+        return conditions.Count == 1
+            ? conditions[0]
+            : uia.CreateOrConditionFromArray([.. conditions]);
     }
 
     private AppFocusResult FocusResolvedComposer(
@@ -289,9 +306,9 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         IUIAutomationTreeWalker walker,
         IUIAutomationCacheRequest buttonNameCacheRequest,
         AppFocusTarget target,
+        ComposerFocusProfile profile,
         IUIAutomationElementArray candidates,
         int maxCount,
-        bool isWorkBuddy,
         double maxContainerHeight,
         Func<bool> checkForeground,
         bool logCandidates,
@@ -302,7 +319,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         ambiguous = false;
         int total = candidates.Length;
 
-        if (isWorkBuddy)
+        if (profile.PreferStructuralEditRanking)
         {
             var validEdits = new List<(IUIAutomationElement Element, int ExplicitScore, int Width, double Bottom)>();
             for (int index = 0; index < total && index < maxCount; index++)
@@ -320,7 +337,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
                 if (IsExcluded(Normalize(automationId)) || IsExcluded(Normalize(name)))
                     continue;
 
-                int explicitScore = ComposerScore(target.IntegrationId, automationId, name);
+                int explicitScore = AppIntegrationCatalog.ScoreComposer(profile, automationId, name);
                 var bounds = element.CachedBoundingRectangle;
                 double bottom = bounds.IsEmpty ? double.NaN : bounds.Bottom;
                 validEdits.Add((element, explicitScore, bounds.Width, bottom));
@@ -339,8 +356,10 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             {
                 var single = validEdits[0];
                 if (single.ExplicitScore > 0 ||
-                    IsLowerHalfWideBounds(single.Width, single.Bottom, wbTop, wbHeight) ||
-                    (checkForeground() && HasWorkBuddyComposerControls(uia, single.Element, walker, buttonNameCacheRequest, maxContainerHeight)))
+                    (profile.AllowLowerHalfWideFallback && IsLowerHalfWideBounds(single.Width, single.Bottom, wbTop, wbHeight)) ||
+                    (profile.AdjacentButtonMode != ComposerAdjacentButtonMode.None &&
+                     checkForeground() &&
+                     HasComposerControls(uia, single.Element, walker, buttonNameCacheRequest, maxContainerHeight, profile.AdjacentButtonMode)))
                 {
                     return single.Element;
                 }
@@ -351,8 +370,10 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             for (int i = 0; i < validEdits.Count; i++)
             {
                 var entry = validEdits[i];
-                bool hasButton = entry.ExplicitScore == 0 && checkForeground() &&
-                    HasWorkBuddyComposerControls(uia, entry.Element, walker, buttonNameCacheRequest, maxContainerHeight);
+                bool hasButton = entry.ExplicitScore == 0 &&
+                    profile.AdjacentButtonMode != ComposerAdjacentButtonMode.None &&
+                    checkForeground() &&
+                    HasComposerControls(uia, entry.Element, walker, buttonNameCacheRequest, maxContainerHeight, profile.AdjacentButtonMode);
                 scored.Add(new WorkBuddyEditCandidate(i, entry.ExplicitScore > 0, hasButton, entry.Width, entry.Bottom));
             }
 
@@ -360,11 +381,10 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             return winnerIndex >= 0 ? validEdits[winnerIndex].Element : null;
         }
 
-        bool supportsLocaleAgnosticFallback = target.IntegrationId is "chatgpt" or "antigravity";
         IUIAutomationElement? composer = null;
         int bestScore = 0;
         List<(IUIAutomationElement Element, ChatGptEditCandidate Candidate)>? fallbackCandidates =
-            supportsLocaleAgnosticFallback ? [] : null;
+            profile.AllowLowerHalfWideFallback ? [] : null;
         for (int index = 0; index < total && index < maxCount; index++)
         {
             if (!checkForeground()) break;
@@ -378,26 +398,25 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             string automationId = element.CachedAutomationId ?? string.Empty;
             string name = element.CachedName ?? string.Empty;
             bool excluded = IsExcluded(Normalize(automationId)) || IsExcluded(Normalize(name));
-            int score = ComposerScore(target.IntegrationId, automationId, name);
-            bool hasChatGptButtons = false;
+            int score = AppIntegrationCatalog.ScoreComposer(profile, automationId, name);
+            bool hasAdjacentButtons = false;
             if (score == 0 &&
-                target.IntegrationId == "chatgpt" &&
+                profile.AdjacentButtonMode != ComposerAdjacentButtonMode.None &&
                 type == UiaIds.ControlTypeEdit &&
                 !excluded)
             {
-                hasChatGptButtons = HasChatGptComposerControls(uia, element, walker, buttonNameCacheRequest, maxContainerHeight);
-                if (hasChatGptButtons)
+                hasAdjacentButtons = HasComposerControls(
+                    uia, element, walker, buttonNameCacheRequest, maxContainerHeight, profile.AdjacentButtonMode);
+                if (hasAdjacentButtons)
                     score = 1;
             }
             if (fallbackCandidates != null &&
                 !excluded &&
                 IsEditableCached(element, type) &&
-                (target.IntegrationId == "chatgpt"
-                    ? type == UiaIds.ControlTypeEdit
-                    : type == UiaIds.ControlTypeComboBox || type == UiaIds.ControlTypeEdit))
+                MatchesControlKind(type, profile.FallbackControlKinds))
             {
                 var bounds = element.CachedBoundingRectangle;
-                fallbackCandidates.Add((element, new ChatGptEditCandidate(fallbackCandidates.Count, hasChatGptButtons, bounds.Width, bounds.Bottom)));
+                fallbackCandidates.Add((element, new ChatGptEditCandidate(fallbackCandidates.Count, hasAdjacentButtons, bounds.Width, bounds.Bottom)));
             }
             if (score == 0) continue;
 
@@ -434,6 +453,24 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         }
 
         return ambiguous ? null : composer;
+    }
+
+    private static bool MatchesControlKind(int uiaControlType, IReadOnlyList<ComposerControlKind> kinds)
+    {
+        for (int i = 0; i < kinds.Count; i++)
+        {
+            int expected = kinds[i] switch
+            {
+                ComposerControlKind.Edit => UiaIds.ControlTypeEdit,
+                ComposerControlKind.ComboBox => UiaIds.ControlTypeComboBox,
+                ComposerControlKind.Document => UiaIds.ControlTypeDocument,
+                ComposerControlKind.Custom => UiaIds.ControlTypeCustom,
+                _ => 0
+            };
+            if (expected == uiaControlType)
+                return true;
+        }
+        return false;
     }
 
     private const int MinimumComposerWidth = 180;
@@ -881,102 +918,10 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         return controlType == UiaIds.ControlTypeEdit;
     }
 
-    internal static bool ShouldCheckWorkBuddyComposerControls(
-        string integrationId,
-        int currentScore,
-        string automationId,
-        string name) =>
-        integrationId == "workbuddy" &&
-        currentScore == 0 &&
-        !IsExcluded(Normalize(automationId)) &&
-        !IsExcluded(Normalize(name));
-
-    internal static bool HasWorkBuddyComposerButton(IEnumerable<string> buttonNames)
-    {
-        foreach (string name in buttonNames)
-        {
-            string label = Normalize(name);
-            if (IsVoiceOrDictateButtonLabel(label) || IsSendOrStopButtonLabel(label))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    internal static bool HasChatGptComposerButtons(IEnumerable<string> buttonNames)
-    {
-        bool hasDictate = false;
-        bool hasSendOrStop = false;
-        foreach (string name in buttonNames)
-        {
-            string label = Normalize(name);
-            hasDictate |= IsVoiceOrDictateButtonLabel(label);
-            hasSendOrStop |= IsSendOrStopButtonLabel(label);
-            if (hasDictate && hasSendOrStop)
-                return true;
-        }
-        return false;
-    }
-
-    private static bool IsVoiceOrDictateButtonLabel(string label) =>
-        label is "听写" or "dictate" ||
-        label.StartsWith("语音输入", StringComparison.Ordinal) ||
-        label.StartsWith("voiceinput", StringComparison.Ordinal);
-
-    private static bool IsSendOrStopButtonLabel(string label) =>
-        label is "发送" or "发送消息" or "send" or "sendmessage" or
-        "停止" or "停止生成" or "stop" or "stopgenerating";
-
-    internal static int ComposerScore(string id, string automationId, string name)
-    {
-        string key = Normalize(automationId);
-        string label = Normalize(name);
-        if (IsExcluded(key) || IsExcluded(label)) return 0;
-
-        if (key is "composer" or "chatinput" or "chatinputfield" or "messageinput" or "prompteditor")
-            return 2;
-        if (id == "chatgpt" && key == "prompttextarea") return 2;
-
-        bool common = label is "messageinput" or "chatinput" or "promptinput" or "输入消息" or "消息输入" or "对话输入框";
-        bool specific = id switch
-        {
-            "wechat" => label is "编辑消息",
-            "antigravity" => label is "askagent" or "messageagent" or "agentinput" or "向agent提问",
-            "chatgpt" => label is "askanything" or "askcodexanything" or "messagechatgpt" or "typeanything" or
-                "询问任何问题" or "随心输入" or "随便问点什么" or "输入任何内容" or "给chatgpt发送消息" or "向chatgpt提问" ||
-                label.StartsWith("askanything", StringComparison.Ordinal) ||
-                label.StartsWith("随心输入", StringComparison.Ordinal) ||
-                label.StartsWith("询问任何问题", StringComparison.Ordinal),
-            "claude" => label is "replytoclaude" or "messageclaude" or "回复claude",
-            "deepseek" => label is "messagedeepseek" or "给deepseek发送消息" ||
-                label.StartsWith("描述你想要构建的内容", StringComparison.Ordinal),
-            "workbuddy" => label is "messageworkbuddy" or "给workbuddy发送消息",
-            _ => false
-        };
-        return common || specific ? 1 : 0;
-    }
-
     private static double GetMaxComposerContainerHeight(nint window) =>
         GetWindowRect(window, out var rect) && (rect.Bottom - rect.Top) > 0
             ? (rect.Bottom - rect.Top) * 0.45
             : 360;
-
-    private static bool HasWorkBuddyComposerControls(
-        IUIAutomation uia,
-        IUIAutomationElement editor,
-        IUIAutomationTreeWalker walker,
-        IUIAutomationCacheRequest buttonNameCacheRequest,
-        double maxContainerHeight) =>
-        HasComposerControls(uia, editor, walker, buttonNameCacheRequest, maxContainerHeight, HasWorkBuddyComposerButton);
-
-    private static bool HasChatGptComposerControls(
-        IUIAutomation uia,
-        IUIAutomationElement editor,
-        IUIAutomationTreeWalker walker,
-        IUIAutomationCacheRequest buttonNameCacheRequest,
-        double maxContainerHeight) =>
-        HasComposerControls(uia, editor, walker, buttonNameCacheRequest, maxContainerHeight, HasChatGptComposerButtons);
 
     private static bool HasComposerControls(
         IUIAutomation uia,
@@ -984,7 +929,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         IUIAutomationTreeWalker walker,
         IUIAutomationCacheRequest buttonNameCacheRequest,
         double maxContainerHeight,
-        Func<IEnumerable<string>, bool> matchesButtons)
+        ComposerAdjacentButtonMode mode)
     {
         var container = editor;
         for (int depth = 0; depth < 2; depth++)
@@ -1000,8 +945,8 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             if (bounds.IsEmpty || bounds.Height <= 0 || bounds.Height > maxContainerHeight)
                 return false;
 
-            if (ContainsComposerButtons(uia, container, UiaIds.TreeScopeChildren, buttonNameCacheRequest, matchesButtons) ||
-                ContainsComposerButtons(uia, container, UiaIds.TreeScopeDescendants, buttonNameCacheRequest, matchesButtons))
+            if (ContainsComposerButtons(uia, container, UiaIds.TreeScopeChildren, buttonNameCacheRequest, mode) ||
+                ContainsComposerButtons(uia, container, UiaIds.TreeScopeDescendants, buttonNameCacheRequest, mode))
             {
                 return true;
             }
@@ -1014,7 +959,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         IUIAutomationElement container,
         int scope,
         IUIAutomationCacheRequest buttonNameCacheRequest,
-        Func<IEnumerable<string>, bool> matchesButtons)
+        ComposerAdjacentButtonMode mode)
     {
         var buttonCond = uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeButton);
         var buttons = container.FindAllBuildCache(scope, buttonCond, buttonNameCacheRequest);
@@ -1024,17 +969,12 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         {
             names.Add(buttons.GetElement(i).CachedName ?? string.Empty);
         }
-        return matchesButtons(names);
+        return AppIntegrationCatalog.MatchesAdjacentButtons(mode, names);
     }
 
-    private static string Normalize(string text) =>
-        string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+    private static string Normalize(string text) => AppIntegrationCatalog.Normalize(text);
 
-    private static bool IsExcluded(string text) =>
-        text.Contains("search", StringComparison.Ordinal) || text.Contains("password", StringComparison.Ordinal) ||
-        text.Contains("terminal", StringComparison.Ordinal) || text.Contains("codeeditor", StringComparison.Ordinal) ||
-        text.Contains("搜索", StringComparison.Ordinal) || text.Contains("密码", StringComparison.Ordinal) ||
-        text.Contains("终端", StringComparison.Ordinal);
+    private static bool IsExcluded(string text) => AppIntegrationCatalog.IsExcluded(text);
 
     private const uint GaRoot = 2;
     private const uint MouseEventFLeftDown = 0x0002;

@@ -11,6 +11,7 @@ using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Config;
 using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.InputTools;
+using RemoteBuddy.Core.Integrations;
 using RemoteBuddy.Core.Localization;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Platform.Windows.Audio;
@@ -1699,38 +1700,32 @@ public partial class AppIntegrationViewModel : ObservableObject
     [RelayCommand]
     public void OpenFaq() => OpenUrlAction(AppLinks.ApplicationIntegrationFaqUrl);
 
-    private static (string Id, string Name, string Detail)[] GetLocalizedPresets() =>
-    [
-        ("wechat", AppLocalization.Get("AppIntegration_WeChat_Name"), AppLocalization.Get("AppIntegration_WeChat_Detail")),
-        ("antigravity", "Antigravity", AppLocalization.Get("AppIntegration_Antigravity_Detail")),
-        ("chatgpt", "ChatGPT", AppLocalization.Get("AppIntegration_ChatGPT_Detail")),
-        ("claude", "Claude", AppLocalization.Get("AppIntegration_Claude_Detail")),
-        ("deepseek", "DeepSeek", AppLocalization.Get("AppIntegration_DeepSeek_Detail")),
-        ("workbuddy", "WorkBuddy", AppLocalization.Get("AppIntegration_WorkBuddy_Detail"))
-    ];
-
     public void LoadIntegrations()
     {
         Applications.Clear();
         var map = _config.Current.AppIntegrations ?? new();
 
-        foreach (var (id, name, detail) in GetLocalizedPresets())
+        foreach (var definition in AppIntegrationCatalog.All)
         {
-            bool enabled = map.TryGetValue(id, out var val) && val;
-            Applications.Add(new AppIntegrationItemViewModel(id, name, detail, enabled, Save));
+            bool enabled = map.TryGetValue(definition.Id, out var val) && val;
+            Applications.Add(new AppIntegrationItemViewModel(
+                definition.Id,
+                definition.GetDisplayName(),
+                definition.GetDetail(),
+                enabled,
+                Save));
         }
     }
 
     internal void RefreshLocalization()
     {
         OnPropertyChanged(nameof(ApplicationIntegrationFaqUrl));
-        var presets = GetLocalizedPresets().ToDictionary(p => p.Id, p => (p.Name, p.Detail));
         foreach (var app in Applications)
         {
-            if (presets.TryGetValue(app.Id, out var localized))
+            if (AppIntegrationCatalog.TryGetById(app.Id, out var definition))
             {
-                app.Name = localized.Name;
-                app.Detail = localized.Detail;
+                app.Name = definition.GetDisplayName();
+                app.Detail = definition.GetDetail();
             }
         }
     }

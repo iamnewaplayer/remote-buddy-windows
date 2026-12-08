@@ -27,6 +27,11 @@ public sealed class WorkBuddyIntegration : AppIntegrationDefinition
     {
         ScanControlKinds = [ComposerControlKind.Edit],
         ExactLabels = ["messageworkbuddy", "给workbuddy发送消息"],
+        // A fresh session with no conversation shows the empty-state placeholder
+        // instead of the usual "给 WorkBuddy 发送消息" label. The composer Edit
+        // also sits in the window's upper half there, so the lower-half fallback
+        // cannot match; score it explicitly so focus works on startup too.
+        LabelPrefixes = ["今天帮你做些什么"],
         AdjacentButtonMode = ComposerAdjacentButtonMode.AnyComposerButton,
         AllowLowerHalfWideFallback = true,
         FallbackControlKinds = [ComposerControlKind.Edit],

@@ -112,4 +112,16 @@ public class AppIntegrationCatalogTests
         Assert.True(workbuddy.MatchesAdjacentButtons(["语音输入"]));
         Assert.False(workbuddy.MatchesAdjacentButtons(["新建任务"]));
     }
+
+    [Fact]
+    public void Catalog_WorkBuddyScoresEmptySessionPlaceholder()
+    {
+        // A fresh session with no conversation shows this placeholder instead of
+        // "给 WorkBuddy 发送消息", with the composer Edit in the window's upper half.
+        const string emptyStateLabel = "\ufeff\n今天帮你做些什么？@ 添加上下文，/调用技能与指令";
+
+        Assert.True(AppIntegrationCatalog.ScoreComposer("workbuddy", "", emptyStateLabel) > 0);
+        Assert.True(AppIntegrationCatalog.ScoreComposer("workbuddy", "", "今天帮你做些什么") > 0);
+        Assert.Equal(0, AppIntegrationCatalog.ScoreComposer("chatgpt", "", emptyStateLabel));
+    }
 }

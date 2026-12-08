@@ -365,10 +365,44 @@ public class MainViewModelTests
         Assert.False(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("workbuddy", 1, "", ""));
         Assert.False(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("chatgpt", 0, "", ""));
 
-        Assert.True(AppComposerFocus.HasWorkBuddyButtonPair(["语音输入", "发送"]));
-        Assert.True(AppComposerFocus.HasWorkBuddyButtonPair(["Voice Input", "Send"]));
-        Assert.False(AppComposerFocus.HasWorkBuddyButtonPair(["语音输入", "取消"]));
-        Assert.False(AppComposerFocus.HasWorkBuddyButtonPair(["发送"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["语音输入 Ctrl+D 或长按 Alt", "停止"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["停止"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["发送"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["Voice Input"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["Stop"]));
+        Assert.False(AppComposerFocus.HasWorkBuddyComposerButton(["复制分支名", "允许完全访问", "Select model: Hy4 flash"]));
+
+        Assert.Equal(-1, AppComposerFocus.SelectWorkBuddyCandidateIndex([]));
+        Assert.Equal(0, AppComposerFocus.SelectWorkBuddyCandidateIndex([
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: false, Bottom: 980)
+        ]));
+        Assert.Equal(1, AppComposerFocus.SelectWorkBuddyCandidateIndex([
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: false, Bottom: 980),
+            new AppComposerFocus.WorkBuddyEditCandidate(1, HasExplicitScore: false, HasComposerButton: true, Bottom: 800)
+        ]));
+        Assert.Equal(1, AppComposerFocus.SelectWorkBuddyCandidateIndex([
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: false, Bottom: 240),
+            new AppComposerFocus.WorkBuddyEditCandidate(1, HasExplicitScore: false, HasComposerButton: false, Bottom: 980)
+        ]));
+
+        var normalProbes = AppComposerFocus.BuildBottomComposerProbePoints(0, 0, 1920, 1080, 1.0);
+        Assert.NotEmpty(normalProbes);
+        Assert.All(normalProbes, p =>
+        {
+            Assert.InRange(p.X, 11, 1909);
+            Assert.InRange(p.Y, (int)(1080 * 0.45), 1080 - 12);
+        });
+
+        var dpiProbes = AppComposerFocus.BuildBottomComposerProbePoints(100, 50, 1700, 1050, 1.5);
+        Assert.NotEmpty(dpiProbes);
+        Assert.All(dpiProbes, p =>
+        {
+            Assert.InRange(p.X, 111, 1689);
+            Assert.InRange(p.Y, 50 + (int)(1000 * 0.45), 1050 - 12);
+        });
+
+        Assert.Empty(AppComposerFocus.BuildBottomComposerProbePoints(0, 0, 150, 400, 1.0));
+        Assert.Empty(AppComposerFocus.BuildBottomComposerProbePoints(0, 0, 800, 120, 1.0));
     }
 
     [Fact]

@@ -345,6 +345,8 @@ public class MainViewModelTests
     {
         Assert.Equal("wechat", AppComposerFocus.GetIntegrationId("Weixin"));
         Assert.Equal("chatgpt", AppComposerFocus.GetIntegrationId("ChatGPT"));
+        Assert.Equal("workbuddy", AppComposerFocus.GetIntegrationId("WorkBuddy"));
+        Assert.Equal("workbuddy", AppComposerFocus.GetIntegrationId("WorkBuddy-app"));
         Assert.Null(AppComposerFocus.GetIntegrationId("WeType"));
         Assert.Null(AppComposerFocus.GetIntegrationId("msedge"));
         Assert.True(AppComposerFocus.ComposerScore("chatgpt", "prompt-textarea", "Ask anything") > 0);
@@ -354,6 +356,19 @@ public class MainViewModelTests
         Assert.Equal(0, AppComposerFocus.ComposerScore("wechat", "chat-input-field", "搜索"));
         Assert.Equal(0, AppComposerFocus.ComposerScore("claude", "", "Password"));
         Assert.Equal(0, AppComposerFocus.ComposerScore("chatgpt", "", "Type here"));
+
+        Assert.True(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("workbuddy", 0, "", ""));
+        Assert.True(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("workbuddy", 0, "", "输入问题..."));
+        Assert.False(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("workbuddy", 0, "", "搜索会话"));
+        Assert.False(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("workbuddy", 0, "", "Password"));
+        Assert.False(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("workbuddy", 0, "terminal-input", ""));
+        Assert.False(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("workbuddy", 1, "", ""));
+        Assert.False(AppComposerFocus.ShouldCheckWorkBuddyComposerControls("chatgpt", 0, "", ""));
+
+        Assert.True(AppComposerFocus.HasWorkBuddyButtonPair(["语音输入", "发送"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyButtonPair(["Voice Input", "Send"]));
+        Assert.False(AppComposerFocus.HasWorkBuddyButtonPair(["语音输入", "取消"]));
+        Assert.False(AppComposerFocus.HasWorkBuddyButtonPair(["发送"]));
     }
 
     [Fact]

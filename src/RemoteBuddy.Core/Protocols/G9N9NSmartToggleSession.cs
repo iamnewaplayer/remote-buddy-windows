@@ -76,6 +76,17 @@ public sealed class G9N9NSmartToggleSession
         }
     }
 
+    public void RecordAudioStart(long nowMs)
+    {
+        lock (_lock)
+        {
+            if (_currentPhase == Phase.PhysicalPressed && !_physicalReleasedAtMs.HasValue)
+            {
+                _startedAtMs = nowMs;
+            }
+        }
+    }
+
     public void RecordAudioPacket()
     {
         lock (_lock)
@@ -176,9 +187,10 @@ public sealed class G9N9NSmartToggleSession
             {
                 Phase.Closing => true,
                 Phase.HandsFreeActive =>
-                    interaction == 0x03 || (activeSessionId.HasValue && incomingSessionId.HasValue && incomingSessionId.Value != activeSessionId.Value),
-                Phase.AwaitingReopen => interaction == 0x03,
-                Phase.PhysicalPressed => _physicalReleasedAtMs.HasValue && interaction == 0x03,
+                    interaction == ATVVProtocol.InteractionHoldToTalk ||
+                    (activeSessionId.HasValue && incomingSessionId.HasValue && incomingSessionId.Value != activeSessionId.Value),
+                Phase.AwaitingReopen => interaction == ATVVProtocol.InteractionHoldToTalk,
+                Phase.PhysicalPressed => _physicalReleasedAtMs.HasValue && interaction == ATVVProtocol.InteractionHoldToTalk,
                 _ => false
             };
         }

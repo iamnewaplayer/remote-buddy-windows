@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Collections.Concurrent;
+using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using RemoteBuddy.Core.Models;
 using RemoteBuddy.Core.Bluetooth;
 using RemoteBuddy.Core.Diagnostics;
 using RemoteBuddy.Core.Protocols;
+using RemoteBuddy.Core.Remotes;
 using RemoteBuddy.Platform.Windows.Bluetooth;
 using Xunit;
 
@@ -469,6 +471,291 @@ public class G9N9NSmartToggleTests
             Assert.True(stopped);
             Assert.Equal(BluetoothSessionState.Idle, managerZero.SessionStateForTest);
             Assert.Equal((byte)0, await closeTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        }
+    }
+
+    private static WinRtBluetoothManager CreateReadyBluetoothManager(
+        string deviceName,
+        Func<long> tickProvider,
+        G9N9NVoiceButtonMode voiceButtonMode = G9N9NVoiceButtonMode.SmartToggle)
+    {
+        var manager = new WinRtBluetoothManager
+        {
+            ConnectedDeviceNameOverride = deviceName,
+            VoiceButtonMode = voiceButtonMode,
+            StartAudioHandlerForTest = () => true,
+            TickCountProviderForTest = tickProvider
+        };
+        typeof(WinRtBluetoothManager).GetProperty(nameof(WinRtBluetoothManager.IsReady))!
+            .SetValue(manager, true);
+        return manager;
+    }
+
+    [Fact]
+    public void G9N9NSmartToggleSession_RecordAudioStart_AnchorsOnlyUnpublishedPhysicalPress()
+    {
+        var session = new G9N9NSmartToggleSession();
+
+        // No-op while Idle
+        session.RecordAudioStart(1400);
+        Assert.Equal(-1, session.GetPhysicalPressElapsedMs(1500));
+
+        // Updates start timestamp while PhysicalPressed before release
+        session.BeginPhysicalPress(1000);
+        session.RecordAudioStart(1400);
+        Assert.Equal(500, session.GetPhysicalPressElapsedMs(1900));
+        Assert.True(session.ShouldReopenOnPhysicalStop(isRemoteStop: true, localCloseRequested: false, nowMs: 1900));
+
+        // Once released during preparation, RecordAudioStart must not overwrite start timestamp
+        Assert.True(session.RecordShortReleaseDuringPreparation(isRemoteStop: true, localCloseRequested: false, nowMs: 1850));
+        session.RecordAudioStart(1800);
+        Assert.Equal(450, session.GetPhysicalPressElapsedMs(2500));
+
+        // No-op in AwaitingReopen, HandsFreeActive, and Closing
+        Assert.NotEqual(0UL, session.EnterAwaitingReopen());
+        session.RecordAudioStart(2600);
+        Assert.NotNull(session.EnterHandsFreeActive());
+        session.RecordAudioStart(2700);
+        Assert.NotNull(session.EnterClosing());
+        session.RecordAudioStart(2800);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Closing, session.CurrentPhase);
+    }
+
+    [Fact]
+    public async Task DirectAudioStart_ShortTap_ReopensHandsFreeAndSecondPressStops()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        var reopenPackets = new ConcurrentQueue<byte[]>();
+        var reopenTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenPackets.Enqueue(packet);
+            reopenTcs.TrySetResult(true);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+        var releaseClose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closedSessions = new ConcurrentQueue<byte>();
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            closedSessions.Enqueue(session);
+            return releaseClose.Task;
+        };
+
+        var events = new List<string>();
+        manager.VoiceButtonPressed += _ => events.Add("button");
+        manager.VoiceSessionStarted += _ => events.Add("start");
+        manager.VoiceSessionEnded += _ => events.Add("end");
+
+        try
+        {
+            // 1. Direct AudioStart (0x04) without prior StartSearch (0x08), e.g., G9N9N A3 / FW 26.0
+            manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x5F]);
+            Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+            Assert.Equal(G9N9NSmartToggleSession.Phase.PhysicalPressed, manager.SmartTogglePhaseForTest);
+            Assert.Equal(["button", "start"], events);
+
+            // 2. Short tap release (+282ms): AudioStop(0x02) -> AwaitingReopen, sends MIC_OPEN (0x0C 0x00)
+            now = 1282;
+            manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+            Assert.True(await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
+            Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+            Assert.True(reopenPackets.TryDequeue(out byte[]? reopenPacket));
+            Assert.Equal(new byte[] { 0x0C, 0x00 }, reopenPacket);
+            Assert.Empty(reopenPackets);
+            Assert.Equal(["button", "start"], events);
+
+            // 3. Remote responds with 04 00 02 00 -> enters HandsFreeActive
+            now = 1313;
+            manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
+            Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
+            Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+
+            // 4. Second press sends direct AudioStart (04 03 02 60) -> Closing & Draining, closes 0x60 and 0x00
+            now = 5000;
+            manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x60]);
+            Assert.Equal(G9N9NSmartToggleSession.Phase.Closing, manager.SmartTogglePhaseForTest);
+            Assert.Equal(BluetoothSessionState.Draining, manager.SessionStateForTest);
+            Assert.Equal(new byte[] { 0x60, 0x00 }, closedSessions.ToArray());
+        }
+        finally
+        {
+            releaseClose.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task DirectAudioStart_LongHold_StopsWithoutReopen()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        var reopenPackets = new ConcurrentQueue<byte[]>();
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenPackets.Enqueue(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+        var closedTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            closedTcs.TrySetResult(session);
+            return Task.CompletedTask;
+        };
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x61]);
+        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.PhysicalPressed, manager.SmartTogglePhaseForTest);
+
+        // Held >= 700ms (3781ms): must NOT reopen
+        now = 4781;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+        Assert.Empty(reopenPackets);
+        Assert.Equal((byte)0x61, await closedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
+    public async Task DirectAudioStart_HoldToTalkMode_StopsImmediatelyOnShortRelease()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager(
+            "Chromecast Remote",
+            () => now,
+            voiceButtonMode: G9N9NVoiceButtonMode.HoldToTalk);
+        var reopenPackets = new ConcurrentQueue<byte[]>();
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenPackets.Enqueue(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+        var closedTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            closedTcs.TrySetResult(session);
+            return Task.CompletedTask;
+        };
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x5F]);
+        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+
+        now = 1282;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+        Assert.Empty(reopenPackets);
+        Assert.Equal((byte)0x5F, await closedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+    }
+
+    [Theory]
+    [InlineData("T1-Remote", RemoteModelType.T1Remote)]
+    [InlineData("小米蓝牙语音遥控器", RemoteModelType.XiaomiRC003)]
+    public async Task DirectAudioStart_NonSmartToggleRemotes_AreUnaffected(string deviceName, RemoteModelType expectedModel)
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager(deviceName, () => now);
+        var reopenPackets = new ConcurrentQueue<byte[]>();
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenPackets.Enqueue(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+        var closedTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            closedTcs.TrySetResult(session);
+            return Task.CompletedTask;
+        };
+
+        Assert.Equal(expectedModel, RemoteCatalog.DetectModelTypeByName(deviceName));
+        Assert.False(manager.IsSmartToggleEligible());
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x5F]);
+        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+
+        now = 1250;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+        Assert.Empty(reopenPackets);
+        Assert.Equal((byte)0x5F, await closedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
+    public void DirectAudioStart_OnRequestInteraction0x00_DoesNotArmSmartToggle()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
+        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+    }
+
+    [Fact]
+    public async Task StartSearchThenAudioStart_UsesActualAudioStartTimeForThreshold()
+    {
+        // 1. Short tap with 400ms BLE RTT: 0x08 at 1000, AudioStart at 1400, AudioStop at 1900 (500ms audio, 900ms since 0x08) -> reopens
+        long now = 1000;
+        using (var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now))
+        {
+            var reopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            manager.SendReopenPacketHandlerForTest = packet =>
+            {
+                reopenTcs.TrySetResult(packet);
+                return Task.FromResult(GattCommunicationStatus.Success);
+            };
+
+            manager.HandleControlPacketForTest([ATVVProtocol.OpcodeStartSearch]);
+            Assert.Equal(G9N9NSmartToggleSession.Phase.PhysicalPressed, manager.SmartTogglePhaseForTest);
+
+            manager.SetSessionStateForTest(BluetoothSessionState.Opening);
+            var openingTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            typeof(WinRtBluetoothManager).GetField("_audioStartTcs",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(manager, openingTcs);
+
+            now = 1400;
+            manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x24]);
+            Assert.True(await openingTcs.Task.WaitAsync(TimeSpan.FromSeconds(1)));
+            Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+
+            now = 1900;
+            manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+            Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
+            Assert.Equal(new byte[] { 0x0C, 0x00 }, await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        }
+
+        // 2. Long hold with 400ms BLE RTT: 0x08 at 1000, AudioStart at 1400, AudioStop at 2150 (750ms audio) -> does NOT reopen
+        now = 1000;
+        using (var managerLong = CreateReadyBluetoothManager("Chromecast Remote", () => now))
+        {
+            var reopenPackets = new ConcurrentQueue<byte[]>();
+            managerLong.SendReopenPacketHandlerForTest = packet =>
+            {
+                reopenPackets.Enqueue(packet);
+                return Task.FromResult(GattCommunicationStatus.Success);
+            };
+            var closedTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
+            managerLong.SendClosePacketHandlerForTest = session =>
+            {
+                closedTcs.TrySetResult(session);
+                return Task.CompletedTask;
+            };
+
+            managerLong.HandleControlPacketForTest([ATVVProtocol.OpcodeStartSearch]);
+            managerLong.SetSessionStateForTest(BluetoothSessionState.Opening);
+            var openingTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            typeof(WinRtBluetoothManager).GetField("_audioStartTcs",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(managerLong, openingTcs);
+
+            now = 1400;
+            managerLong.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x25]);
+            Assert.True(await openingTcs.Task.WaitAsync(TimeSpan.FromSeconds(1)));
+
+            now = 2150;
+            managerLong.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+            Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, managerLong.SmartTogglePhaseForTest);
+            Assert.Empty(reopenPackets);
+            Assert.Equal((byte)0x25, await closedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
         }
     }
 }

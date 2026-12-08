@@ -52,6 +52,11 @@ public static class ATVVProtocol
     public const byte OpcodeMicrophoneClose = 0x0D;
     public const byte OpcodeMicrophoneExtend = 0x0E;
 
+    // Interaction models in AUDIO_START (0x04)
+    public const byte InteractionOnRequest = 0x00;
+    public const byte InteractionPushToTalk = 0x01;
+    public const byte InteractionHoldToTalk = 0x03;
+
     public static byte[] BuildGetCapabilities(ushort version = 0x0100)
     {
         return new byte[] { OpcodeGetCapabilities, 0x01, 0x00, 0x00, 0x03, 0x03 };

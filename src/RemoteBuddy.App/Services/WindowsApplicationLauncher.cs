@@ -83,9 +83,11 @@ internal static class WindowsApplicationLauncher
                 [
                     @"%LocalAppData%\Programs\DeepSeek\DeepSeek.exe"
                 ]),
+            // WorkBuddy.exe is only the launcher; the foreground window belongs to
+            // versions\<version>\WorkBuddy-app.exe, reported as process WorkBuddy-app.
             [PresetApplication.WorkBuddy] = new(
-                ["WorkBuddy"],
-                ["WorkBuddy.exe"],
+                ["WorkBuddy-app", "WorkBuddy"],
+                ["WorkBuddy-app.exe", "WorkBuddy.exe"],
                 [
                     @"%LocalAppData%\Programs\WorkBuddy\WorkBuddy.exe",
                     @"%ProgramFiles%\WorkBuddy\WorkBuddy.exe"
@@ -157,6 +159,9 @@ internal static class WindowsApplicationLauncher
     private static readonly object CacheLock = new();
     private static HashSet<PresetApplication>? _cachedInstalled;
     private static DateTime _cacheTimestampUtc;
+
+    internal static IReadOnlyList<string> GetPresetProcessNames(PresetApplication app) =>
+        PresetSpecs.TryGetValue(app, out var spec) ? spec.ProcessNames : [];
 
     public static IReadOnlySet<PresetApplication> DetectInstalledPresetApplications(bool forceRefresh = false)
     {

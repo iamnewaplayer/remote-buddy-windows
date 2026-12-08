@@ -357,6 +357,150 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void AppIntegration_RecognizesWorkBuddyAppProcess()
+    {
+        // WorkBuddy.exe in the install root is only a launcher; the window that
+        // actually takes foreground belongs to versions\<version>\WorkBuddy-app.exe.
+        Assert.Equal("workbuddy", AppComposerFocus.GetIntegrationId("WorkBuddy-app"));
+        Assert.Equal("workbuddy", AppComposerFocus.GetIntegrationId("workbuddy-app"));
+        Assert.Equal("workbuddy", AppComposerFocus.GetIntegrationId("WorkBuddy"));
+        var processNames = WindowsApplicationLauncher.GetPresetProcessNames(PresetApplication.WorkBuddy);
+        Assert.Contains("WorkBuddy-app", processNames);
+        Assert.Contains("WorkBuddy", processNames);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
+    [Fact]
+    public void NativeUiAutomation_CreatesUia3ClientAndReadsDesktopBounds()
+    {
+        var uia = NativeUiAutomation.Create(connectionTimeoutMs: 200, transactionTimeoutMs: 350);
+        var cache = uia.CreateCacheRequest();
+        cache.TreeScope = UiaIds.TreeScopeElement;
+        cache.AutomationElementMode = UiaIds.AutomationElementModeFull;
+        cache.AddProperty(UiaIds.PropertyControlType);
+        cache.AddProperty(UiaIds.PropertyBoundingRectangle);
+
+        var editCond = uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeEdit);
+        var enabledCond = uia.CreatePropertyCondition(UiaIds.PropertyIsEnabled, true);
+        var andCond = uia.CreateAndCondition(editCond, enabledCond);
+        var orCond = uia.CreateOrCondition(editCond, andCond);
+        Assert.NotNull(orCond);
+
+        var root = uia.GetRootElementBuildCache(cache);
+        Assert.NotEqual(0, root.CurrentControlType);
+        Assert.NotEqual(0, root.CachedControlType);
+
+        var currentRect = root.CurrentBoundingRectangle;
+        var cachedRect = root.CachedBoundingRectangle;
+        Assert.True(currentRect.Right >= currentRect.Left && currentRect.Bottom >= currentRect.Top);
+        if (GetSystemMetrics(0) > 0 && GetSystemMetrics(1) > 0)
+        {
+            Assert.True(currentRect.Width > 0 && currentRect.Height > 0);
+        }
+        Assert.Equal(currentRect.Left, cachedRect.Left);
+        Assert.Equal(currentRect.Top, cachedRect.Top);
+        Assert.Equal(currentRect.Right, cachedRect.Right);
+        Assert.Equal(currentRect.Bottom, cachedRect.Bottom);
+    }
+
+    [Fact]
+    public void AppIntegration_WorkBuddyCandidateSelectionPrefersExplicitThenButtonThenBottom()
+    {
+        var explicitWins = AppComposerFocus.SelectWorkBuddyCandidateIndex(
+        [
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: true, Width: 1298, Bottom: 1400),
+            new AppComposerFocus.WorkBuddyEditCandidate(1, HasExplicitScore: true, HasComposerButton: false, Width: 1298, Bottom: 800)
+        ], windowTop: 0, windowHeight: 1516);
+        Assert.Equal(1, explicitWins);
+
+        var buttonWins = AppComposerFocus.SelectWorkBuddyCandidateIndex(
+        [
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: false, Width: 1298, Bottom: 1400),
+            new AppComposerFocus.WorkBuddyEditCandidate(1, HasExplicitScore: false, HasComposerButton: true, Width: 1298, Bottom: 1000)
+        ], windowTop: 0, windowHeight: 1516);
+        Assert.Equal(1, buttonWins);
+
+        var bottomWins = AppComposerFocus.SelectWorkBuddyCandidateIndex(
+        [
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: false, Width: 1298, Bottom: 900),
+            new AppComposerFocus.WorkBuddyEditCandidate(1, HasExplicitScore: false, HasComposerButton: false, Width: 1298, Bottom: 1350)
+        ], windowTop: 0, windowHeight: 1516);
+        Assert.Equal(1, bottomWins);
+
+        var rejectsTopOrNarrow = AppComposerFocus.SelectWorkBuddyCandidateIndex(
+        [
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: false, Width: 1298, Bottom: 200),
+            new AppComposerFocus.WorkBuddyEditCandidate(1, HasExplicitScore: false, HasComposerButton: false, Width: 100, Bottom: 1350)
+        ], windowTop: 0, windowHeight: 1516);
+        Assert.Equal(-1, rejectsTopOrNarrow);
+
+        var rejectsMissingWindowBounds = AppComposerFocus.SelectWorkBuddyCandidateIndex(
+        [
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: false, Width: 1298, Bottom: 1350)
+        ], windowTop: 0, windowHeight: 0);
+        Assert.Equal(-1, rejectsMissingWindowBounds);
+
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["语音输入 Ctrl+D 或长按 Alt"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["Voice input Ctrl+D"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["发送"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["Send message"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["停止"]));
+        Assert.True(AppComposerFocus.HasWorkBuddyComposerButton(["Stop generating"]));
+        Assert.False(AppComposerFocus.HasWorkBuddyComposerButton(["搜索", "新建任务"]));
+    }
+
+    [Fact]
+    public void AppIntegration_TryComputeClickPointValidatesBounds()
+    {
+        Assert.True(AppComposerFocus.TryComputeClickPoint(938, 1245, 1298, 113, out int x, out int y));
+        Assert.Equal(1587, x);
+        Assert.Equal(1302, y);
+
+        Assert.False(AppComposerFocus.TryComputeClickPoint(100, 100, 3, 20, out _, out _));
+        Assert.False(AppComposerFocus.TryComputeClickPoint(100, 100, 20, 3, out _, out _));
+        Assert.False(AppComposerFocus.TryComputeClickPoint(double.NaN, 100, 100, 40, out _, out _));
+        Assert.False(AppComposerFocus.TryComputeClickPoint(100, 100, double.PositiveInfinity, 40, out _, out _));
+    }
+
+    [Fact]
+    public void AppIntegration_MatchesChatGptCodexComposerAndButtons()
+    {
+        Assert.True(AppComposerFocus.ComposerScore("chatgpt", "", "随心输入") > 0);
+        Assert.True(AppComposerFocus.ComposerScore("chatgpt", "", "Ask Codex anything") > 0);
+        Assert.Equal(0, AppComposerFocus.ComposerScore("chatgpt", "", "Type here"));
+
+        Assert.True(AppComposerFocus.HasChatGptComposerButtons(["听写", "发送"]));
+        Assert.True(AppComposerFocus.HasChatGptComposerButtons(["Dictate", "Stop"]));
+        Assert.False(AppComposerFocus.HasChatGptComposerButtons(["发送"]));
+        Assert.False(AppComposerFocus.HasChatGptComposerButtons(["听写"]));
+
+        Assert.Equal(-1, AppComposerFocus.SelectChatGptFallbackEditIndex(
+        [
+            new AppComposerFocus.ChatGptEditCandidate(0, HasComposerButtons: false, Width: 1000, Bottom: 200),
+            new AppComposerFocus.ChatGptEditCandidate(1, HasComposerButtons: false, Width: 100, Bottom: 1400)
+        ], windowTop: 0, windowHeight: 1516));
+
+        Assert.Equal(1, AppComposerFocus.SelectChatGptFallbackEditIndex(
+        [
+            new AppComposerFocus.ChatGptEditCandidate(0, HasComposerButtons: false, Width: 1000, Bottom: 200),
+            new AppComposerFocus.ChatGptEditCandidate(1, HasComposerButtons: false, Width: 1247, Bottom: 1413)
+        ], windowTop: 0, windowHeight: 1516));
+
+        Assert.Equal(0, AppComposerFocus.SelectChatGptFallbackEditIndex(
+        [
+            new AppComposerFocus.ChatGptEditCandidate(0, HasComposerButtons: true, Width: 1247, Bottom: 1300),
+            new AppComposerFocus.ChatGptEditCandidate(1, HasComposerButtons: false, Width: 1247, Bottom: 1450)
+        ], windowTop: 0, windowHeight: 1516));
+
+        Assert.Equal(-1, AppComposerFocus.SelectChatGptFallbackEditIndex(
+        [
+            new AppComposerFocus.ChatGptEditCandidate(0, HasComposerButtons: false, Width: 1247, Bottom: 1413)
+        ], windowTop: 0, windowHeight: 0));
+    }
+
+    [Fact]
     public void MainViewModel_InitialState_LoadsConfigAndDefaults()
     {
         string path = Path.Combine(Path.GetTempPath(), $"vib-mvm-{Guid.NewGuid():N}.json");

@@ -37,6 +37,14 @@ internal sealed class AppComposerFocus : IAppComposerFocus
     private const uint UiaTransactionTimeoutMs = 350;
     private const int MaximumElements = 180;
     private const int MaxCachedWindows = 16;
+    private const int MaxColdStartRetries = 2;
+    private const int ColdStartRetryDelayMs = 60;
+    private const int ColdStartMinimumRemainingMs = 80;
+    private const int AdjacentButtonHorizontalMarginPx = 160;
+    private const int AdjacentButtonVerticalBelowMarginPx = 160;
+    private const int AdjacentButtonVerticalAboveMarginPx = 60;
+    private const int MaxComposerButtonsToInspect = 200;
+    private const int LeadingButtonsToInspectWhenTruncated = 40;
     private int _findingComposer;
     private readonly object _cacheLock = new();
     private readonly Dictionary<(nint Window, uint ProcessId), (IUIAutomationElement Element, string IntegrationId)> _composerCache = new();
@@ -158,7 +166,18 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         var root = uia.ElementFromHandle(target.Window);
         var fullCondition = BuildEnabledOnscreenInputCondition(uia, profile.ScanControlKinds);
         var candidates = root.FindAllBuildCache(UiaIds.TreeScopeDescendants, fullCondition, candidateCacheRequest);
-        AppLogger.Info($"Application integration input controls: app={target.IntegrationId}, candidates={candidates.Length}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
+        int scanRetries = 0;
+        while (candidates.Length == 0 &&
+               scanRetries < MaxColdStartRetries &&
+               elapsed.ElapsedMilliseconds + ColdStartRetryDelayMs + ColdStartMinimumRemainingMs <= FocusTimeout.TotalMilliseconds)
+        {
+            if (CheckTarget() is { } beforeRetry) return beforeRetry;
+            Thread.Sleep(ColdStartRetryDelayMs);
+            if (CheckTarget() is { } afterRetryWait) return afterRetryWait;
+            candidates = root.FindAllBuildCache(UiaIds.TreeScopeDescendants, fullCondition, candidateCacheRequest);
+            scanRetries++;
+        }
+        AppLogger.Info($"Application integration input controls: app={target.IntegrationId}, candidates={candidates.Length}, retries={scanRetries}, elapsedMs={elapsed.ElapsedMilliseconds}", "AppComposerFocus");
 
         double maxContainerHeight = GetMaxComposerContainerHeight(target.Window);
         var composer = SelectComposerFromCollection(
@@ -224,6 +243,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         cache.TreeScope = UiaIds.TreeScopeElement;
         cache.AutomationElementMode = UiaIds.AutomationElementModeNone;
         cache.AddProperty(UiaIds.PropertyName);
+        cache.AddProperty(UiaIds.PropertyBoundingRectangle);
         return cache;
     }
 
@@ -345,7 +365,7 @@ internal sealed class AppComposerFocus : IAppComposerFocus
                 if (logCandidates && matchingControls <= 4)
                 {
                     AppLogger.Info(
-                        $"Application integration candidate: app={target.IntegrationId}, type=ControlType.Edit, focusable={element.CachedIsKeyboardFocusable != 0}, explicit={explicitScore > 0}",
+                        $"Application integration candidate: app={target.IntegrationId}, type=ControlType.Edit, focusable={element.CachedIsKeyboardFocusable != 0}, explicit={explicitScore > 0}, width={bounds.Width}, bottom={bottom}",
                         "AppComposerFocus");
                 }
             }
@@ -923,6 +943,20 @@ internal sealed class AppComposerFocus : IAppComposerFocus
             ? (rect.Bottom - rect.Top) * 0.45
             : 360;
 
+    internal static bool IsButtonAdjacentToEditor(NativeRect editorBounds, NativeRect buttonBounds)
+    {
+        if (editorBounds.IsEmpty || buttonBounds.IsEmpty)
+            return false;
+
+        bool horizontallyNear =
+            buttonBounds.Right >= editorBounds.Left - AdjacentButtonHorizontalMarginPx &&
+            buttonBounds.Left <= editorBounds.Right + AdjacentButtonHorizontalMarginPx;
+        bool verticallyNear =
+            buttonBounds.Top <= editorBounds.Bottom + AdjacentButtonVerticalBelowMarginPx &&
+            buttonBounds.Bottom >= editorBounds.Top - AdjacentButtonVerticalAboveMarginPx;
+        return horizontallyNear && verticallyNear;
+    }
+
     private static bool HasComposerControls(
         IUIAutomation uia,
         IUIAutomationElement editor,
@@ -931,8 +965,9 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         double maxContainerHeight,
         ComposerAdjacentButtonMode mode)
     {
+        var editorBounds = editor.CachedBoundingRectangle;
         var container = editor;
-        for (int depth = 0; depth < 2; depth++)
+        for (int depth = 0; depth < 4; depth++)
         {
             container = walker.GetParentElement(container);
             if (container == null) return false;
@@ -942,14 +977,21 @@ internal sealed class AppComposerFocus : IAppComposerFocus
                 return false;
 
             var bounds = container.CurrentBoundingRectangle;
-            if (bounds.IsEmpty || bounds.Height <= 0 || bounds.Height > maxContainerHeight)
+            if (bounds.IsEmpty || bounds.Height <= 0)
                 return false;
 
-            if (ContainsComposerButtons(uia, container, UiaIds.TreeScopeChildren, buttonNameCacheRequest, mode) ||
-                ContainsComposerButtons(uia, container, UiaIds.TreeScopeDescendants, buttonNameCacheRequest, mode))
+            // Chromium flattens intermediate wrapper divs in ControlView, so the
+            // nearest ancestor can be a tall content pane; filter by button proximity
+            // in that case rather than walking into unrelated sidebar/chat regions.
+            bool requireProximity = bounds.Height > maxContainerHeight;
+            if (ContainsComposerButtons(uia, container, UiaIds.TreeScopeChildren, buttonNameCacheRequest, mode, editorBounds, requireProximity) ||
+                ContainsComposerButtons(uia, container, UiaIds.TreeScopeDescendants, buttonNameCacheRequest, mode, editorBounds, requireProximity))
             {
                 return true;
             }
+
+            if (requireProximity)
+                return false;
         }
         return false;
     }
@@ -959,16 +1001,38 @@ internal sealed class AppComposerFocus : IAppComposerFocus
         IUIAutomationElement container,
         int scope,
         IUIAutomationCacheRequest buttonNameCacheRequest,
-        ComposerAdjacentButtonMode mode)
+        ComposerAdjacentButtonMode mode,
+        NativeRect editorBounds,
+        bool requireProximity)
     {
         var buttonCond = uia.CreatePropertyCondition(UiaIds.PropertyControlType, UiaIds.ControlTypeButton);
         var buttons = container.FindAllBuildCache(scope, buttonCond, buttonNameCacheRequest);
-        int count = Math.Min(buttons.Length, 40);
-        var names = new List<string>(count);
-        for (int i = 0; i < count; i++)
+        int total = buttons.Length;
+        var names = new List<string>(Math.Min(total, MaxComposerButtonsToInspect));
+
+        void CollectButton(int index)
         {
-            names.Add(buttons.GetElement(i).CachedName ?? string.Empty);
+            var button = buttons.GetElement(index);
+            if (!requireProximity || IsButtonAdjacentToEditor(editorBounds, button.CachedBoundingRectangle))
+            {
+                names.Add(button.CachedName ?? string.Empty);
+            }
         }
+
+        if (total <= MaxComposerButtonsToInspect)
+        {
+            for (int i = 0; i < total; i++)
+                CollectButton(i);
+        }
+        else
+        {
+            for (int i = 0; i < LeadingButtonsToInspectWhenTruncated; i++)
+                CollectButton(i);
+            int tailStart = total - (MaxComposerButtonsToInspect - LeadingButtonsToInspectWhenTruncated);
+            for (int i = tailStart; i < total; i++)
+                CollectButton(i);
+        }
+
         return AppIntegrationCatalog.MatchesAdjacentButtons(mode, names);
     }
 

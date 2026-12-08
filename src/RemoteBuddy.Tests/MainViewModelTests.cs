@@ -443,6 +443,18 @@ public class MainViewModelTests
         ], windowTop: 0, windowHeight: 0);
         Assert.Equal(-1, rejectsMissingWindowBounds);
 
+        var upperHalfNewSessionWithButtonWins = AppComposerFocus.SelectWorkBuddyCandidateIndex(
+        [
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: true, Width: 1317, Bottom: 675)
+        ], windowTop: 0, windowHeight: 1516);
+        Assert.Equal(0, upperHalfNewSessionWithButtonWins);
+
+        var upperHalfNewSessionWithoutButtonRejects = AppComposerFocus.SelectWorkBuddyCandidateIndex(
+        [
+            new AppComposerFocus.WorkBuddyEditCandidate(0, HasExplicitScore: false, HasComposerButton: false, Width: 1317, Bottom: 675)
+        ], windowTop: 0, windowHeight: 1516);
+        Assert.Equal(-1, upperHalfNewSessionWithoutButtonRejects);
+
         Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["语音输入 Ctrl+D 或长按 Alt"]));
         Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["Voice input Ctrl+D"]));
         Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["发送"]));
@@ -450,6 +462,34 @@ public class MainViewModelTests
         Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["停止"]));
         Assert.True(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["Stop generating"]));
         Assert.False(AppIntegrationCatalog.MatchesAdjacentButtons(ComposerAdjacentButtonMode.AnyComposerButton, ["搜索", "新建任务"]));
+    }
+
+    [Fact]
+    public void AppIntegration_IsButtonAdjacentToEditorMatchesNearbyAndRejectsDistant()
+    {
+        var workBuddyEdit = new NativeRect { Left = 915, Top = 528, Right = 2232, Bottom = 675 };
+        var workBuddyVoice = new NativeRect { Left = 2136, Top = 696, Right = 2193, Bottom = 753 };
+        var workBuddySend = new NativeRect { Left = 2206, Top = 695, Right = 2265, Bottom = 754 };
+        Assert.True(AppComposerFocus.IsButtonAdjacentToEditor(workBuddyEdit, workBuddyVoice));
+        Assert.True(AppComposerFocus.IsButtonAdjacentToEditor(workBuddyEdit, workBuddySend));
+
+        var deepSeekEdit = new NativeRect { Left = 829, Top = 795, Right = 2204, Bottom = 887 };
+        var deepSeekSend = new NativeRect { Left = 2136, Top = 907, Right = 2197, Bottom = 968 };
+        Assert.True(AppComposerFocus.IsButtonAdjacentToEditor(deepSeekEdit, deepSeekSend));
+
+        var inlineEdit = new NativeRect { Left = 500, Top = 1300, Right = 1800, Bottom = 1360 };
+        var inlineSend = new NativeRect { Left = 1812, Top = 1305, Right = 1860, Bottom = 1355 };
+        Assert.True(AppComposerFocus.IsButtonAdjacentToEditor(inlineEdit, inlineSend));
+
+        var deepSeekSidebarSearch = new NativeRect { Left = 362, Top = 455, Right = 370, Bottom = 490 };
+        Assert.False(AppComposerFocus.IsButtonAdjacentToEditor(deepSeekSidebarSearch, deepSeekSend));
+
+        var distantTopEdit = new NativeRect { Left = 700, Top = 100, Right = 1500, Bottom = 140 };
+        var distantBottomSend = new NativeRect { Left = 2200, Top = 1400, Right = 2260, Bottom = 1460 };
+        Assert.False(AppComposerFocus.IsButtonAdjacentToEditor(distantTopEdit, distantBottomSend));
+
+        Assert.False(AppComposerFocus.IsButtonAdjacentToEditor(default, workBuddySend));
+        Assert.False(AppComposerFocus.IsButtonAdjacentToEditor(workBuddyEdit, default));
     }
 
     [Fact]

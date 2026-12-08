@@ -14,15 +14,21 @@ public sealed class DeepSeekIntegration : AppIntegrationDefinition
 
     public override AppLaunchSpec Launch { get; } = new(
         ProcessNames: ["DeepSeek", "DeepSeek Harness"],
-        ExecutableNames: ["DeepSeek.exe"],
+        ExecutableNames: ["DeepSeek Harness.exe", "DeepSeek.exe"],
         CandidatePaths:
         [
+            @"%LocalAppData%\Programs\DeepSeek Harness\DeepSeek Harness.exe",
             @"%LocalAppData%\Programs\DeepSeek\DeepSeek.exe"
         ]);
 
     public override ComposerFocusProfile Focus { get; } = new()
     {
+        ScanControlKinds = [ComposerControlKind.Edit],
         ExactLabels = ["messagedeepseek", "给deepseek发送消息"],
-        LabelPrefixes = ["描述你想要构建的内容"]
+        LabelPrefixes = ["描述你想要构建的内容", "describewhatyouwanttobuild"],
+        AdjacentButtonMode = ComposerAdjacentButtonMode.AnyComposerButton,
+        AllowLowerHalfWideFallback = true,
+        FallbackControlKinds = [ComposerControlKind.Edit],
+        PreferStructuralEditRanking = true
     };
 }

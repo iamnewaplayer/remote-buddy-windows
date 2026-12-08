@@ -111,5 +111,17 @@ public class AppIntegrationCatalogTests
         Assert.True(workbuddy.MatchesAdjacentButtons(["发送"]));
         Assert.True(workbuddy.MatchesAdjacentButtons(["语音输入"]));
         Assert.False(workbuddy.MatchesAdjacentButtons(["新建任务"]));
+
+        Assert.True(AppIntegrationCatalog.TryGetById("deepseek", out var deepseek));
+        Assert.True(deepseek.MatchesAdjacentButtons(["发送消息"]));
+        Assert.True(deepseek.MatchesAdjacentButtons(["Send message"]));
+        Assert.False(deepseek.MatchesAdjacentButtons(["新建会话"]));
+        Assert.Equal(ComposerAdjacentButtonMode.AnyComposerButton, deepseek.Focus.AdjacentButtonMode);
+        Assert.True(deepseek.Focus.AllowLowerHalfWideFallback);
+        Assert.True(deepseek.Focus.PreferStructuralEditRanking);
+        Assert.Contains(ComposerControlKind.Edit, deepseek.Focus.ScanControlKinds);
+        Assert.True(AppIntegrationCatalog.ScoreComposer("deepseek", "", "Describe what you want to build...") > 0);
+        Assert.Contains("DeepSeek Harness.exe", deepseek.Launch.ExecutableNames);
+        Assert.Contains("DeepSeek.exe", deepseek.Launch.ExecutableNames);
     }
 }

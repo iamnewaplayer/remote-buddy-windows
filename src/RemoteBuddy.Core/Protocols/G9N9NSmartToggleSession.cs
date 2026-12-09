@@ -16,6 +16,7 @@ public sealed class G9N9NSmartToggleSession
     public const long HoldThresholdMs = 700;
     public const double ReopenTimeoutSeconds = 5.0;
     public const long ReopenTimeoutMs = 5000;
+    public const long SegmentRolloverIntervalMs = 55_000;
 
     public enum Phase
     {
@@ -23,6 +24,7 @@ public sealed class G9N9NSmartToggleSession
         PhysicalPressed,
         AwaitingReopen,
         HandsFreeActive,
+        RollingOverSegment,
         Closing
     }
 
@@ -49,6 +51,7 @@ public sealed class G9N9NSmartToggleSession
     public bool IsActive { get { lock (_lock) return _currentPhase != Phase.Idle; } }
     public bool IsAwaitingReopen { get { lock (_lock) return _currentPhase == Phase.AwaitingReopen; } }
     public bool IsHandsFreeActive { get { lock (_lock) return _currentPhase == Phase.HandsFreeActive; } }
+    public bool IsRollingOverSegment { get { lock (_lock) return _currentPhase == Phase.RollingOverSegment; } }
     public bool IsClosing { get { lock (_lock) return _currentPhase == Phase.Closing; } }
 
     public bool IsAwaitingReopenWithPendingPreparationRelease
@@ -166,6 +169,30 @@ public sealed class G9N9NSmartToggleSession
         }
     }
 
+    public ulong? EnterSegmentRollover()
+    {
+        lock (_lock)
+        {
+            if (_currentPhase != Phase.HandsFreeActive) return null;
+            _generation++;
+            _currentPhase = Phase.RollingOverSegment;
+            return _generation;
+        }
+    }
+
+    public bool TryBeginReopenOnSegmentRolloverStop(out ulong generation)
+    {
+        lock (_lock)
+        {
+            generation = _generation;
+            if (_currentPhase != Phase.RollingOverSegment) return false;
+            _generation++;
+            _currentPhase = Phase.AwaitingReopen;
+            generation = _generation;
+            return true;
+        }
+    }
+
     public bool ShouldStopOnRemoteOpenRequest()
     {
         lock (_lock)
@@ -173,7 +200,7 @@ public sealed class G9N9NSmartToggleSession
             return _currentPhase switch
             {
                 Phase.PhysicalPressed => _physicalReleasedAtMs.HasValue,
-                Phase.AwaitingReopen or Phase.HandsFreeActive or Phase.Closing => true,
+                Phase.AwaitingReopen or Phase.HandsFreeActive or Phase.RollingOverSegment or Phase.Closing => true,
                 _ => false
             };
         }
@@ -186,7 +213,7 @@ public sealed class G9N9NSmartToggleSession
             return _currentPhase switch
             {
                 Phase.Closing => true,
-                Phase.HandsFreeActive =>
+                Phase.HandsFreeActive or Phase.RollingOverSegment =>
                     interaction == ATVVProtocol.InteractionHoldToTalk ||
                     (activeSessionId.HasValue && incomingSessionId.HasValue && incomingSessionId.Value != activeSessionId.Value),
                 Phase.AwaitingReopen => interaction == ATVVProtocol.InteractionHoldToTalk,
@@ -205,6 +232,7 @@ public sealed class G9N9NSmartToggleSession
                 case Phase.PhysicalPressed when _physicalReleasedAtMs.HasValue:
                 case Phase.AwaitingReopen:
                 case Phase.HandsFreeActive:
+                case Phase.RollingOverSegment:
                     _generation++;
                     _currentPhase = Phase.Closing;
                     return _generation;

@@ -12,17 +12,20 @@ namespace RemoteBuddy.App.ViewModels;
 
 public partial class MainViewModel
 {
-    private sealed record PendingVoiceShortcut(string? Shortcut);
+    private sealed record PendingVoiceShortcut(VoiceShortcutState TargetState, ulong ResetGeneration);
 
-    private string? _temporaryVoiceShortcut;
+    private VoiceShortcutState _voiceShortcutState = VoiceShortcutState.Primary;
+    private ulong _voiceShortcutResetGeneration;
     private PendingVoiceShortcut? _pendingTemporaryVoiceShortcut;
     private DispatcherTimer? _temporaryVoiceShortcutTimer;
 
+    public VoiceShortcutState VoiceShortcutState => _voiceShortcutState;
+
     public string? TemporaryVoiceShortcutStatus => _pendingTemporaryVoiceShortcut is { } pending
-        ? pending.Shortcut is { } next
+        ? pending.TargetState.SecondaryShortcut is { } next
             ? AppLocalization.Format("TempVoice_PendingSet", next)
             : AppLocalization.Get("TempVoice_PendingRestore")
-        : _temporaryVoiceShortcut is { } active
+        : _voiceShortcutState.SecondaryShortcut is { } active
             ? AppLocalization.Format("TempVoice_Active", active)
             : null;
 
@@ -36,10 +39,11 @@ public partial class MainViewModel
             return;
         }
 
-        string? selected = _pendingTemporaryVoiceShortcut is { } pending ? pending.Shortcut : _temporaryVoiceShortcut;
-        bool matchesDefault = NativeInputSender.AreShortcutsEquivalent(shortcut, _configService.Current.InputTool.Shortcut);
-        string? next = matchesDefault || NativeInputSender.AreShortcutsEquivalent(shortcut, selected) ? null : shortcut;
-        if (next == _temporaryVoiceShortcut || NativeInputSender.AreShortcutsEquivalent(next, _temporaryVoiceShortcut))
+        string primaryShortcut = _configService.Current.InputTool.Shortcut;
+        var currentState = _pendingTemporaryVoiceShortcut is { } pending ? pending.TargetState : _voiceShortcutState;
+        bool matchesPrimary = NativeInputSender.AreShortcutsEquivalent(shortcut, primaryShortcut);
+        var nextState = currentState.Toggle(shortcut, primaryShortcut, NativeInputSender.AreShortcutsEquivalent);
+        if (nextState.EquivalentTo(_voiceShortcutState, NativeInputSender.AreShortcutsEquivalent))
         {
             bool cancelled = _pendingTemporaryVoiceShortcut != null;
             _pendingTemporaryVoiceShortcut = null;
@@ -47,12 +51,16 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(TemporaryVoiceShortcutStatus));
             if (cancelled)
                 ActionFeedbackCenter.RecordStatus(actionId, action, AppLocalization.Get("TempVoice_PendingCancelled"));
-            else if (matchesDefault)
+            else if (matchesPrimary)
                 ActionFeedbackCenter.RecordFailure(actionId, action, AppLocalization.Get("TempVoice_SameAsDefault"));
             return;
         }
 
-        _pendingTemporaryVoiceShortcut = new(next);
+        lock (_voiceLifecycleLock)
+        {
+            _pendingTemporaryVoiceShortcut = new(nextState, _voiceShortcutResetGeneration);
+        }
+
         ApplyPendingTemporaryVoiceShortcut();
         if (_pendingTemporaryVoiceShortcut == null) return;
 
@@ -75,31 +83,67 @@ public partial class MainViewModel
 
     private void ApplyPendingTemporaryVoiceShortcut()
     {
-        if (_pendingTemporaryVoiceShortcut is not { } pending || ActiveOnboardingVm != null) return;
+        if (ActiveOnboardingVm != null) return;
 
+        VoiceShortcutState appliedState;
+        bool droppedStale = false;
         lock (_voiceLifecycleLock)
         {
-            if (_liveVoiceToken != 0 || _activeVoiceSession != null || _bluetoothManager.IsStreaming ||
-                _bluetoothManager.SessionState != BluetoothSessionState.Idle) return;
+            if (_pendingTemporaryVoiceShortcut is not { } pending) return;
+            if (pending.ResetGeneration != _voiceShortcutResetGeneration)
+            {
+                _pendingTemporaryVoiceShortcut = null;
+                droppedStale = true;
+                appliedState = _voiceShortcutState;
+            }
+            else
+            {
+                if (_liveVoiceToken != 0 || _activeVoiceSession != null || _bluetoothManager.IsStreaming ||
+                    _bluetoothManager.SessionState != BluetoothSessionState.Idle) return;
 
-            _temporaryVoiceShortcut = pending.Shortcut;
-            _pendingTemporaryVoiceShortcut = null;
+                _voiceShortcutState = pending.TargetState;
+                _pendingTemporaryVoiceShortcut = null;
+                appliedState = _voiceShortcutState;
+            }
         }
 
         _temporaryVoiceShortcutTimer?.Stop();
+        if (droppedStale)
+        {
+            OnPropertyChanged(nameof(TemporaryVoiceShortcutStatus));
+            return;
+        }
+
         UpdateVoiceKeyGuard();
+        OnPropertyChanged(nameof(VoiceShortcutState));
         OnPropertyChanged(nameof(TemporaryVoiceShortcutStatus));
         ActionFeedbackCenter.RecordStatus(
             nameof(ButtonAction.TemporaryVoiceShortcut),
             ButtonActionCatalog.GetDisplayName(ButtonAction.TemporaryVoiceShortcut),
-            TemporaryVoiceShortcutStatus ?? AppLocalization.Format("TempVoice_Restored", _configService.Current.InputTool.Shortcut));
+            appliedState.IsSecondary
+                ? TemporaryVoiceShortcutStatus!
+                : AppLocalization.Format("TempVoice_Restored", _configService.Current.InputTool.Shortcut));
     }
 
-    private void ClearTemporaryVoiceShortcut()
+    internal void ResetVoiceShortcutToPrimary()
     {
-        _temporaryVoiceShortcut = null;
-        _pendingTemporaryVoiceShortcut = null;
+        bool changed;
+        bool hadSecondary;
+        lock (_voiceLifecycleLock)
+        {
+            _voiceShortcutResetGeneration++;
+            hadSecondary = _voiceShortcutState.IsSecondary;
+            changed = hadSecondary || _pendingTemporaryVoiceShortcut != null;
+            _voiceShortcutState = VoiceShortcutState.Primary;
+            _pendingTemporaryVoiceShortcut = null;
+        }
+
         _temporaryVoiceShortcutTimer?.Stop();
-        OnPropertyChanged(nameof(TemporaryVoiceShortcutStatus));
+        if (changed)
+        {
+            if (hadSecondary) UpdateVoiceKeyGuard();
+            OnPropertyChanged(nameof(VoiceShortcutState));
+            OnPropertyChanged(nameof(TemporaryVoiceShortcutStatus));
+        }
     }
 }

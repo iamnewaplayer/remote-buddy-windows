@@ -324,6 +324,87 @@ public class NewRemoteProbeTests
     }
 
     [Fact]
+    public void HidEventAllZeroReleaseDoesNotMarkButtonCaptured()
+    {
+        var keyDown = new NewRemoteProbeHidEventSample(10, "raw_input", "keyboard", 0xFF, VirtualKey: 0x0D, IsKeyDown: true, KeyName: "Enter");
+        Assert.False(keyDown.IsAllZeroRelease);
+        Assert.True(keyDown.ShouldMarkButtonCaptured);
+
+        var keyUp = new NewRemoteProbeHidEventSample(20, "raw_input", "keyboard", 0xFF, VirtualKey: 0x0D, IsKeyDown: false, KeyName: "Enter");
+        Assert.True(keyUp.IsAllZeroRelease);
+        Assert.False(keyUp.ShouldMarkButtonCaptured);
+
+        var zeroNoId = new NewRemoteProbeHidEventSample(30, "direct_hid", "report", 0, 4, "00 00 00 00");
+        Assert.True(zeroNoId.IsAllZeroRelease);
+        Assert.False(zeroNoId.ShouldMarkButtonCaptured);
+
+        var zeroWithReportId = new NewRemoteProbeHidEventSample(40, "direct_hid", "report", 1, 3, "01 00 00");
+        Assert.True(zeroWithReportId.IsAllZeroRelease);
+        Assert.False(zeroWithReportId.ShouldMarkButtonCaptured);
+
+        var pressWithReportId = new NewRemoteProbeHidEventSample(50, "direct_hid", "report", 1, 3, "01 0C 00");
+        Assert.False(pressWithReportId.IsAllZeroRelease);
+        Assert.True(pressWithReportId.ShouldMarkButtonCaptured);
+    }
+
+    [Fact]
+    public void VoiceMicOpenProbe_GetFallbackCandidates_ExcludesPrimaryPayload()
+    {
+        byte[] v10Htt = [ATVVProtocol.OpcodeMicrophoneOpen, 0x03];
+        var fallbacksFromHtt = NewRemoteProbeVoiceMicOpenProbe.GetFallbackCandidates(0x0100, 0x02, v10Htt);
+        Assert.Equal(["legacy_codec_explicit", "v10_mode_ptt"], fallbacksFromHtt.Select(c => c.Label).ToArray());
+        Assert.Equal(new byte[] { 0x0C, 0x00, 0x02 }, fallbacksFromHtt[0].Payload);
+        Assert.Equal(new byte[] { 0x0C, 0x01 }, fallbacksFromHtt[1].Payload);
+
+        byte[] legacy = [ATVVProtocol.OpcodeMicrophoneOpen, 0x00, 0x02];
+        var fallbacksFromLegacy = NewRemoteProbeVoiceMicOpenProbe.GetFallbackCandidates(0x0004, 0x02, legacy);
+        Assert.Equal(["v10_mode_htt", "v10_mode_ptt"], fallbacksFromLegacy.Select(c => c.Label).ToArray());
+    }
+
+    [Fact]
+    public async Task ProbeViewModel_IgnoresAllZeroHidReleaseForStandardAndFreeformButtons()
+    {
+        var backend = new FakeNewRemoteProbeBackend();
+        var ble = new NewRemoteProbeBleCandidate("ble-1", 0x112233445566, "Test Remote", true, null, []);
+        var hid = new NewRemoteProbeHidCandidate("hid-1", "Test Remote", 0x18D1, 0x9451, 0x0110, 0x112233445566, null, "Bluetooth Low Energy", []);
+        backend.BleCandidates.Add(ble);
+        backend.HidCandidates.Add(hid);
+
+        using var vm = new NewRemoteProbeViewModel(backend, "v26.12.05.1", "x64");
+        await vm.StartSessionAsync();
+        await vm.NextStepAsync(); // ProbeBluetooth
+        await vm.NextStepAsync(); // CaptureStandardButtons
+
+        vm.HandleHidSample(new NewRemoteProbeHidEventSample(10, "direct_hid", "report", 1, 3, "01 00 00"));
+        Assert.Single(vm.StandardButtonItems[0].Record.HidEvents);
+        Assert.Equal(NewRemoteProbeButtonStatus.Pending, vm.StandardButtonItems[0].Status);
+
+        vm.HandleHidSample(new NewRemoteProbeHidEventSample(20, "direct_hid", "report", 1, 3, "01 41 00"));
+        Assert.Equal(NewRemoteProbeButtonStatus.Captured, vm.StandardButtonItems[0].Status);
+
+        foreach (var item in vm.StandardButtonItems.Skip(1))
+        {
+            vm.SelectButton(item);
+            vm.MarkActiveButtonNotPresent();
+        }
+
+        await vm.NextStepAsync(); // CaptureCustomButtons
+        vm.BeginFreeformCapture();
+        vm.FreeformButtonLabel = "ReleaseOnly";
+        vm.HandleHidSample(new NewRemoteProbeHidEventSample(30, "direct_hid", "report", 1, 3, "01 00 00"));
+        vm.CommitFreeformButton();
+        Assert.Single(vm.CustomButtonItems);
+        Assert.Equal(NewRemoteProbeButtonStatus.NoEvent, vm.CustomButtonItems[0].Status);
+
+        vm.BeginFreeformCapture();
+        vm.FreeformButtonLabel = "ValidPress";
+        vm.HandleHidSample(new NewRemoteProbeHidEventSample(40, "direct_hid", "report", 1, 3, "01 22 00"));
+        vm.CommitFreeformButton();
+        Assert.Equal(2, vm.CustomButtonItems.Count);
+        Assert.Equal(NewRemoteProbeButtonStatus.Captured, vm.CustomButtonItems[1].Status);
+    }
+
+    [Fact]
     public void NewRemoteProbeEtwCapture_BindsMarkerCapturesRawAndRedactedAndExcludesAudio()
     {
         var marker = Guid.Parse("11223344-5566-7788-99AA-BBCCDDEEFF00");

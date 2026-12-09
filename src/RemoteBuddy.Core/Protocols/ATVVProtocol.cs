@@ -57,16 +57,37 @@ public static class ATVVProtocol
     public const byte InteractionPushToTalk = 0x01;
     public const byte InteractionHoldToTalk = 0x03;
 
+    // Host-initiated MIC_OPEN capture-mode fallback & stream addressing (ATVV v1.0 / G9N9N A3 26.5)
+    public const int CaptureModeOpenFallbackDelayMs = 1000;
+    public const long HostOpenAnswerWindowMs = 250;
+    public const byte HostOpenedStreamId = 0x00;
+
+    /// <summary>
+    /// ATVV v1.0 <c>MIC_OPEN</c> (<c>0x0C</c>) mode byte.
+    /// <list type="bullet">
+    ///   <item><description><see cref="Playback"/> (<c>0x00</c>): standard on-request host open used by most ATVV v1.0 remotes.</description></item>
+    ///   <item><description><see cref="Capture"/> (<c>0x01</c>): capture/PTT mode byte required by G9N9N A3 / 26.5 when <c>0x00</c> goes unanswered (logged as <c>v10_mode_ptt</c> in the new-remote probe).</description></item>
+    /// </list>
+    /// </summary>
+    public enum MicrophoneMode : byte
+    {
+        Playback = 0x00,
+        Capture = 0x01
+    }
+
     public static byte[] BuildGetCapabilities(ushort version = 0x0100)
     {
         return new byte[] { OpcodeGetCapabilities, 0x01, 0x00, 0x00, 0x03, 0x03 };
     }
 
-    public static byte[] BuildMicrophoneOpen(ushort version = 0x0100, byte codec = 0x02)
+    public static byte[] BuildMicrophoneOpen(
+        ushort version = 0x0100,
+        byte codec = 0x02,
+        MicrophoneMode mode = MicrophoneMode.Playback)
     {
         if (version >= 0x0100)
         {
-            return new byte[] { OpcodeMicrophoneOpen, 0x00 };
+            return new byte[] { OpcodeMicrophoneOpen, (byte)mode };
         }
         return new byte[] { OpcodeMicrophoneOpen, 0x00, codec };
     }

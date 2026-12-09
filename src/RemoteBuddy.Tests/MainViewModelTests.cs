@@ -3570,6 +3570,101 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void SecondaryVoiceShortcut_SwitchesBetweenMultipleSecondariesAndResetsAcrossOnboardingLifecycle()
+    {
+        const ulong address = 0x112233445566;
+        string directory = Directory.CreateTempSubdirectory("rb-voice-slot-").FullName;
+        try
+        {
+            string path = Path.Combine(directory, "config.json");
+            var config = new ConfigService(path);
+            var dev = new RemoteDevice
+            {
+                Id = "g9",
+                BluetoothAddress = address,
+                ModelType = RemoteModelType.GoogleG9N9N,
+                Mappings =
+                [
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.Home,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.TemporaryVoiceShortcut, Shortcut = "Ctrl+Win" }
+                    },
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.Back,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.TemporaryVoiceShortcut, Shortcut = "Alt+F8" }
+                    }
+                ]
+            };
+            config.Update(cfg =>
+            {
+                cfg.InputTool.Shortcut = "Ctrl+F9";
+                cfg.Devices.Add(dev);
+            });
+            var bluetooth = new TestBluetoothManager { IsConnected = true, IsReady = true, ConnectedDeviceAddress = address };
+            using var vm = new MainViewModel(config, bluetooth)
+            {
+                SendVoiceShortcutDownForTest = _ => true,
+                SendVoiceShortcutUpForTest = _ => true
+            };
+
+            // Primary -> Secondary #1 -> Secondary #2 -> Primary
+            PressButton(RemoteButton.Home);
+            Assert.Equal(VoiceShortcutState.Secondary("Ctrl+Win"), vm.VoiceShortcutState);
+            PressButton(RemoteButton.Back);
+            Assert.Equal(VoiceShortcutState.Secondary("Alt+F8"), vm.VoiceShortcutState);
+            Assert.Equal("Alt+F8", vm.BuildDiagnosticSnapshot().TemporaryVoiceShortcut);
+
+            // DeviceOnly onboarding does not touch voice configuration or reset the active secondary slot.
+            using (var deviceOnly = new OnboardingViewModel(config, bluetooth, WizardMode.DeviceOnly))
+            {
+                vm.ActiveOnboardingVm = deviceOnly;
+                Assert.Equal(VoiceShortcutState.Secondary("Alt+F8"), vm.VoiceShortcutState);
+                vm.ActiveOnboardingVm = null;
+                Assert.Equal(VoiceShortcutState.Secondary("Alt+F8"), vm.VoiceShortcutState);
+            }
+
+            // Entering voice onboarding synchronously resets the active secondary slot to Primary,
+            // even if onboarding is later dismissed without completion.
+            using (var integration = new OnboardingViewModel(config, bluetooth, WizardMode.Integration))
+            {
+                vm.ActiveOnboardingVm = integration;
+                Assert.Equal(VoiceShortcutState.Primary, vm.VoiceShortcutState);
+                Assert.Null(vm.TemporaryVoiceShortcutStatus);
+                vm.ActiveOnboardingVm = null;
+                Assert.Equal(VoiceShortcutState.Primary, vm.VoiceShortcutState);
+            }
+
+            // Queue a pending switch during an active voice session, then enter and dismiss onboarding:
+            // the stale pending switch must be cancelled and must not apply after onboarding closes.
+            bluetooth.RaiseVoiceSessionStarted(address);
+            PressButton(RemoteButton.Home);
+            Assert.Contains("录音结束后", vm.TemporaryVoiceShortcutStatus);
+            using (var fullOnboarding = new OnboardingViewModel(config, bluetooth, WizardMode.Full))
+            {
+                vm.ActiveOnboardingVm = fullOnboarding;
+                Assert.Equal(VoiceShortcutState.Primary, vm.VoiceShortcutState);
+                Assert.Null(vm.TemporaryVoiceShortcutStatus);
+                bluetooth.RaiseVoiceSessionEnded(address);
+                vm.ActiveOnboardingVm = null;
+                Assert.Equal(VoiceShortcutState.Primary, vm.VoiceShortcutState);
+                Assert.Null(vm.TemporaryVoiceShortcutStatus);
+            }
+
+            void PressButton(RemoteButton button)
+            {
+                vm.HandleDeviceButton(address, button, true);
+                vm.HandleDeviceButton(address, button, false);
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void VoiceSession_WithoutAdministrator_ShowsUsbIpElevationBanner()
     {
         string path = Path.Combine(Path.GetTempPath(), $"vib-usbip-noadmin-{Guid.NewGuid():N}.json");

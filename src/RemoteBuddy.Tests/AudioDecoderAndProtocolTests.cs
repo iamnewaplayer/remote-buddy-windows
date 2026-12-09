@@ -91,6 +91,23 @@ public class AudioDecoderAndProtocolTests
     }
 
     [Fact]
+    public void AtvvProtocol_BuildMicrophoneOpen_SupportsPlaybackAndCaptureModes_AndTenByteCapsResp()
+    {
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, ATVVProtocol.BuildMicrophoneOpen(0x0100, 0x02, ATVVProtocol.MicrophoneMode.Playback));
+        Assert.Equal(new byte[] { 0x0C, 0x01 }, ATVVProtocol.BuildMicrophoneOpen(0x0100, 0x02, ATVVProtocol.MicrophoneMode.Capture));
+        Assert.Equal(new byte[] { 0x0C, 0x00, 0x02 }, ATVVProtocol.BuildMicrophoneOpen(0x0004, 0x02, ATVVProtocol.MicrophoneMode.Capture));
+
+        // 10-byte CAPS_RESP observed on G9N9N A3 / firmware 26.5
+        byte[] a3CapsBytes = [0x0B, 0x01, 0x00, 0x02, 0x03, 0x00, 0xA0, 0x00, 0x14, 0x01];
+        var a3Caps = ATVVProtocol.ParseCapabilities(a3CapsBytes);
+        Assert.NotNull(a3Caps);
+        Assert.True(ATVVProtocol.AcceptsCapabilities(a3Caps));
+        Assert.Equal(0x0100, a3Caps.Version);
+        Assert.Equal(160, a3Caps.FrameSize);
+        Assert.Contains("0B0100020300A0001401", WinRtBluetoothManager.FormatControlDiagnostic(a3CapsBytes));
+    }
+
+    [Fact]
     public void G9N9NDetails_RepresentObservedGattAndAtvvReadings()
     {
         var pnp = RemoteDeviceInformation.DecodePnpId([0x02, 0xD1, 0x18, 0x50, 0x94, 0x00, 0x01]);

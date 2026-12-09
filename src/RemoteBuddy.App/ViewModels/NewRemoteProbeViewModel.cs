@@ -845,7 +845,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
             if (item.Record.HidEvents.Count < MaxButtonEventsPerSlot)
             {
                 item.Record.HidEvents.Add(sample);
-                if (sample.Kind != "keyboard" || sample.IsKeyDown != false || item.Record.HidEvents.Count == 1)
+                if (sample.ShouldMarkButtonCaptured)
                 {
                     item.Record.Status = NewRemoteProbeButtonStatus.Captured;
                 }
@@ -1067,7 +1067,7 @@ public partial class NewRemoteProbeViewModel : ObservableObject, IDisposable
         if (string.IsNullOrEmpty(trimmed)) return;
 
         string customId = $"custom-{Guid.NewGuid().ToString("N")[..8]}";
-        bool hasEvents = _freeformHidEvents.Count > 0 || _freeformWinKeyEvents.Count > 0 || _freeformEtwEvents.Count > 0;
+        bool hasEvents = _freeformHidEvents.Any(e => e.ShouldMarkButtonCaptured) || _freeformWinKeyEvents.Count > 0 || _freeformEtwEvents.Any(e => e.ShouldMarkButtonCaptured);
         var record = new NewRemoteProbeButtonRecord(
             customId: customId,
             customLabel: trimmed,

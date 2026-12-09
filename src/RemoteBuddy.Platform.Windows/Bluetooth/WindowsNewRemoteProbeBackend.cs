@@ -35,6 +35,8 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
 
     private BluetoothLEDevice? _probeBleDevice;
     private GattSession? _probeGattSession;
+    private string? _lastProbeDeviceId;
+    private ulong _lastProbeAddress;
     private readonly List<GattDeviceService> _retainedServices = [];
     private readonly List<GattCharacteristic> _voiceSubscribedCharacteristics = [];
     private GattCharacteristic? _atvvTx;
@@ -51,6 +53,8 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
     private Action<string>? _voiceLogCallback;
     private long _voiceStartTickMs;
     private TypedEventHandler<GattCharacteristic, GattValueChangedEventArgs>? _voiceValueHandler;
+    private CancellationTokenSource? _voiceMicOpenFallbackCts;
+    private volatile bool _voiceObservedAudioOrControlStart;
 
     private readonly List<DirectHidStream> _directStreams = [];
     private NewRemoteProbeHidCandidate? _activeHidCandidate;
@@ -239,6 +243,8 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
             }
 
             _probeBleDevice = device;
+            _lastProbeDeviceId = candidate.Id;
+            _lastProbeAddress = device.BluetoothAddress != 0 ? device.BluetoothAddress : candidate.BluetoothAddress;
             if (!string.IsNullOrWhiteSpace(device.Name))
                 metadata.BleName = device.Name.Trim();
             if (device.BluetoothAddress != 0)
@@ -773,11 +779,16 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
         _voiceObservedFrameCallback = onObservedControlFrame;
         _voiceLogCallback = log;
         _voiceStartTickMs = Environment.TickCount64;
+        _voiceObservedAudioOrControlStart = false;
 
         if (_probeBleDevice == null || _probeBleDevice.ConnectionStatus != BluetoothConnectionStatus.Connected)
         {
-            log("VOICE trace running without active BLE connection");
-            return;
+            bool reconnected = await TryReconnectBleForVoiceCaptureAsync(log, ct).ConfigureAwait(false);
+            if (!reconnected)
+            {
+                log("VOICE trace running without active BLE connection");
+                return;
+            }
         }
 
         _voiceValueHandler = OnVoiceCharacteristicValueChanged;
@@ -824,7 +835,182 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
                 ByteCount: openCmd.Length,
                 PayloadHex: NewRemoteProbeAudioStreamStats.FormatHexSpaced(openCmd)));
             log($"VOICE host_initiated sent MIC_OPEN version=0x{version:X4}");
+
+            CancelVoiceMicOpenFallback();
+            var fallbackCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _voiceMicOpenFallbackCts = fallbackCts;
+            _ = RunHostMicOpenFallbackProbeAsync(version, codec, openCmd, fallbackCts.Token);
         }
+    }
+
+    private async Task<bool> TryReconnectBleForVoiceCaptureAsync(Action<string> log, CancellationToken ct)
+    {
+        if (_probeBleDevice != null && _probeBleDevice.ConnectionStatus == BluetoothConnectionStatus.Connected)
+            return true;
+
+        if (string.IsNullOrEmpty(_lastProbeDeviceId) && _lastProbeAddress == 0)
+            return false;
+
+        log("VOICE BLE disconnected before voice test; attempting reconnect...");
+        var previousCaps = _parsedCapabilities;
+        ReleaseBleResources();
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(6));
+        var token = timeoutCts.Token;
+
+        try
+        {
+            BluetoothLEDevice? device = null;
+            if (!string.IsNullOrEmpty(_lastProbeDeviceId))
+            {
+                device = await BluetoothLEDevice.FromIdAsync(_lastProbeDeviceId).AsTask(token).ConfigureAwait(false);
+            }
+            if (device == null && _lastProbeAddress != 0)
+            {
+                device = await BluetoothLEDevice.FromBluetoothAddressAsync(_lastProbeAddress).AsTask(token).ConfigureAwait(false);
+            }
+            if (device == null)
+            {
+                log("VOICE BLE reconnect failed: BluetoothLEDevice null");
+                return false;
+            }
+
+            _probeBleDevice = device;
+            _parsedCapabilities = previousCaps;
+
+            var servicesResult = await device.GetGattServicesAsync(BluetoothCacheMode.Uncached).AsTask(token).ConfigureAwait(false);
+            if (servicesResult.Status != GattCommunicationStatus.Success || servicesResult.Services.Count == 0)
+            {
+                DisposeGattServices(servicesResult.Services);
+                servicesResult = await device.GetGattServicesAsync(BluetoothCacheMode.Cached).AsTask(token).ConfigureAwait(false);
+            }
+
+            if (servicesResult.Status != GattCommunicationStatus.Success)
+            {
+                DisposeGattServices(servicesResult.Services);
+                log($"VOICE BLE reconnect GATT discovery failed: {servicesResult.Status}");
+                return false;
+            }
+
+            bool atvvServiceDetected = false;
+            foreach (var service in servicesResult.Services)
+            {
+                string serviceShort = FormatShortOrFullUuid(service.Uuid);
+                bool isAtvvService = service.Uuid == ATVVProtocol.ServiceUuid;
+                if (isAtvvService) atvvServiceDetected = true;
+                bool keepService = isAtvvService;
+
+                var charsResult = await service.GetCharacteristicsAsync(BluetoothCacheMode.Uncached).AsTask(token).ConfigureAwait(false);
+                if (charsResult.Status != GattCommunicationStatus.Success || charsResult.Characteristics.Count == 0)
+                {
+                    charsResult = await service.GetCharacteristicsAsync(BluetoothCacheMode.Cached).AsTask(token).ConfigureAwait(false);
+                }
+
+                if (charsResult.Status == GattCommunicationStatus.Success)
+                {
+                    foreach (var ch in charsResult.Characteristics)
+                    {
+                        if (ch.Uuid == ATVVProtocol.TransmitUuid) _atvvTx = ch;
+                        else if (ch.Uuid == ATVVProtocol.AudioUuid) _atvvAudio = ch;
+                        else if (ch.Uuid == ATVVProtocol.ControlUuid) _atvvControl = ch;
+
+                        if (!StandardSkipVoiceServiceUuids.Contains(serviceShort) &&
+                            (ch.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Notify) ||
+                             ch.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Indicate)))
+                        {
+                            keepService = true;
+                        }
+                    }
+                }
+
+                if (keepService)
+                    _retainedServices.Add(service);
+                else
+                    service.Dispose();
+            }
+
+            bool hasAtvvCharacteristics = _atvvTx != null && _atvvControl != null;
+            bool ready = atvvServiceDetected
+                ? hasAtvvCharacteristics
+                : (device.ConnectionStatus == BluetoothConnectionStatus.Connected && _retainedServices.Count > 0);
+            log($"VOICE BLE reconnect {(ready ? "succeeded" : "incomplete")} status={device.ConnectionStatus} atvv_service={atvvServiceDetected} atvv_tx={_atvvTx != null} atvv_audio={_atvvAudio != null} atvv_control={_atvvControl != null} retained_services={_retainedServices.Count}");
+            return ready;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            log("VOICE BLE reconnect timed out");
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log($"VOICE BLE reconnect failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    private async Task RunHostMicOpenFallbackProbeAsync(
+        ushort version,
+        byte codec,
+        byte[] primaryPayload,
+        CancellationToken ct)
+    {
+        var candidates = NewRemoteProbeVoiceMicOpenProbe.GetFallbackCandidates(version, codec, primaryPayload);
+        if (candidates.Count == 0) return;
+
+        foreach (var candidate in candidates)
+        {
+            try
+            {
+                await Task.Delay(NewRemoteProbeVoiceMicOpenProbe.FallbackDelayMilliseconds, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (ct.IsCancellationRequested ||
+                _voiceObservedAudioOrControlStart ||
+                _activeVoiceMode != NewRemoteProbeVoiceTestMode.HostInitiatedMicOpen ||
+                _atvvTx == null ||
+                _probeBleDevice is not { ConnectionStatus: BluetoothConnectionStatus.Connected })
+            {
+                return;
+            }
+
+            try
+            {
+                var writeOpt = WinRtBluetoothManager.SelectWriteOption(_atvvTx.CharacteristicProperties);
+                await _atvvTx.WriteValueAsync(CryptographicBuffer.CreateFromByteArray(candidate.Payload), writeOpt)
+                    .AsTask(ct)
+                    .ConfigureAwait(false);
+                _voiceHostMicOpenCallback?.Invoke($"host_initiated_fallback_{candidate.Label}");
+                _voiceControlCallback?.Invoke(new NewRemoteProbeVoicePacketEvent(
+                    ElapsedMilliseconds: ElapsedSince(_voiceStartTickMs),
+                    Direction: "tx",
+                    CharacteristicUuid: FormatShortOrFullUuid(_atvvTx.Uuid),
+                    ByteCount: candidate.Payload.Length,
+                    PayloadHex: NewRemoteProbeAudioStreamStats.FormatHexSpaced(candidate.Payload)));
+                _voiceLogCallback?.Invoke(
+                    $"VOICE host_initiated fallback sent variant={candidate.Label} hex={NewRemoteProbeAudioStreamStats.FormatHexSpaced(candidate.Payload)}");
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                _voiceLogCallback?.Invoke($"VOICE host_initiated fallback failed variant={candidate.Label} error={ex.Message}");
+            }
+        }
+    }
+
+    private void CancelVoiceMicOpenFallback()
+    {
+        var cts = Interlocked.Exchange(ref _voiceMicOpenFallbackCts, null);
+        if (cts == null) return;
+        try { cts.Cancel(); } catch { }
+        try { cts.Dispose(); } catch { }
     }
 
     public async Task StopVoiceCaptureAsync(
@@ -884,6 +1070,7 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
 
     private Task DetachVoiceHandlersAsync()
     {
+        CancelVoiceMicOpenFallback();
         if (_voiceValueHandler != null)
         {
             foreach (var ch in _voiceSubscribedCharacteristics)
@@ -910,10 +1097,15 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
         switch (classification)
         {
             case NewRemoteProbeVoiceNotificationClassification.AtvvAudio:
+                _voiceObservedAudioOrControlStart = true;
                 _voiceAudioCallback?.Invoke(shortUuid, bytes);
                 break;
 
             case NewRemoteProbeVoiceNotificationClassification.AtvvControl:
+                if (bytes[0] == ATVVProtocol.OpcodeAudioStart)
+                {
+                    _voiceObservedAudioOrControlStart = true;
+                }
                 _voiceControlCallback?.Invoke(new NewRemoteProbeVoicePacketEvent(
                     ElapsedMilliseconds: elapsed,
                     Direction: "rx",
@@ -985,6 +1177,7 @@ public sealed class WindowsNewRemoteProbeBackend : INewRemoteProbeBackend
 
     private void ReleaseBleResources()
     {
+        CancelVoiceMicOpenFallback();
         _capsResponseTcs?.TrySetCanceled();
         _capsResponseTcs = null;
         _atvvTx = null;

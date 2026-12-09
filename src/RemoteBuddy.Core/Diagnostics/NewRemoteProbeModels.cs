@@ -182,6 +182,38 @@ public sealed record NewRemoteProbeHidEventSample(
     bool? IsKeyDown = null,
     string? KeyName = null)
 {
+    public bool IsAllZeroRelease
+    {
+        get
+        {
+            if (string.Equals(Kind, "keyboard", StringComparison.OrdinalIgnoreCase))
+                return IsKeyDown == false;
+
+            if (string.IsNullOrWhiteSpace(RawHex))
+                return false;
+
+            var tokens = RawHex.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length == 0) return false;
+
+            var bytes = new byte[tokens.Length];
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                if (!byte.TryParse(tokens[i], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out bytes[i]))
+                    return false;
+            }
+
+            int startIndex = ReportId > 0 && bytes.Length > 1 && bytes[0] == (byte)ReportId ? 1 : 0;
+            if (startIndex >= bytes.Length) return false;
+            for (int i = startIndex; i < bytes.Length; i++)
+            {
+                if (bytes[i] != 0) return false;
+            }
+            return true;
+        }
+    }
+
+    public bool ShouldMarkButtonCaptured => !IsAllZeroRelease;
+
     public string CompactSummary
     {
         get
@@ -378,6 +410,34 @@ public static class NewRemoteProbeVoiceNotificationClassifier
         if (normalized == control) return NewRemoteProbeVoiceNotificationClassification.AtvvControl;
         if (normalized == audio) return NewRemoteProbeVoiceNotificationClassification.AtvvAudio;
         return NewRemoteProbeVoiceNotificationClassification.UnknownCharacteristicNotify;
+    }
+}
+
+public sealed record NewRemoteProbeMicOpenCandidate(string Label, byte[] Payload);
+
+public static class NewRemoteProbeVoiceMicOpenProbe
+{
+    public const int FallbackDelayMilliseconds = 1200;
+
+    /// <summary>
+    /// Returns fallback <c>MIC_OPEN</c> payload variants to probe when the primary host-initiated
+    /// open gets no response. Variant labels (<c>legacy_codec_explicit</c>, <c>v10_mode_htt</c> for
+    /// <c>0x03</c>, and <c>v10_mode_ptt</c> for <c>0x01</c> / <see cref="ATVVProtocol.MicrophoneMode.Capture"/>)
+    /// match the cross-platform probe log schema shared with macOS.
+    /// </summary>
+    public static IReadOnlyList<NewRemoteProbeMicOpenCandidate> GetFallbackCandidates(
+        ushort version,
+        byte codec,
+        byte[] primaryPayload)
+    {
+        _ = version;
+        NewRemoteProbeMicOpenCandidate[] raw =
+        [
+            new("legacy_codec_explicit", [ATVVProtocol.OpcodeMicrophoneOpen, 0x00, codec]),
+            new("v10_mode_htt", [ATVVProtocol.OpcodeMicrophoneOpen, ATVVProtocol.InteractionHoldToTalk]),
+            new("v10_mode_ptt", [ATVVProtocol.OpcodeMicrophoneOpen, (byte)ATVVProtocol.MicrophoneMode.Capture]),
+        ];
+        return raw.Where(candidate => !candidate.Payload.AsSpan().SequenceEqual(primaryPayload)).ToArray();
     }
 }
 

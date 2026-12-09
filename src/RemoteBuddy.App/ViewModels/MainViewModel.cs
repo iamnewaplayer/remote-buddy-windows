@@ -396,18 +396,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             if (ReferenceEquals(_activeOnboardingVm, value)) return;
             CancelPendingAppFocus();
+            bool leavingVoiceOnboarding = _activeOnboardingVm is { Mode: not WizardMode.DeviceOnly };
             if (_activeOnboardingVm != null)
             {
                 _activeOnboardingVm.UsbKeyboardDriver = null;
                 _activeOnboardingVm.PropertyChanged -= OnOnboardingPropertyChanged;
-                if (_activeOnboardingVm.IsCompleted && _activeOnboardingVm.Mode != WizardMode.DeviceOnly)
-                    ClearTemporaryVoiceShortcut();
             }
             _activeOnboardingVm = value;
+            bool enteringVoiceOnboarding = _activeOnboardingVm is { Mode: not WizardMode.DeviceOnly };
             if (_activeOnboardingVm != null)
             {
                 _activeOnboardingVm.UsbKeyboardDriver = _usbKeyboardDriver;
                 _activeOnboardingVm.PropertyChanged += OnOnboardingPropertyChanged;
+            }
+            if (leavingVoiceOnboarding || enteringVoiceOnboarding)
+            {
+                ResetVoiceShortcutToPrimary();
             }
             ResetGestures();
             RefreshInputSources();
@@ -425,13 +429,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var saved = _configService.Current.InputTool;
         if (ActiveOnboardingVm is { } onboarding) return onboarding.ActiveVerificationInputTool ?? saved;
-        if (_temporaryVoiceShortcut == null) return saved;
+        if (_voiceShortcutState.IsPrimary) return saved;
         return new InputToolConfig
         {
             Tool = saved.Tool,
             TriggerMode = saved.TriggerMode,
             PreferredAudioInputDevice = saved.PreferredAudioInputDevice,
-            Shortcut = _temporaryVoiceShortcut
+            Shortcut = _voiceShortcutState.ResolveEffectiveShortcut(saved.Shortcut)
         };
     }
 
@@ -2760,7 +2764,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             UsbKeyboardStatus: _usbKeyboardDriver.StatusSummary,
             VoiceKeyHookInstalled: _voiceKeyGuardInstalled,
             T1SearchGuardEnabled: _voiceKeyGuard.IsT1SearchSuppressionEnabled,
-            TemporaryVoiceShortcut: _temporaryVoiceShortcut,
+            TemporaryVoiceShortcut: _voiceShortcutState.SecondaryShortcut,
             VoiceUsesUsbIp: input.UsesUsbIpShortcut,
             VoiceAutoStopMinutes: cfg.VoiceAutoStopMinutes,
             EnabledAppIntegrations: enabledApps,
@@ -3090,7 +3094,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         CancelEtwTasks();
         _chromecastButtonReceiver.Dispose();
 
-        ClearTemporaryVoiceShortcut();
+        ResetVoiceShortcutToPrimary();
         ReleaseHeldVoiceShortcut();
         CloseCommonPhraseOverlay();
         _usbKeyboardDriver.Dispose();

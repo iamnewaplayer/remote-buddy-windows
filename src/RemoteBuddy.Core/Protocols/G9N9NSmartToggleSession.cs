@@ -14,8 +14,22 @@ public sealed class G9N9NSmartToggleSession
 {
     public const double HoldThresholdSeconds = 0.7;
     public const long HoldThresholdMs = 700;
+    // Give G9N9N firmware (e.g. A3 / fw 26.0) time to tear down audio DMA
+    // after ATVV AUDIO_STOP before issuing a back-to-back host MIC_OPEN.
+    public const int ReopenSettleDelayMs = 120;
     public const double ReopenTimeoutSeconds = 5.0;
     public const long ReopenTimeoutMs = 5000;
+
+    public static int RemainingReopenSettleDelayMs(
+        long? lastStreamStopAtMs,
+        long nowMs,
+        int settleDelayMs = ReopenSettleDelayMs)
+    {
+        if (!lastStreamStopAtMs.HasValue || settleDelayMs <= 0) return 0;
+        long elapsed = Math.Max(0, nowMs - lastStreamStopAtMs.Value);
+        long remaining = settleDelayMs - elapsed;
+        return remaining > 0 ? (int)Math.Min(remaining, int.MaxValue) : 0;
+    }
 
     public enum Phase
     {

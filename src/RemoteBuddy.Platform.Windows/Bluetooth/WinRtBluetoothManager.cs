@@ -117,7 +117,9 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
     private System.Threading.Timer? _keepaliveTimer;
     private System.Threading.Timer? _sessionWatchdogTimer;
     private readonly G9N9NSmartToggleSession _smartToggle = new();
+    private System.Threading.Timer? _smartToggleReopenDelayTimer;
     private System.Threading.Timer? _smartToggleReopenTimer;
+    private long? _lastVoiceStopAtMs;
     private System.Threading.Timer? _microphoneOpenFallbackTimer;
     private long? _hostMicrophoneOpenSentAtMs;
     private bool _hostMicrophoneOpenUsedCaptureMode;
@@ -1751,6 +1753,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
     internal Func<bool>? StartAudioHandlerForTest { get; set; }
     internal Func<long>? TickCountProviderForTest { get; set; }
     internal int CaptureModeFallbackDelayMsForTest { get; set; } = ATVVProtocol.CaptureModeOpenFallbackDelayMs;
+    internal int ReopenSettleDelayMsForTest { get; set; } = G9N9NSmartToggleSession.ReopenSettleDelayMs;
     internal long NoAudioPacketTimeoutMsForTest { get; set; } = NoAudioPacketTimeoutMs;
     internal int SessionWatchdogIntervalMsForTest { get; set; } = 1000;
     internal void SetConnectedDeviceInformationForTest(RemoteDeviceInformation? info)
@@ -1938,6 +1941,8 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
 
     private void CancelSmartToggleReopenTimer()
     {
+        _smartToggleReopenDelayTimer?.Dispose();
+        _smartToggleReopenDelayTimer = null;
         _smartToggleReopenTimer?.Dispose();
         _smartToggleReopenTimer = null;
     }
@@ -2067,6 +2072,45 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
             ClearHostMicrophoneOpenRequestLocked();
         }
         _ = StopVoiceSessionAsync(connection, session);
+    }
+
+    private void ScheduleSmartToggleReopen(int connection, int session, ulong generation, long stopNowMs)
+    {
+        int delayMs;
+        lock (_stateLock)
+        {
+            if (!IsCurrentReopen(connection, session, generation)) return;
+            delayMs = G9N9NSmartToggleSession.RemainingReopenSettleDelayMs(
+                _lastVoiceStopAtMs, stopNowMs, ReopenSettleDelayMsForTest);
+            if (delayMs > 0)
+            {
+                _smartToggleReopenDelayTimer?.Dispose();
+                System.Threading.Timer? delayTimer = null;
+                delayTimer = new System.Threading.Timer(_ =>
+                {
+                    lock (_stateLock)
+                    {
+                        if (!IsCurrentReopen(connection, session, generation) ||
+                            !ReferenceEquals(_smartToggleReopenDelayTimer, delayTimer))
+                        {
+                            return;
+                        }
+                        _smartToggleReopenDelayTimer?.Dispose();
+                        _smartToggleReopenDelayTimer = null;
+                    }
+                    _ = ReopenMicrophoneAsync(connection, session, generation);
+                }, null, delayMs, Timeout.Infinite);
+                _smartToggleReopenDelayTimer = delayTimer;
+            }
+        }
+
+        if (delayMs > 0)
+        {
+            AppLogger.Info($"G9N9N smart-toggle reopen scheduled in {delayMs}ms (generation={generation})", "BluetoothManager");
+            return;
+        }
+
+        _ = ReopenMicrophoneAsync(connection, session, generation);
     }
 
     private async Task ReopenMicrophoneAsync(int connection, int session, ulong generation)
@@ -2835,6 +2879,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 byte? stopObservedSessionId;
                 int stopObservedSessionGeneration;
                 ulong? reopenGeneration = null;
+                long stopNowMs = 0;
                 TaskCompletionSource<bool>? stopCompletion;
                 lock (_stateLock)
                 {
@@ -2856,13 +2901,14 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                         AppLogger.Debug($"ATVV AudioStop received while idle: Reason={stopReasonText}, State={stopObservedState}, SessionId={(stopObservedSessionId.HasValue ? stopObservedSessionId.Value.ToString() : "none")}", "BluetoothManager");
                         return;
                     }
+                    stopNowMs = CurrentTickMs;
+                    _lastVoiceStopAtMs = stopNowMs;
                     _audioStopReceived = true;
                     stopCompletion = _audioStopTcs;
 
                     if (stopObservedState is BluetoothSessionState.Streaming or BluetoothSessionState.Opening &&
                         IsSmartToggleEligible() && _smartToggle.IsActive)
                     {
-                        long stopNowMs = CurrentTickMs;
                         if (_smartToggle.TryBeginReopenOnPhysicalStop(isRemotePhysicalStop, _canceledVoiceOpen.HasValue,
                             stopNowMs, out ulong generation, out var phaseBeforeStop,
                             ConnectedDeviceInformation?.ProductVersion))
@@ -2893,7 +2939,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
                 if (reopenGeneration is { } reopen)
                 {
                     AppLogger.Info("G9N9N physical voice key short tap; reopening for hands-free smart-toggle", "BluetoothManager");
-                    _ = ReopenMicrophoneAsync(capturedConnGen, stopObservedSessionGeneration, reopen);
+                    ScheduleSmartToggleReopen(capturedConnGen, stopObservedSessionGeneration, reopen, stopNowMs);
                     return;
                 }
 
@@ -2999,6 +3045,7 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
             _currentSessionId = null;
             IsReady = false;
             _lastEndedSessionId = null;
+            _lastVoiceStopAtMs = null;
             _audioStopReceived = false;
             ConnectedDeviceContainerId = null;
             ConnectedDeviceInformation = null;

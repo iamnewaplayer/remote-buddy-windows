@@ -1077,6 +1077,71 @@ public class G9N9NSmartToggleTests
         Assert.True(packets.TryPeek(out var packet));
         return packet;
     }
+
+    [Theory]
+    [InlineData(null, 1000L, 0)]
+    [InlineData(1000L, 1000L, 120)]
+    [InlineData(1000L, 1050L, 70)]
+    [InlineData(1000L, 1120L, 0)]
+    [InlineData(1000L, 1250L, 0)]
+    [InlineData(1000L, 950L, 120)]
+    public void RemainingReopenSettleDelayMs_ComputesRemainingWindow(long? lastStopAtMs, long nowMs, int expectedMs)
+    {
+        Assert.Equal(expectedMs, G9N9NSmartToggleSession.RemainingReopenSettleDelayMs(lastStopAtMs, nowMs));
+    }
+
+    [Fact]
+    public async Task SmartToggleReopen_WaitsSettleDelayBeforeSendingMicOpen()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        manager.ReopenSettleDelayMsForTest = 80;
+
+        var reopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenTcs.TrySetResult(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x41]);
+        now = 1200;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+
+        Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
+        await Task.Delay(25);
+        Assert.False(reopenTcs.Task.IsCompleted);
+
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
+    public async Task SmartToggleReopen_SecondPressDuringSettleDelay_CancelsPendingMicOpen()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        manager.ReopenSettleDelayMsForTest = 100;
+
+        int reopenCalls = 0;
+        manager.SendReopenPacketHandlerForTest = _ =>
+        {
+            Interlocked.Increment(ref reopenCalls);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+        manager.SendClosePacketHandlerForTest = _ => Task.CompletedTask;
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x42]);
+        now = 1200;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
+
+        // Second physical press arrives during the 100ms settle delay -> must cancel pending MIC_OPEN.
+        now = 1230;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x43]);
+        await Task.Delay(160);
+
+        Assert.Equal(0, Volatile.Read(ref reopenCalls));
+    }
 }
 
 [Collection("AppLogger")]

@@ -934,41 +934,7 @@ public class G9N9NSmartToggleTests
     }
 
     [Fact]
-    public void SegmentRollover_StateTransitionsAndSecondPressGuards()
-    {
-        var session = new G9N9NSmartToggleSession();
-
-        Assert.Null(session.EnterSegmentRollover());
-        Assert.False(session.TryBeginReopenOnSegmentRolloverStop(out _));
-
-        session.BeginPhysicalPress(1000);
-        Assert.Null(session.EnterSegmentRollover());
-        Assert.NotEqual(0UL, session.EnterAwaitingReopen());
-        Assert.Null(session.EnterSegmentRollover());
-        Assert.NotNull(session.EnterHandsFreeActive());
-
-        ulong? rolloverGen = session.EnterSegmentRollover();
-        Assert.NotNull(rolloverGen);
-        Assert.True(session.IsRollingOverSegment);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.RollingOverSegment, session.CurrentPhase);
-        Assert.True(session.ShouldStopOnRemoteOpenRequest());
-        Assert.True(session.ShouldStopOnRemoteAudioStart(ATVVProtocol.InteractionHoldToTalk, 0, 1));
-
-        // AudioStop during RollingOverSegment reopens into AwaitingReopen -> HandsFreeActive.
-        Assert.True(session.TryBeginReopenOnSegmentRolloverStop(out ulong reopenGen));
-        Assert.True(reopenGen > rolloverGen.Value);
-        Assert.True(session.IsAwaitingReopen);
-        Assert.NotNull(session.EnterHandsFreeActive());
-
-        // Second press during RollingOverSegment transitions cleanly into Closing.
-        Assert.NotNull(session.EnterSegmentRollover());
-        Assert.NotNull(session.EnterClosing());
-        Assert.True(session.IsClosing);
-        Assert.False(session.TryBeginReopenOnSegmentRolloverStop(out _));
-    }
-
-    [Fact]
-    public async Task HandsFree011B_ProactivelyRollsOverBefore60sAndAllowsSecondPressAfterRollover()
+    public async Task HandsFree011B_AudioStallWatchdog_SendsMicCloseAndEndsSessionWithoutRollover()
     {
         long now = 1000;
         using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
@@ -976,226 +942,77 @@ public class G9N9NSmartToggleTests
         {
             ProductVersion = 0x011B
         });
-        manager.SegmentRolloverIntervalMsForTest = 30;
+        manager.SessionWatchdogIntervalMsForTest = 20;
 
-        var firstReopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var rolloverReopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         int reopenCount = 0;
         manager.SendReopenPacketHandlerForTest = packet =>
         {
-            int n = Interlocked.Increment(ref reopenCount);
-            if (n == 1) firstReopenTcs.TrySetResult(packet);
-            else if (n == 2) rolloverReopenTcs.TrySetResult(packet);
+            Interlocked.Increment(ref reopenCount);
+            reopenTcs.TrySetResult(packet);
             return Task.FromResult(GattCommunicationStatus.Success);
         };
 
-        var rolloverCloseTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var finalCloseTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
-        int closeCount = 0;
+        var closeTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
         manager.SendClosePacketHandlerForTest = session =>
         {
-            int n = Interlocked.Increment(ref closeCount);
-            if (n == 1) rolloverCloseTcs.TrySetResult(session);
-            else if (n == 2) finalCloseTcs.TrySetResult(session);
+            closeTcs.TrySetResult(session);
             return Task.CompletedTask;
         };
 
-        int startedEvents = 0;
-        int endedEvents = 0;
-        manager.VoiceSessionStarted += _ => Interlocked.Increment(ref startedEvents);
-        manager.VoiceSessionEnded += _ => Interlocked.Increment(ref endedEvents);
+        var endedTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.VoiceSessionEnded += _ => endedTcs.TrySetResult(true);
 
         // 1. Short tap on 0x011B -> delayed zero-audio stop -> hands-free reopen.
         manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x01]);
         now = 2290;
         manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
-        Assert.Equal(new byte[] { 0x0C, 0x00 }, await firstReopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
-        now = 2320;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
-        Assert.Equal(1, startedEvents);
-        Assert.Equal(0, endedEvents);
-
-        // 2. Rollover timer fires: sends MIC_CLOSE(0x00) and transitions to RollingOverSegment without ending session.
-        Assert.Equal((byte)0x00, await rolloverCloseTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(G9N9NSmartToggleSession.Phase.RollingOverSegment, manager.SmartTogglePhaseForTest);
-        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
-        Assert.Equal(0, endedEvents);
-
-        // 3. Hardware replies AUDIO_STOP (00 00) -> immediately reopens via MIC_OPEN (0C 00).
-        now = 57350;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x00]);
-        Assert.Equal(new byte[] { 0x0C, 0x00 }, await rolloverReopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
-        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
-        Assert.Equal(0, endedEvents);
-
-        // 4. Hardware replies AUDIO_START (04 00 02 00) -> back to HandsFreeActive with no duplicate VoiceSessionStarted.
-        now = 57380;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
-        Assert.Equal(1, startedEvents);
-        Assert.Equal(0, endedEvents);
-
-        // 5. Second press stops cleanly after rollover.
-        now = 70000;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeStartSearch]);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.Closing, manager.SmartTogglePhaseForTest);
-        Assert.Equal((byte)0x00, await finalCloseTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
-    }
-
-    [Fact]
-    public async Task HandsFree011B_Rollover_ReopensOnRemoteNotificationAudioStop0002()
-    {
-        long now = 1000;
-        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
-        manager.SetConnectedDeviceInformationForTest(new RemoteDeviceInformation(0x112233445566)
-        {
-            ProductVersion = 0x011B
-        });
-        manager.SegmentRolloverIntervalMsForTest = 30;
-
-        var firstReopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var rolloverReopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-        int reopenCount = 0;
-        manager.SendReopenPacketHandlerForTest = packet =>
-        {
-            int n = Interlocked.Increment(ref reopenCount);
-            if (n == 1) firstReopenTcs.TrySetResult(packet);
-            else if (n == 2) rolloverReopenTcs.TrySetResult(packet);
-            return Task.FromResult(GattCommunicationStatus.Success);
-        };
-
-        var rolloverCloseTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
-        manager.SendClosePacketHandlerForTest = session =>
-        {
-            rolloverCloseTcs.TrySetResult(session);
-            return Task.CompletedTask;
-        };
-
-        int startedEvents = 0;
-        int endedEvents = 0;
-        manager.VoiceSessionStarted += _ => Interlocked.Increment(ref startedEvents);
-        manager.VoiceSessionEnded += _ => Interlocked.Increment(ref endedEvents);
-
-        // 1. Short tap on 0x011B -> delayed zero-audio stop -> hands-free reopen.
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x01]);
-        now = 2290;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
-        Assert.Equal(new byte[] { 0x0C, 0x00 }, await firstReopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
         now = 2320;
         manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
         Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
 
-        // 2. Rollover timer fires: sends MIC_CLOSE(0x00) and enters RollingOverSegment.
-        Assert.Equal((byte)0x00, await rolloverCloseTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(G9N9NSmartToggleSession.Phase.RollingOverSegment, manager.SmartTogglePhaseForTest);
-
-        // 3. Hardware replies AUDIO_STOP (00 02) -> reopens via MIC_OPEN (0C 00) without ending session.
-        now = 57350;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
-        Assert.Equal(new byte[] { 0x0C, 0x00 }, await rolloverReopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
-        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
-        Assert.Equal(0, endedEvents);
-
-        // 4. Hardware replies AUDIO_START (04 00 02 00) -> back to HandsFreeActive with no duplicate session events.
-        now = 57380;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
-        Assert.Equal(1, startedEvents);
-        Assert.Equal(0, endedEvents);
-    }
-
-    [Fact]
-    public async Task HandsFree011B_SecondPressDuringSegmentRollover_StopsInsteadOfReopening()
-    {
-        long now = 1000;
-        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
-        manager.SetConnectedDeviceInformationForTest(new RemoteDeviceInformation(0x112233445566)
-        {
-            ProductVersion = 0x011B
-        });
-        manager.SegmentRolloverIntervalMsForTest = 25;
-
-        int reopenCount = 0;
-        var firstReopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-        manager.SendReopenPacketHandlerForTest = packet =>
-        {
-            if (Interlocked.Increment(ref reopenCount) == 1) firstReopenTcs.TrySetResult(packet);
-            return Task.FromResult(GattCommunicationStatus.Success);
-        };
-
-        var rolloverCloseTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
-        manager.SendClosePacketHandlerForTest = session =>
-        {
-            rolloverCloseTcs.TrySetResult(session);
-            return Task.CompletedTask;
-        };
-
-        var sessionEndedTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        manager.VoiceSessionEnded += _ => sessionEndedTcs.TrySetResult(true);
-
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x01]);
-        now = 2290;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
-        await firstReopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        now = 2320;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
-
-        // Wait for rollover to enter RollingOverSegment.
-        Assert.Equal((byte)0x00, await rolloverCloseTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(G9N9NSmartToggleSession.Phase.RollingOverSegment, manager.SmartTogglePhaseForTest);
-
-        // User presses voice button before 00 00 arrives -> Closing; subsequent 00 00 must NOT reopen.
-        now = 57335;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeStartSearch]);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.Closing, manager.SmartTogglePhaseForTest);
-
-        now = 57350;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x00]);
-        Assert.True(await sessionEndedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(1, reopenCount);
+        // 2. Hardware silently stops sending audio packets (e.g. 0x011B 60s wall).
+        // After 4s of audio packet inactivity, universal watchdog sends MIC_CLOSE and ends session.
+        now += 4000;
+        Assert.Equal((byte)0x00, await closeTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(await endedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+        Assert.Equal(1, Volatile.Read(ref reopenCount));
     }
 
     [Fact]
-    public async Task Standard0110_DoesNotTriggerHandsFreeSegmentRollover()
+    public async Task HoldToTalk_AudioStallWatchdog_SendsMicCloseAndEndsSession()
     {
         long now = 1000;
-        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
-        manager.SetConnectedDeviceInformationForTest(new RemoteDeviceInformation(0x112233445566)
-        {
-            ProductVersion = 0x0110
-        });
-        manager.SegmentRolloverIntervalMsForTest = 25;
+        using var manager = CreateReadyBluetoothManager("MI RC", () => now);
+        manager.VoiceButtonMode = G9N9NVoiceButtonMode.HoldToTalk;
+        manager.SessionWatchdogIntervalMsForTest = 20;
 
-        var firstReopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-        manager.SendReopenPacketHandlerForTest = packet =>
-        {
-            firstReopenTcs.TrySetResult(packet);
-            return Task.FromResult(GattCommunicationStatus.Success);
-        };
-
-        var closedSessions = new ConcurrentQueue<byte>();
+        var closeTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
         manager.SendClosePacketHandlerForTest = session =>
         {
-            closedSessions.Enqueue(session);
+            closeTcs.TrySetResult(session);
             return Task.CompletedTask;
         };
 
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x01]);
-        now = 1200;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
-        await firstReopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        now = 1230;
-        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
+        var endedTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.VoiceSessionEnded += _ => endedTcs.TrySetResult(true);
 
-        await Task.Delay(100);
-        Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
-        Assert.Empty(closedSessions);
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x07]);
+        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+
+        // Before 4s elapsed: still streaming, no close sent.
+        now += 3500;
+        await Task.Delay(80);
+        Assert.False(closeTcs.Task.IsCompleted);
+        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+
+        // At 4s inactivity: watchdog closes session and sends MIC_CLOSE.
+        now += 500;
+        Assert.Equal((byte)0x07, await closeTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(await endedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
     }
 
     public static IEnumerable<object[]> DelayedCaptureModeAnswers()

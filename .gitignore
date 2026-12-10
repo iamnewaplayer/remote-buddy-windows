@@ -19,6 +19,9 @@ publish/
 .idea/
 *.sln.iml
 
+# workbuddy
+.workbuddy/
+
 # OS generated
 .DS_Store
 Thumbs.db

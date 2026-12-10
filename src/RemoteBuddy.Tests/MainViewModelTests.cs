@@ -2213,6 +2213,240 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void HandleDeviceButton_DelayedEtwEchoBeyond150ms_SuppressedAfterRealtimeHid_WhileEtwOnlyButtonsStillWork()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"dedup-etw-echo-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            var bt = new TestBluetoothManager { IsConnected = true, IsReady = true };
+            const ulong addr = 0x704F08221449;
+            bt.ReadyAddresses.Add(addr);
+            var executed = new List<ButtonAction>();
+            var device = new RemoteDevice
+            {
+                Id = "g9",
+                BluetoothAddress = addr,
+                Name = "Chromecast Remote",
+                ModelType = RemoteModelType.GoogleG9N9N,
+                Mappings =
+                [
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.Mute,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.Space }
+                    },
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.Down,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.ArrowDown }
+                    },
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.Ok,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.ReturnKey }
+                    }
+                ]
+            };
+            config.Current.Devices.Add(device);
+            config.Current.SelectedDeviceId = device.Id;
+
+            long tick = 1000;
+            using var vm = new MainViewModel(config, bt, a => executed.Add(a.Action))
+            {
+                GetTickCount64ForTest = () => tick
+            };
+
+            // Reproduce Issue #127 timeline: HidReader + RawInput deliver Mute Down/Up,
+            // then ETW flushes 188ms after Down (64ms after Up), exceeding the 150ms window.
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.HidReader);
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.RawInput);
+            tick += 124;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.HidReader);
+            tick += 2;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.RawInput);
+            tick += 62; // 188ms after Mute Down
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.Etw);
+            tick += 107;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.Etw);
+
+            // Directional key delivered by real-time HID + delayed ETW echo also executes once.
+            tick += 500;
+            vm.HandleDeviceButton(addr, RemoteButton.Down, true, MainViewModel.InputSource.HidReader);
+            tick += 60;
+            vm.HandleDeviceButton(addr, RemoteButton.Down, false, MainViewModel.InputSource.HidReader);
+            tick += 140; // 200ms after Down
+            vm.HandleDeviceButton(addr, RemoteButton.Down, true, MainViewModel.InputSource.Etw);
+            tick += 60;
+            vm.HandleDeviceButton(addr, RemoteButton.Down, false, MainViewModel.InputSource.Etw);
+
+            // Buttons that only arrive over ETW (e.g. Ok) must keep working normally.
+            tick += 500;
+            vm.HandleDeviceButton(addr, RemoteButton.Ok, true, MainViewModel.InputSource.Etw);
+            tick += 80;
+            vm.HandleDeviceButton(addr, RemoteButton.Ok, false, MainViewModel.InputSource.Etw);
+
+            Assert.Equal([ButtonAction.Space, ButtonAction.ArrowDown, ButtonAction.ReturnKey], executed);
+
+            // After disconnect & reconnect, real-time HID ownership is cleared so ETW fallback works again.
+            bt.ReadyAddresses.Remove(addr);
+            bt.RaiseConnectionStatusChanged(false, device.Name, addr);
+            bt.ReadyAddresses.Add(addr);
+            bt.RaiseConnectionStatusChanged(true, device.Name, addr);
+
+            tick += 500;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.Etw);
+            tick += 80;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.Etw);
+
+            Assert.Equal([ButtonAction.Space, ButtonAction.ArrowDown, ButtonAction.ReturnKey, ButtonAction.Space], executed);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void HandleDeviceButton_DelayedEtwRelease_DoesNotPrematurelyEndSecondHidPress()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"dedup-etw-release-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            var bt = new TestBluetoothManager { IsConnected = true, IsReady = true };
+            const ulong addr = 0x704F08221449;
+            bt.ReadyAddresses.Add(addr);
+            var edges = new List<bool>();
+            var device = new RemoteDevice
+            {
+                Id = "g9",
+                BluetoothAddress = addr,
+                Name = "Chromecast Remote",
+                ModelType = RemoteModelType.GoogleG9N9N,
+                Mappings =
+                [
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.Left,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.DirectPassthrough }
+                    }
+                ]
+            };
+            config.Current.Devices.Add(device);
+            config.Current.SelectedDeviceId = device.Id;
+
+            long tick = 1000;
+            using var vm = new MainViewModel(config, bt)
+            {
+                GetTickCount64ForTest = () => tick,
+                SendDirectPassthroughKeyForTest = (_, up, _) => { edges.Add(up); return true; },
+                DirectPassthroughRepeatTimingForTest = () => null,
+                CaptureForegroundApplicationForTest = () => new ForegroundApplication(99999, @"C:\Apps\player.exe", null, (nint)1)
+            };
+
+            // Press #1 via HidReader
+            vm.HandleDeviceButton(addr, RemoteButton.Left, true, MainViewModel.InputSource.HidReader);
+            tick += 80;
+            vm.HandleDeviceButton(addr, RemoteButton.Left, false, MainViewModel.InputSource.HidReader);
+
+            // Press #2 held via HidReader while delayed ETW echoes from Press #1 arrive
+            tick += 60;
+            vm.HandleDeviceButton(addr, RemoteButton.Left, true, MainViewModel.InputSource.HidReader);
+            tick += 40;
+            vm.HandleDeviceButton(addr, RemoteButton.Left, true, MainViewModel.InputSource.Etw);
+            tick += 80;
+            vm.HandleDeviceButton(addr, RemoteButton.Left, false, MainViewModel.InputSource.Etw);
+
+            // Press #2 must still be held (no premature KeyUp)
+            Assert.Equal([false, true, false], edges);
+
+            // Actual release of Press #2 via HidReader emits KeyUp
+            tick += 120;
+            vm.HandleDeviceButton(addr, RemoteButton.Left, false, MainViewModel.InputSource.HidReader);
+            Assert.Equal([false, true, false, true], edges);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void HandleDeviceButton_OneRealtimeSourceExitsWhileOtherStaysActive_KeepsSuppressingEtwUntilAllExit()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"dedup-etw-per-source-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            var bt = new TestBluetoothManager { IsConnected = true, IsReady = true };
+            const ulong addr = 0x704F08221449;
+            bt.ReadyAddresses.Add(addr);
+            var executed = new List<ButtonAction>();
+            var device = new RemoteDevice
+            {
+                Id = "g9",
+                BluetoothAddress = addr,
+                Name = "Chromecast Remote",
+                ModelType = RemoteModelType.GoogleG9N9N,
+                Mappings =
+                [
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.Mute,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.Space }
+                    }
+                ]
+            };
+            config.Current.Devices.Add(device);
+            config.Current.SelectedDeviceId = device.Id;
+
+            long tick = 1000;
+            using var vm = new MainViewModel(config, bt, a => executed.Add(a.Action))
+            {
+                GetTickCount64ForTest = () => tick
+            };
+
+            // Both HidReader and RawInput observe Mute Down (like Issue #127).
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.HidReader);
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.RawInput);
+            tick += 80;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.HidReader);
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.RawInput);
+            Assert.Equal([ButtonAction.Space], executed);
+
+            // Non-disconnect gesture resets (ETW disconnect, UI navigation) must not drop real-time ownership.
+            vm.TriggerEtwUnexpectedDisconnectForTest();
+            vm.ActivePageName = "Devices";
+            tick += 250;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.Etw);
+            tick += 80;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.Etw);
+            Assert.Equal([ButtonAction.Space], executed);
+
+            // HidReader exits while RawInput remains active: ETW echo is still suppressed.
+            vm.SimulateRealtimeHidSourceExitForTest(addr, MainViewModel.InputSource.HidReader);
+            tick += 250;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.Etw);
+            tick += 80;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.Etw);
+            Assert.Equal([ButtonAction.Space], executed);
+
+            // Once RawInput also exits, no real-time source owns Mute so ETW fallback resumes.
+            vm.SimulateRealtimeHidSourceExitForTest(addr, MainViewModel.InputSource.RawInput);
+            tick += 250;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, true, MainViewModel.InputSource.Etw);
+            tick += 80;
+            vm.HandleDeviceButton(addr, RemoteButton.Mute, false, MainViewModel.InputSource.Etw);
+            Assert.Equal([ButtonAction.Space, ButtonAction.Space], executed);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void AudioOutputFailed_RaisesWarningBanner_AndVoiceSessionStartedClearsIt()
     {
         string path = Path.Combine(Path.GetTempPath(), $"banner-audio-{Guid.NewGuid():N}.json");

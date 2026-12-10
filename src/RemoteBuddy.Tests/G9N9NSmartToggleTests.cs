@@ -1197,6 +1197,69 @@ public class G9N9NSmartToggleTests
         Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
         Assert.Empty(closedSessions);
     }
+
+    public static IEnumerable<object[]> DelayedCaptureModeAnswers()
+    {
+        // Community A3 / 26.5 samples: answer to capture-mode 0C 01 arrives well after the old
+        // 250ms window. Both must be credited to the open request, not treated as a second press.
+        yield return new object[] { 282L };
+        yield return new object[] { 1489L };
+    }
+
+    [Theory]
+    [MemberData(nameof(DelayedCaptureModeAnswers))]
+    public async Task DelayedCaptureModeAnswer_WithinWindow_ReopensInsteadOfStopping(long answerDelayMs)
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        manager.CaptureModeFallbackDelayMsForTest = 25;
+
+        var reopenPackets = new ConcurrentQueue<byte[]>();
+        var secondOpenTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int sendCount = 0;
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenPackets.Enqueue(packet);
+            if (Interlocked.Increment(ref sendCount) == 2) secondOpenTcs.TrySetResult();
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+        var closeCalls = new ConcurrentQueue<byte>();
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            closeCalls.Enqueue(session);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+
+        // Short press -> direct AudioStart then AudioStop triggers playback-mode 0C 00.
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x37]);
+        now = 1250;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, await waitForFirstPacket(reopenPackets));
+
+        // No answer to 0C 00 -> capture-mode 0C 01 fallback.
+        long fallbackSentAt = 2250;
+        now = fallbackSentAt;
+        await secondOpenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(new byte[] { 0x0C, 0x01 }, Assert.Single(reopenPackets, p => p[1] == 0x01));
+        Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
+
+        // Interaction=0x03 answer arrives after the old 250ms window but within HostOpenAnswerWindowMs.
+        now = fallbackSentAt + answerDelayMs;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x38]);
+
+        Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
+        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+        Assert.True(manager.PrefersCaptureModeMicrophoneOpenForTest);
+        Assert.Equal(ATVVProtocol.HostOpenedStreamId, manager.EffectiveMicrophoneCommandSessionIdForTest);
+        Assert.Empty(closeCalls);
+    }
+
+    private static async Task<byte[]> waitForFirstPacket(ConcurrentQueue<byte[]> packets)
+    {
+        for (int i = 0; i < 100 && packets.IsEmpty; i++) await Task.Delay(10);
+        Assert.True(packets.TryPeek(out var packet));
+        return packet;
+    }
 }
 
 [Collection("AppLogger")]

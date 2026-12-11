@@ -170,15 +170,25 @@ public partial class RemoteDevice : ObservableObject
                 return AppLocalization.Get(Definition.EtwSilentCaptureKey);
             if (OrdinaryButtonCapture == OrdinaryButtonCaptureStatus.MissingKeyCode)
                 return AppLocalization.Get("Device_Capture_MissingKeyCode");
+
+            bool gatt = OrdinaryButtonCaptureSources.HasFlag(OrdinaryButtonCaptureSource.Gatt);
             if (OrdinaryButtonCapture != OrdinaryButtonCaptureStatus.Decoded)
-                return AppLocalization.Get("Device_Capture_Unverified");
+                return AppLocalization.Get(gatt ? "Device_Capture_GattOnly" : "Device_Capture_Unverified");
 
             bool hid = (OrdinaryButtonCaptureSources &
                 (OrdinaryButtonCaptureSource.RawInput | OrdinaryButtonCaptureSource.DirectHid)) != 0;
             bool etw = OrdinaryButtonCaptureSources.HasFlag(OrdinaryButtonCaptureSource.Etw);
-            if (hid && etw) return AppLocalization.Get("Device_Capture_HidAndEtw");
-            if (etw) return AppLocalization.Get("Device_Capture_Etw");
-            if (hid) return AppLocalization.Get(OrdinaryEtwReportTruncated ? "Device_Capture_HidTruncated" : "Device_Capture_Hid");
+            if (hid && etw)
+                return AppLocalization.Get(gatt ? "Device_Capture_HidAndEtwWithGatt" : "Device_Capture_HidAndEtw");
+            if (etw)
+                return AppLocalization.Get(gatt ? "Device_Capture_EtwWithGatt" : "Device_Capture_Etw");
+            if (hid)
+            {
+                if (OrdinaryEtwReportTruncated)
+                    return AppLocalization.Get(gatt ? "Device_Capture_HidTruncatedWithGatt" : "Device_Capture_HidTruncated");
+                return AppLocalization.Get(gatt ? "Device_Capture_HidWithGatt" : "Device_Capture_Hid");
+            }
+            if (gatt) return AppLocalization.Get("Device_Capture_GattOnly");
             return AppLocalization.Get("Device_Capture_Other");
         }
     }

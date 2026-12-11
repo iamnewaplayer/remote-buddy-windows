@@ -4333,8 +4333,21 @@ public class MainViewModelTests
             bt.RaiseGattButtonEvent(addr, RemoteButton.Power, false);
 
             Assert.Equal([ButtonAction.VolumeUp, ButtonAction.LockScreen], executed);
-            Assert.Equal(OrdinaryButtonCaptureStatus.Decoded, device.OrdinaryButtonCapture);
+            Assert.Equal(OrdinaryButtonCaptureStatus.Unverified, device.OrdinaryButtonCapture);
             Assert.True(device.OrdinaryButtonCaptureSources.HasFlag(OrdinaryButtonCaptureSource.Gatt));
+            Assert.Contains("GATT", device.OrdinaryButtonCaptureSummary);
+
+            // GATT TV-control buttons must not mask a silent or truncated ETW ordinary-button state.
+            device.OrdinaryButtonCapture = OrdinaryButtonCaptureStatus.EtwStreamSilent;
+            bt.RaiseGattButtonEvent(addr, RemoteButton.Mute, true);
+            bt.RaiseGattButtonEvent(addr, RemoteButton.Mute, false);
+            Assert.Equal(OrdinaryButtonCaptureStatus.EtwStreamSilent, device.OrdinaryButtonCapture);
+
+            // Once ordinary buttons are decoded via ETW/HID, the summary reflects the combined sources.
+            device.OrdinaryButtonCapture = OrdinaryButtonCaptureStatus.Decoded;
+            device.OrdinaryButtonCaptureSources |= OrdinaryButtonCaptureSource.Etw;
+            Assert.Contains("ETW", device.OrdinaryButtonCaptureSummary);
+            Assert.Contains("GATT", device.OrdinaryButtonCaptureSummary);
         }
         finally
         {

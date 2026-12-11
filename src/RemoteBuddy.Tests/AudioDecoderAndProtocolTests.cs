@@ -19,11 +19,11 @@ public class AudioDecoderAndProtocolTests
         var oldCharacteristic = new object();
         var nextCharacteristic = new object();
 
-        Assert.False(WinRtBluetoothManager.IsCurrentBatterySource(1, null, 0, oldCharacteristic));
-        Assert.False(WinRtBluetoothManager.IsCurrentBatterySource(2, nextCharacteristic, 0, oldCharacteristic));
-        Assert.False(WinRtBluetoothManager.IsCurrentBatterySource(2, nextCharacteristic, 2, oldCharacteristic));
-        Assert.False(WinRtBluetoothManager.IsCurrentBatterySource(2, nextCharacteristic, 0, nextCharacteristic));
-        Assert.True(WinRtBluetoothManager.IsCurrentBatterySource(2, nextCharacteristic, 2, nextCharacteristic));
+        Assert.False(WinRtBluetoothManager.IsCurrentCharacteristicSource(1, null, 0, oldCharacteristic));
+        Assert.False(WinRtBluetoothManager.IsCurrentCharacteristicSource(2, nextCharacteristic, 0, oldCharacteristic));
+        Assert.False(WinRtBluetoothManager.IsCurrentCharacteristicSource(2, nextCharacteristic, 2, oldCharacteristic));
+        Assert.False(WinRtBluetoothManager.IsCurrentCharacteristicSource(2, nextCharacteristic, 0, nextCharacteristic));
+        Assert.True(WinRtBluetoothManager.IsCurrentCharacteristicSource(2, nextCharacteristic, 2, nextCharacteristic));
     }
 
     [Fact]

@@ -2369,6 +2369,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
             InputSource.Gatt => OrdinaryButtonCaptureSource.Gatt,
             _ => OrdinaryButtonCaptureSource.None
         };
+        if (source == InputSource.Gatt)
+        {
+            bool newlyObservedGatt = (sourceDevice.OrdinaryButtonCaptureSources & OrdinaryButtonCaptureSource.Gatt) == 0;
+            if (!newlyObservedGatt) return;
+
+            foreach (var device in KnownRemotes().Where(device => device.BluetoothAddress == address))
+            {
+                device.OrdinaryButtonCaptureSources |= OrdinaryButtonCaptureSource.Gatt;
+            }
+
+            AppLogger.Info($"Vendor GATT TV-control button decoded: addr=0x{address:X12}, button={button}", "MainViewModel");
+            return;
+        }
+
         if (captureSource == OrdinaryButtonCaptureSource.Etw)
             EnvironmentVm.ReportDecodedEtwButton(address);
         else if (captureSource is OrdinaryButtonCaptureSource.RawInput or OrdinaryButtonCaptureSource.DirectHid)

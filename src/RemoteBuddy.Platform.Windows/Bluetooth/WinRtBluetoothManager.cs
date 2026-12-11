@@ -2659,6 +2659,14 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
             _lastUpsampleInput = finalInput;
             sampleSpan = _upsampleBuffer.AsSpan(0, upsampledCount);
         }
+        else if (_halfTempoRequested && _capabilities?.SampleRate == 16000.0)
+        {
+            int length = checked(count * 2);
+            if (_upsampleBuffer.Length < length) Array.Resize(ref _upsampleBuffer, length);
+            var stretched = _upsampleBuffer.AsSpan(0, length);
+            VoiceHalfTempo.Stretch(sampleSpan, stretched);
+            sampleSpan = stretched;
+        }
         _postprocessor.Process(sampleSpan, gain);
         // Decoding can overlap the next session creating its output buffer.
         return _audioPlayer.TryWriteSamples(playbackGeneration, sampleSpan)
@@ -2666,6 +2674,8 @@ public sealed class WinRtBluetoothManager : IBluetoothManager
             : null;
     }
 
+    private readonly bool _halfTempoRequested =
+        Environment.GetEnvironmentVariable("REMOTEBUDDY_VOICE_HALF_TEMPO") == "1";
     private int _lastUpsampleInput;
 
     internal G9N9NSmartToggleSession.Phase SmartTogglePhaseForTest => _smartToggle.CurrentPhase;

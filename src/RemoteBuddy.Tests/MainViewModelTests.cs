@@ -122,6 +122,7 @@ public class MainViewModelTests
         public event Action<ulong>? VoiceSessionStarted;
         public event Action<ulong>? VoiceSessionEnded;
         public event Action<ulong, string>? AudioOutputFailed;
+        public event Action<ulong, RemoteButton, bool>? GattButtonEvent;
 
         public int StartVoiceSessionCount { get; private set; }
         public int StopVoiceSessionCount { get; private set; }
@@ -150,6 +151,7 @@ public class MainViewModelTests
             VoiceSessionEnded?.Invoke(address);
         }
         public void RaiseAudioOutputFailed(ulong address, string reason) => AudioOutputFailed?.Invoke(address, reason);
+        public void RaiseGattButtonEvent(ulong address, RemoteButton button, bool isDown) => GattButtonEvent?.Invoke(address, button, isDown);
 
         public void StartScanning() => IsScanning = true;
         public void StopScanning() => IsScanning = false;
@@ -4288,6 +4290,79 @@ public class MainViewModelTests
         {
             if (File.Exists(path)) File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void GattButtonEvent_RoutesVendorTvButtonsThroughMappingAndRecordsGattCaptureSource()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"vib-gatt-tv-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            var bt = new TestBluetoothManager { IsConnected = true, IsReady = true };
+            const ulong addr = 0x4754514C6FCC;
+            bt.ReadyAddresses.Add(addr);
+            var executed = new List<ButtonAction>();
+            var device = new RemoteDevice
+            {
+                Id = "g9",
+                BluetoothAddress = addr,
+                Name = "Chromecast Remote",
+                ModelType = RemoteModelType.GoogleG9N9N,
+                Mappings =
+                [
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.VolumeUp,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.VolumeUp }
+                    },
+                    new ButtonMapping
+                    {
+                        Button = RemoteButton.Power,
+                        SingleClick = new ConfiguredButtonAction { Action = ButtonAction.LockScreen }
+                    }
+                ]
+            };
+            config.Current.Devices.Add(device);
+            config.Current.SelectedDeviceId = device.Id;
+
+            using var vm = new MainViewModel(config, bt, a => executed.Add(a.Action));
+            bt.RaiseGattButtonEvent(addr, RemoteButton.VolumeUp, true);
+            bt.RaiseGattButtonEvent(addr, RemoteButton.VolumeUp, false);
+            bt.RaiseGattButtonEvent(addr, RemoteButton.Power, true);
+            bt.RaiseGattButtonEvent(addr, RemoteButton.Power, false);
+
+            Assert.Equal([ButtonAction.VolumeUp, ButtonAction.LockScreen], executed);
+            Assert.Equal(OrdinaryButtonCaptureStatus.Decoded, device.OrdinaryButtonCapture);
+            Assert.True(device.OrdinaryButtonCaptureSources.HasFlag(OrdinaryButtonCaptureSource.Gatt));
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void WinRtBluetoothManager_HandleVendorTvControlPacketForTest_EmitsGattButtonEventForValidPayloads()
+    {
+        const ulong addr = 0x112233445566;
+        using var manager = new RemoteBuddy.Platform.Windows.Bluetooth.WinRtBluetoothManager();
+        var received = new List<(ulong Address, RemoteButton Button, bool IsDown)>();
+        manager.GattButtonEvent += (a, b, down) => received.Add((a, b, down));
+
+        Assert.True(manager.HandleVendorTvControlPacketForTest([0x00, 0x00, 0x1A], addr));
+        Assert.True(manager.HandleVendorTvControlPacketForTest([0x01, 0x00, 0x1A], addr));
+        Assert.True(manager.HandleVendorTvControlPacketForTest([0x00, 0x00, 0xB2], addr));
+        Assert.False(manager.HandleVendorTvControlPacketForTest([0x00, 0x00, 0xFF], addr));
+        Assert.False(manager.HandleVendorTvControlPacketForTest([0x00, 0x00], addr));
+
+        (ulong Address, RemoteButton Button, bool IsDown)[] expected =
+        [
+            (addr, RemoteButton.Power, true),
+            (addr, RemoteButton.Power, false),
+            (addr, RemoteButton.Input, true)
+        ];
+        Assert.Equal(expected, received);
     }
 
     private sealed class FakeExplicitFocus : IAppComposerFocus

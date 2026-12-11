@@ -188,4 +188,38 @@ public class G9N9NProtocolTests
         Assert.Equal(RemoteModelType.GoogleGY3LE, G9N9NProtocol.IdentifyModelFromDisModelNumber(" gy3le "));
         Assert.Null(G9N9NProtocol.IdentifyModelFromDisModelNumber("RC003"));
     }
+
+    [Theory]
+    [InlineData(0x00, 0x18, RemoteButton.VolumeUp, true)]
+    [InlineData(0x01, 0x18, RemoteButton.VolumeUp, false)]
+    [InlineData(0x00, 0x19, RemoteButton.VolumeDown, true)]
+    [InlineData(0x01, 0x19, RemoteButton.VolumeDown, false)]
+    [InlineData(0x00, 0x1A, RemoteButton.Power, true)]
+    [InlineData(0x01, 0x1A, RemoteButton.Power, false)]
+    [InlineData(0x00, 0xA4, RemoteButton.Mute, true)]
+    [InlineData(0x01, 0xA4, RemoteButton.Mute, false)]
+    [InlineData(0x00, 0xB2, RemoteButton.Input, true)]
+    [InlineData(0x01, 0xB2, RemoteButton.Input, false)]
+    public void TryParseVendorTvKeyNotification_ParsesAllFiveTvControlButtons(
+        byte state,
+        byte keyCode,
+        RemoteButton expectedButton,
+        bool expectedIsDown)
+    {
+        byte[] payload = [state, 0x00, keyCode];
+        Assert.True(G9N9NProtocol.TryParseVendorTvKeyNotification(payload, out var button, out bool isDown));
+        Assert.Equal(expectedButton, button);
+        Assert.Equal(expectedIsDown, isDown);
+    }
+
+    [Fact]
+    public void TryParseVendorTvKeyNotification_RejectsMalformedOrUnknownPayloads()
+    {
+        Assert.False(G9N9NProtocol.TryParseVendorTvKeyNotification([], out _, out _));
+        Assert.False(G9N9NProtocol.TryParseVendorTvKeyNotification([0x00, 0x00], out _, out _));
+        Assert.False(G9N9NProtocol.TryParseVendorTvKeyNotification([0x00, 0x00, 0x1A, 0x00], out _, out _));
+        Assert.False(G9N9NProtocol.TryParseVendorTvKeyNotification([0x02, 0x00, 0x1A], out _, out _));
+        Assert.False(G9N9NProtocol.TryParseVendorTvKeyNotification([0x00, 0x01, 0x1A], out _, out _));
+        Assert.False(G9N9NProtocol.TryParseVendorTvKeyNotification([0x00, 0x00, 0xFF], out _, out _));
+    }
 }

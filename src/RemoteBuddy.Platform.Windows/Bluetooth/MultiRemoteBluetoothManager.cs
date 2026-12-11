@@ -19,7 +19,8 @@ public sealed class MultiRemoteBluetoothManager : IBluetoothManager
         Action<ulong> VoiceButtonHandler,
         Action<ulong> VoiceStartedHandler,
         Action<ulong> VoiceEndedHandler,
-        Action<ulong, string> AudioOutputFailedHandler);
+        Action<ulong, string> AudioOutputFailedHandler,
+        Action<ulong, RemoteButton, bool> GattButtonHandler);
 
     private readonly WinRtBluetoothManager _scanner = new();
     private readonly ConcurrentDictionary<ulong, ManagedRemote> _remotes = new();
@@ -126,6 +127,7 @@ public sealed class MultiRemoteBluetoothManager : IBluetoothManager
     public event Action<ulong>? VoiceSessionStarted;
     public event Action<ulong>? VoiceSessionEnded;
     public event Action<ulong, string>? AudioOutputFailed;
+    public event Action<ulong, RemoteButton, bool>? GattButtonEvent;
 
     public void StartScanning() => _scanner.StartScanning();
     public void StopScanning() => _scanner.StopScanning();
@@ -169,6 +171,7 @@ public sealed class MultiRemoteBluetoothManager : IBluetoothManager
             Action<ulong> startedHandler = addr => VoiceSessionStarted?.Invoke(addr != 0 ? addr : address);
             Action<ulong> endedHandler = addr => VoiceSessionEnded?.Invoke(addr != 0 ? addr : address);
             Action<ulong, string> audioFailedHandler = (addr, reason) => AudioOutputFailed?.Invoke(addr != 0 ? addr : address, reason);
+            Action<ulong, RemoteButton, bool> gattButtonHandler = (addr, button, isDown) => GattButtonEvent?.Invoke(addr != 0 ? addr : address, button, isDown);
 
             remote.ConnectionStatusChanged += connHandler;
             remote.ConnectedDeviceInformationChanged += infoHandler;
@@ -178,10 +181,11 @@ public sealed class MultiRemoteBluetoothManager : IBluetoothManager
             remote.VoiceSessionStarted += startedHandler;
             remote.VoiceSessionEnded += endedHandler;
             remote.AudioOutputFailed += audioFailedHandler;
+            remote.GattButtonEvent += gattButtonHandler;
 
             _remotes[address] = new ManagedRemote(
                 remote, connHandler, infoHandler, batteryHandler, levelHandler,
-                buttonHandler, startedHandler, endedHandler, audioFailedHandler);
+                buttonHandler, startedHandler, endedHandler, audioFailedHandler, gattButtonHandler);
             return remote;
         }
     }
@@ -202,6 +206,7 @@ public sealed class MultiRemoteBluetoothManager : IBluetoothManager
             entry.Remote.VoiceSessionStarted -= entry.VoiceStartedHandler;
             entry.Remote.VoiceSessionEnded -= entry.VoiceEndedHandler;
             entry.Remote.AudioOutputFailed -= entry.AudioOutputFailedHandler;
+            entry.Remote.GattButtonEvent -= entry.GattButtonHandler;
         }
     }
 

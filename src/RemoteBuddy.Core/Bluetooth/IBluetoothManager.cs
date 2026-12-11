@@ -44,6 +44,7 @@ public interface IBluetoothManager : IDisposable
     event Action<ulong>? VoiceSessionStarted;
     event Action<ulong>? VoiceSessionEnded;
     event Action<ulong, string>? AudioOutputFailed { add { } remove { } }
+    event Action<ulong, RemoteButton, bool>? GattButtonEvent { add { } remove { } }
 
     void StartScanning();
     void StopScanning();

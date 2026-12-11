@@ -11,7 +11,66 @@ public static class G9N9NProtocol
     public const ushort ProductId = 0x9450;
     public const ushort GoogleStreamerProductId = 0x9451;
 
+    /// <summary>
+    /// Google vendor GATT service used by G9N9N remotes configured for TV CEC/IR control
+    /// to report TV-control buttons (Power, VolumeUp, VolumeDown, Mute, Input) outside HID (0x1812).
+    /// </summary>
+    public static readonly Guid VendorTvControlServiceUuid = new("D343BFC0-5A21-4F05-BC7D-AF01F617B664");
+    public static readonly Guid VendorTvControlNotifyUuid = new("D343BFC5-5A21-4F05-BC7D-AF01F617B664");
+
     public sealed record IndexedConsumerLayout(uint ReportId, ushort[] Usages, int ReportCount);
+
+    /// <summary>
+    /// Parses a 3-byte notification from Google vendor characteristic D343BFC5:
+    /// [state (0x00=down, 0x01=up), 0x00, androidKeyCode].
+    /// </summary>
+    public static bool TryParseVendorTvKeyNotification(ReadOnlySpan<byte> data, out RemoteButton button, out bool isDown)
+    {
+        if (data.Length != 3 || data[1] != 0x00)
+        {
+            button = default;
+            isDown = false;
+            return false;
+        }
+
+        if (data[0] == 0x00)
+        {
+            isDown = true;
+        }
+        else if (data[0] == 0x01)
+        {
+            isDown = false;
+        }
+        else
+        {
+            button = default;
+            isDown = false;
+            return false;
+        }
+
+        switch (data[2])
+        {
+            case 0x18: // KEYCODE_VOLUME_UP
+                button = RemoteButton.VolumeUp;
+                return true;
+            case 0x19: // KEYCODE_VOLUME_DOWN
+                button = RemoteButton.VolumeDown;
+                return true;
+            case 0x1A: // KEYCODE_POWER
+                button = RemoteButton.Power;
+                return true;
+            case 0xA4: // KEYCODE_VOLUME_MUTE
+                button = RemoteButton.Mute;
+                return true;
+            case 0xB2: // KEYCODE_TV_INPUT
+                button = RemoteButton.Input;
+                return true;
+            default:
+                button = default;
+                isDown = false;
+                return false;
+        }
+    }
 
     public static bool IsGoogleProductId(ushort productId) =>
         productId is ProductId or GoogleStreamerProductId;

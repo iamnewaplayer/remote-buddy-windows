@@ -77,7 +77,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         set => _usbKeyboardDriver.SetKeyboardForTest(value);
     }
 
-    internal enum InputSource { Direct, RawInput, HidReader, Etw }
+    internal enum InputSource { Direct, RawInput, HidReader, Etw, Gatt }
 
     private const int DirectPassthroughWatchdogMilliseconds = 60_000;
 
@@ -588,6 +588,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _bluetoothManager.VoiceSessionEnded += OnVoiceSessionEnded;
         _bluetoothManager.VoiceButtonPressed += OnVoiceButtonPressed;
         _bluetoothManager.AudioOutputFailed += OnAudioOutputFailed;
+        _bluetoothManager.GattButtonEvent += OnGattButtonEvent;
         _rawInputReceiver.ButtonEvent += OnRawButtonEvent;
         _chromecastButtonReceiver.ButtonEvent += OnChromecastButtonEvent;
         _chromecastButtonReceiver.TruncatedPacketDetected += OnChromecastTruncatedPacketDetected;
@@ -1585,6 +1586,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         });
     }
 
+    private void OnGattButtonEvent(ulong address, RemoteButton button, bool isDown)
+    {
+        RunOnUi(() => HandleDeviceButton(address, button, isDown, InputSource.Gatt));
+    }
+
     private void OnConnectionStatusChanged(ulong address, bool connected, string name) => RunOnUi(() =>
     {
         var (anyConnected, connectedAddresses) = UpdateConnectedDeviceName(connected, name);
@@ -2360,6 +2366,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             InputSource.RawInput => OrdinaryButtonCaptureSource.RawInput,
             InputSource.HidReader => OrdinaryButtonCaptureSource.DirectHid,
             InputSource.Etw => OrdinaryButtonCaptureSource.Etw,
+            InputSource.Gatt => OrdinaryButtonCaptureSource.Gatt,
             _ => OrdinaryButtonCaptureSource.None
         };
         if (captureSource == OrdinaryButtonCaptureSource.Etw)
@@ -3162,6 +3169,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _bluetoothManager.VoiceSessionEnded -= OnVoiceSessionEnded;
         _bluetoothManager.VoiceButtonPressed -= OnVoiceButtonPressed;
         _bluetoothManager.AudioOutputFailed -= OnAudioOutputFailed;
+        _bluetoothManager.GattButtonEvent -= OnGattButtonEvent;
         _rawInputReceiver.ButtonEvent -= OnRawButtonEvent;
         _rawInputReceiver.PhysicalVoiceKeyPressed -= OnRawVoiceKey;
         foreach (var reader in _hidReaders.Values) reader.Dispose();

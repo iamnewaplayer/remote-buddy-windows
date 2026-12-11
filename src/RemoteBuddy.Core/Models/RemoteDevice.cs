@@ -41,7 +41,8 @@ public enum OrdinaryButtonCaptureSource
     None = 0,
     RawInput = 1,
     DirectHid = 2,
-    Etw = 4
+    Etw = 4,
+    Gatt = 8
 }
 
 public partial class RemoteDevice : ObservableObject

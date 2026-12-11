@@ -125,6 +125,7 @@ public class MainViewModelTests
 
         public int StartVoiceSessionCount { get; private set; }
         public int StopVoiceSessionCount { get; private set; }
+        public int ResetVoiceStateCount { get; private set; }
         public bool ProbeResult { get; set; }
         private int _probeCallCount;
         public int ProbeCallCount => Volatile.Read(ref _probeCallCount);
@@ -166,6 +167,11 @@ public class MainViewModelTests
         {
             StopVoiceSessionCount++;
             return Task.FromResult(true);
+        }
+        public void ResetVoiceState()
+        {
+            ResetVoiceStateCount++;
+            VoiceDeviceAddress = 0;
         }
         public void Dispose() { }
     }
@@ -4194,6 +4200,89 @@ public class MainViewModelTests
             Assert.Equal((ushort)0x0025, source.HidHandleStart);
             Assert.Equal((ushort)0x0050, source.HidHandleEnd);
             Assert.Equal(excluded, source.ExcludedAttributes);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ResetVoiceState_ClickToToggle_ClearsLocalStateWithoutSendingStopClick()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"vib-reset-tap-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            config.Update(cfg =>
+            {
+                cfg.InputTool.Tool = TargetInputTool.WindowsDictation;
+                cfg.InputTool.TriggerMode = VoiceTriggerMode.ClickToToggle;
+                cfg.InputTool.Shortcut = "Win+H";
+            });
+            var bt = new TestBluetoothManager { IsConnected = true, IsReady = true, ConnectedDeviceAddress = 0x112233445566 };
+            bt.ReadyAddresses.Add(bt.ConnectedDeviceAddress);
+
+            var clickCalls = new List<string>();
+            using var vm = new MainViewModel(config, bt)
+            {
+                SendVoiceShortcutClickForTest = key => { clickCalls.Add(key); return true; }
+            };
+
+            bt.RaiseVoiceSessionStarted(bt.ConnectedDeviceAddress);
+            Assert.True(vm.IsVoiceActive);
+            Assert.True(vm.MappingVm.IsVoiceActive);
+            Assert.Equal(["Win+H"], clickCalls);
+
+            // Pure reset must NOT emit a second ClickToToggle tap.
+            vm.ResetVoiceState();
+            Assert.False(vm.IsVoiceActive);
+            Assert.False(vm.MappingVm.IsVoiceActive);
+            Assert.Equal(0f, vm.CurrentAudioLevel);
+            Assert.Equal(1, bt.ResetVoiceStateCount);
+            Assert.Equal(["Win+H"], clickCalls);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ResetVoiceState_HoldToTalk_ReleasesHeldShortcutAndClearsLocalState()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"vib-reset-hold-{Guid.NewGuid():N}.json");
+        try
+        {
+            var config = new ConfigService(path);
+            config.Update(cfg =>
+            {
+                cfg.InputTool.Tool = TargetInputTool.WeChatInput;
+                cfg.InputTool.TriggerMode = VoiceTriggerMode.HoldToTalk;
+                cfg.InputTool.Shortcut = "Ctrl+F5";
+            });
+            var bt = new TestBluetoothManager { IsConnected = true, IsReady = true, ConnectedDeviceAddress = 0x112233445566 };
+            bt.ReadyAddresses.Add(bt.ConnectedDeviceAddress);
+
+            var downCalls = new List<string>();
+            var upCalls = new List<string>();
+            using var vm = new MainViewModel(config, bt)
+            {
+                SendVoiceShortcutDownForTest = key => { downCalls.Add(key); return true; },
+                SendVoiceShortcutUpForTest = key => { upCalls.Add(key); return true; }
+            };
+
+            bt.RaiseVoiceSessionStarted(bt.ConnectedDeviceAddress);
+            Assert.True(vm.IsVoiceActive);
+            Assert.Equal(["Ctrl+F5"], downCalls);
+            Assert.Empty(upCalls);
+
+            // Resetting during HoldToTalk must still release the held shortcut.
+            vm.ResetVoiceState();
+            Assert.False(vm.IsVoiceActive);
+            Assert.False(vm.MappingVm.IsVoiceActive);
+            Assert.Equal(1, bt.ResetVoiceStateCount);
+            Assert.Equal(["Ctrl+F5"], upCalls);
         }
         finally
         {

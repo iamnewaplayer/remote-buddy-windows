@@ -1142,6 +1142,240 @@ public class G9N9NSmartToggleTests
 
         Assert.Equal(0, Volatile.Read(ref reopenCalls));
     }
+
+    [Fact]
+    public async Task SmartToggleReopen_SecondPressWhileMicOpenInFlight_DefersMicCloseUntilDelayedReply()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        manager.ReopenSettleDelayMsForTest = 0;
+
+        var reopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenTcs.TrySetResult(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+
+        var closedSessions = new ConcurrentQueue<byte>();
+        var deferredCloseTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            closedSessions.Enqueue(session);
+            deferredCloseTcs.TrySetResult(session);
+            return Task.CompletedTask;
+        };
+
+        var events = new List<string>();
+        manager.VoiceButtonPressed += _ => events.Add("button");
+        manager.VoiceSessionStarted += _ => events.Add("start");
+        manager.VoiceSessionEnded += _ => events.Add("end");
+
+        // 1. Short tap triggers in-flight MIC_OPEN (0C 00).
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x5F]);
+        now = 1200;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
+
+        // 2. Second physical press arrives before 04 00 02 reply: must NOT send MIC_CLOSE yet.
+        now = 1260;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x60]);
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+        Assert.Empty(closedSessions);
+        Assert.Equal(["button", "start", "end"], events);
+
+        // 3. Physical release of the second press arrives while Idle: must preserve cancelled host-open tracking.
+        now = 1400;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Empty(closedSessions);
+
+        // 4. Delayed 04 00 02 reply arrives (even >2s later): must close stream 0x00 without starting a ghost stream.
+        now = 4500;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
+        Assert.Equal(ATVVProtocol.HostOpenedStreamId, await deferredCloseTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+        Assert.Equal(["button", "start", "end"], events);
+    }
+
+    [Fact]
+    public async Task SmartToggleReopen_BenignMicRefusedDuringDeferredClose_StillSuppressesDelayedReply()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        manager.ReopenSettleDelayMsForTest = 0;
+
+        var reopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenTcs.TrySetResult(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+
+        var deferredCloseTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            deferredCloseTcs.TrySetResult(session);
+            return Task.CompletedTask;
+        };
+
+        var events = new List<string>();
+        manager.VoiceButtonPressed += _ => events.Add("button");
+        manager.VoiceSessionStarted += _ => events.Add("start");
+        manager.VoiceSessionEnded += _ => events.Add("end");
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x5F]);
+        now = 1200;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+
+        // Second press defers close and ends local session.
+        now = 1260;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x60]);
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+        Assert.Equal(["button", "start", "end"], events);
+
+        // Benign 0x0C arrives during deferral: must NOT clear cancelled host-open tracking.
+        now = 1320;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeMicrophoneRefused]);
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+        Assert.Equal(["button", "start", "end"], events);
+
+        // Subsequent delayed 04 00 02 must still be suppressed and closed cleanly.
+        now = 4500;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
+        Assert.Equal(ATVVProtocol.HostOpenedStreamId, await deferredCloseTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+        Assert.Equal(["button", "start", "end"], events);
+    }
+
+    [Fact]
+    public async Task SmartToggleReopen_FreshPressAfterDeferredClose_StartsNewSessionNormally()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        manager.ReopenSettleDelayMsForTest = 0;
+
+        var reopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenTcs.TrySetResult(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+        manager.SendClosePacketHandlerForTest = _ => Task.CompletedTask;
+
+        var events = new List<string>();
+        manager.VoiceButtonPressed += _ => events.Add("button");
+        manager.VoiceSessionStarted += _ => events.Add("start");
+        manager.VoiceSessionEnded += _ => events.Add("end");
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x5F]);
+        now = 1200;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+
+        now = 1260;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x60]);
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+
+        // Fresh user press (interaction=0x03) starts a new session cleanly.
+        now = 2500;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x61]);
+        Assert.Equal(BluetoothSessionState.Streaming, manager.SessionStateForTest);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.PhysicalPressed, manager.SmartTogglePhaseForTest);
+        Assert.Equal(["button", "start", "end", "button", "start"], events);
+    }
+
+    [Fact]
+    public async Task ResetVoiceState_DuringHandsFreeActive_ClosesRemoteMicWithoutEmittingVoiceSessionEnded()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        manager.ReopenSettleDelayMsForTest = 0;
+
+        var reopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenTcs.TrySetResult(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+
+        var closeTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            closeTcs.TrySetResult(session);
+            return Task.CompletedTask;
+        };
+
+        var events = new List<string>();
+        manager.VoiceSessionStarted += _ => events.Add("start");
+        manager.VoiceSessionEnded += _ => events.Add("end");
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x5F]);
+        now = 1200;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        now = 1240;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.HandsFreeActive, manager.SmartTogglePhaseForTest);
+
+        // Manual ResetVoiceState closes the remote mic but does NOT emit VoiceSessionEnded.
+        manager.ResetVoiceState();
+        Assert.Equal(ATVVProtocol.HostOpenedStreamId, await closeTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+        Assert.Equal(["start"], events);
+    }
+
+    [Fact]
+    public async Task ResetVoiceState_DuringInFlightMicOpenDeferral_SuppressesDelayedReplyWithoutGhostStream()
+    {
+        long now = 1000;
+        using var manager = CreateReadyBluetoothManager("Chromecast Remote", () => now);
+        manager.ReopenSettleDelayMsForTest = 0;
+
+        var reopenTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendReopenPacketHandlerForTest = packet =>
+        {
+            reopenTcs.TrySetResult(packet);
+            return Task.FromResult(GattCommunicationStatus.Success);
+        };
+
+        var closedSessions = new ConcurrentQueue<byte>();
+        var deferredCloseTcs = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.SendClosePacketHandlerForTest = session =>
+        {
+            closedSessions.Enqueue(session);
+            deferredCloseTcs.TrySetResult(session);
+            return Task.CompletedTask;
+        };
+
+        var events = new List<string>();
+        manager.VoiceSessionStarted += _ => events.Add("start");
+        manager.VoiceSessionEnded += _ => events.Add("end");
+
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x03, 0x02, 0x5F]);
+        now = 1200;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStop, 0x02]);
+        Assert.Equal(new byte[] { 0x0C, 0x00 }, await reopenTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(G9N9NSmartToggleSession.Phase.AwaitingReopen, manager.SmartTogglePhaseForTest);
+
+        // User triggers Reset Voice State while MIC_OPEN is still in flight.
+        now = 1250;
+        manager.ResetVoiceState();
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+        Assert.Equal(G9N9NSmartToggleSession.Phase.Idle, manager.SmartTogglePhaseForTest);
+        Assert.Empty(closedSessions);
+        Assert.Equal(["start"], events);
+
+        // Delayed 04 00 02 reply arrives (>2s later): must close stream 0x00 and NOT start a ghost stream.
+        now = 4500;
+        manager.HandleControlPacketForTest([ATVVProtocol.OpcodeAudioStart, 0x00, 0x02, 0x00]);
+        Assert.Equal(ATVVProtocol.HostOpenedStreamId, await deferredCloseTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(BluetoothSessionState.Idle, manager.SessionStateForTest);
+        Assert.Equal(["start"], events);
+    }
 }
 
 [Collection("AppLogger")]

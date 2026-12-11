@@ -2455,6 +2455,40 @@ public partial class MainViewModel : ObservableObject, IDisposable
         NativeInputSender.ReleaseAllHeldSyntheticKeys();
     }
 
+    public void ResetVoiceState() => RunOnUi(() =>
+    {
+        AppLogger.Info("Manual voice state reset requested", "MainViewModel");
+        CancelPendingAppFocus();
+        lock (_voiceLifecycleLock)
+        {
+            _liveVoiceAddress = 0;
+            _liveVoiceToken = 0;
+        }
+
+        var session = _activeVoiceSession;
+        _activeVoiceSession = null;
+        IsVoiceActive = false;
+        MappingVm.IsVoiceActive = false;
+        CurrentAudioLevel = 0f;
+        _voiceKeyGuard.Clear();
+        _voiceKeyGuardOwnerAddress = 0;
+        CloseCommonPhraseOverlay();
+
+        // Pure reset: never emit a ClickToToggle stop click (which would flip an out-of-phase
+        // third-party voice tool back ON). Still release any physically held HoldToTalk shortcut.
+        if (session is { TriggerMode: VoiceTriggerMode.HoldToTalk } activeSession)
+        {
+            if (activeSession.ShortcutSent)
+            {
+                EndVoiceShortcut(activeSession);
+            }
+            NativeInputSender.ReleaseAllHeldSyntheticKeys();
+        }
+
+        _bluetoothManager.ResetVoiceState();
+        ApplyPendingTemporaryVoiceShortcut();
+    });
+
     internal void CancelPendingAppFocus() => _pendingAppFocus?.Cancel();
 
     private async Task PrepareAppFocusAsync(ActiveVoiceSession session, AppFocusTarget target)

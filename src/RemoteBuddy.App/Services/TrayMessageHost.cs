@@ -560,8 +560,10 @@ internal sealed class TrayMessageHost : IDisposable
         try
         {
             const uint cmdShow = 1;
-            const uint cmdExit = 2;
+            const uint cmdResetVoice = 2;
+            const uint cmdExit = 3;
             AppendMenuW(menu, MF_STRING, (UIntPtr)cmdShow, AppLocalization.Get("Tray_Menu_Show"));
+            AppendMenuW(menu, MF_STRING, (UIntPtr)cmdResetVoice, AppLocalization.Get("Tray_Menu_ResetVoiceState"));
             AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
             AppendMenuW(menu, MF_STRING, (UIntPtr)cmdExit, AppLocalization.Get("Tray_Menu_Exit"));
 
@@ -572,6 +574,10 @@ internal sealed class TrayMessageHost : IDisposable
             if (cmd == (int)cmdShow)
             {
                 _onShowMainWindow();
+            }
+            else if (cmd == (int)cmdResetVoice)
+            {
+                _viewModel.ResetVoiceState();
             }
             else if (cmd == (int)cmdExit)
             {

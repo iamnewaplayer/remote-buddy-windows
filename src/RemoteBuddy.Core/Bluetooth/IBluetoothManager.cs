@@ -80,6 +80,7 @@ public interface IBluetoothManager : IDisposable
     void NotifyHidDeviceArrival(ulong? address = null) { }
     Task<bool> StartVoiceSessionAsync(ulong address) => address == ConnectedDeviceAddress ? StartVoiceSessionAsync() : Task.FromResult(false);
     Task<bool> StopVoiceSessionAsync(ulong address) => address == ConnectedDeviceAddress ? StopVoiceSessionAsync() : Task.FromResult(false);
+    void ResetVoiceState() { }
     Task<bool> ProbeButtonSourceAsync(Guid marker, ulong address) => Task.FromResult(false);
     EtwAttributeFilter GetEtwAttributeFilter(ulong address) => default;
 }
